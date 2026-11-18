@@ -8,6 +8,10 @@ const FIREWOOD_TARGET := 40
 const PLANKS_TARGET := 8
 const CHARCOAL_TARGET := 10
 const BREAD_TARGET := 16
+## Dough for one baking (bake_bread), and the hours to knead it, carry it and bake it.
+const DOUGH_PER_BAKE := 4
+const BREAD_PER_BAKE := 8
+const KNEAD_AND_BAKE_HOURS := 2.0
 const SHEAF_KG := 3.0
 
 
@@ -129,18 +133,21 @@ class Baker extends JobGiver:
 		var water := ctx.home_count("water")
 		var oven := ctx.nearest_usable("oven")
 		var quern := ctx.nearest_usable("quern")
-		if dough >= 4 and ctx.home_count("firewood") >= 2 and oven != null:
-			return job(56.0 * boost, "bake:%d" % hid, [JobScripts.go(ctx.household.home_tile), JobScripts.take(home, "dough", 4),
+		if dough >= DOUGH_PER_BAKE and ctx.home_count("firewood") >= 2 and oven != null:
+			return job(56.0 * boost, "bake:%d" % hid, [JobScripts.go(ctx.household.home_tile), JobScripts.take(home, "dough", DOUGH_PER_BAKE),
 				JobScripts.take(home, "firewood", 2), JobScripts.go(oven.tile),
 				{"type": "work", "recipe": "bake_bread", "station": oven.id},
-				JobScripts.take("station:%d" % oven.id, "bread", 8), JobScripts.go(ctx.household.home_tile),
+				JobScripts.take("station:%d" % oven.id, "bread", BREAD_PER_BAKE), JobScripts.go(ctx.household.home_tile),
 				JobScripts.drop(home, "bread")])
-		if flour >= 1000 and water >= 1:
+		# Dough keeps 6 hours: knead a whole baking's worth, and only when it can go
+		# straight into the oven (firewood for it, and time to bake before the day ends).
+		var kneading := DOUGH_PER_BAKE - dough
+		if kneading > 0 and flour >= kneading * 1000 and water >= kneading and oven != null \
+				and ctx.home_count("firewood") >= 2 and ctx.work_end() - ctx.hour >= KNEAD_AND_BAKE_HOURS:
 			var table := ctx.home_station("table")
 			if table != null:
-				var n := mini(mini(flour / 1000, water), 4 - dough if dough < 4 else 4)
 				return job(55.0 * boost, "bake:%d" % hid, [JobScripts.go(table.tile),
-					{"type": "work", "recipe": "knead_dough", "station": table.id, "count": maxi(n, 1)}])
+					{"type": "work", "recipe": "knead_dough", "station": table.id, "count": kneading}])
 		if ctx.home_count("grain") >= 1000 and quern != null and flour < 4000:
 			var kg := mini(ctx.home_count("grain") / 1000, 4)
 			return job(54.0 * boost, "bake:%d" % hid, [JobScripts.go(ctx.household.home_tile), JobScripts.take(home, "grain", kg * 1000),
@@ -305,7 +312,10 @@ class Innkeeper extends JobGiver:
 			return {}
 		if ctx.hour < OPEN_FROM or ctx.hour >= COOK_UNTIL or not ctx.is_free("inn:%d:cook" % ctx.household.id):
 			return {}
-		var wanted := float(ctx.members() + HouseholdPlanner.INN_MEALS_FOR_SALE)
+		# Its own people who'd eat now, and meals for guests: fewer towards closing, so
+		# little is left to spoil overnight (pottage keeps 12 hours).
+		var for_sale := mini(HouseholdPlanner.INN_MEALS_FOR_SALE, ceili((Shops.INN_CLOSES - ctx.hour) / 2.0))
+		var wanted := float(ctx.eaters_now() + for_sale)
 		var meals := ctx.ready_meals()
 		if meals >= wanted:
 			return {}

@@ -61,6 +61,11 @@ func _initialize() -> void:
 	if not worlds[0].people.is_empty():
 		print("Jobs taken: %s" % _top(worlds[0].ai.job_counts, 30))
 		print("Jobs that failed: %s" % _top(worlds[0].ai.failure_counts, 12))
+		var all_days := []
+		for entry in worlds[0].ledger.history:
+			all_days.append(entry["flows"])
+		var spoiled := _spoiled_text(worlds[0], all_days)
+		print("Spoiled in all: %s" % ("nothing" if spoiled == "" else spoiled))
 
 	if csv_path != "":
 		var file := FileAccess.open(csv_path, FileAccess.WRITE)
@@ -126,7 +131,7 @@ func _village_line(world: WorldState) -> String:
 		bread += h.stores.count("bread")
 	var line := "alive %d/%d  lowest hunger %.0f  lowest rest %.0f  hearths lit %d/%d  sown %d/780  trees %d  firewood at home %d  bread %d" % [
 		alive, world.people.size(), min_hunger, min_rest, lit, hearths.size(), world.crops.size(), world.trees.size(), firewood, bread]
-	return line + "\n      " + _weather_line(world) + "\n      " + _market_line(world)
+	return line + "\n      " + _weather_line(world) + "\n      " + _market_line(world) + _spoiled_line(world)
 
 
 ## The day just ended: its weather, and the state of the wheat.
@@ -143,6 +148,31 @@ func _weather_line(world: WorldState) -> String:
 		if e["type"] == "frost" and int(e["tick"]) >= w.day * SimClock.TICKS_PER_DAY:
 			text += "  frost killed %d tiles" % int(e["tiles"])
 	return text
+
+
+## What spoiled in the day just ended (from the ledger), if anything.
+func _spoiled_line(world: WorldState) -> String:
+	if world.ledger.history.is_empty():
+		return ""
+	var flows: Dictionary = world.ledger.history[world.ledger.history.size() - 1]["flows"]
+	return "" if _spoiled_text(world, [flows]) == "" else "\n      spoiled: " + _spoiled_text(world, [flows])
+
+
+## "1.5 kg grain, 3 bread" for the spoilage in some days' ledger flows.
+static func _spoiled_text(world: WorldState, days: Array) -> String:
+	var totals := {}
+	for flows in days:
+		for key in flows:
+			var parts := str(key).split("|")
+			if parts[1] == Ledger.DESTROYED and parts[2] == SpoilageSystem.CAUSE:
+				totals[parts[0]] = int(totals.get(parts[0], 0)) + int(flows[key])
+	var ids := totals.keys()
+	ids.sort()
+	var out := PackedStringArray()
+	for item_id in ids:
+		var d := world.content.item(str(item_id))
+		out.append("%s %s" % [d.format_quantity(int(totals[item_id])), d.display_name.to_lower()])
+	return ", ".join(out)
 
 
 ## The boards: deals so far, and reference prices of the staples (per kg or piece) in each settlement.

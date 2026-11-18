@@ -10,16 +10,37 @@ var stacks: Array[ItemStack] = []
 var capacity_kg: float = INF
 
 
-## Adds a stack, merging it into a matching one if there is one. Returns the stack it ended up in.
+## Adds a stack, merging it into the matching one closest in age if there is one.
+## Returns the stack it ended up in. Stacks of one item are kept oldest (most spoiled)
+## first, so everything that takes from the front (take(), eating, recipes, selling)
+## uses the oldest first.
 func add(stack: ItemStack) -> ItemStack:
 	if stack.quantity <= 0:
 		return stack
+	var into: ItemStack = null
 	for existing in stacks:
-		if existing.can_merge_with(stack):
-			existing.absorb(stack)
-			return existing
+		if existing.can_merge_with(stack) and (into == null
+				or absf(existing.spoilage - stack.spoilage) < absf(into.spoilage - stack.spoilage)):
+			into = existing
+	if into == null:
+		_insert(stack)
+		return stack
+	var before := into.spoilage
+	into.absorb(stack)
+	if into.spoilage != before:
+		stacks.erase(into)
+		_insert(into)
+	return into
+
+
+## Puts a stack before the first fresher stack of the same item (at the end if none).
+func _insert(stack: ItemStack) -> void:
+	for i in stacks.size():
+		var other := stacks[i]
+		if other.item_id == stack.item_id and other.spoilage < stack.spoilage:
+			stacks.insert(i, stack)
+			return
 	stacks.append(stack)
-	return stack
 
 
 ## Removes up to `qty` of an item (optionally only one owner's), oldest stacks first,

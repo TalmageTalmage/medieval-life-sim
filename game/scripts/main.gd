@@ -379,7 +379,10 @@ func _stacks_text(inv: Inventory) -> String:
 	var parts := PackedStringArray()
 	for stack in inv.stacks:
 		var d := world.content.item(stack.item_id)
-		parts.append("%s %s" % [d.format_quantity(stack.quantity), d.display_name.to_lower()])
+		var text := "%s %s" % [d.format_quantity(stack.quantity), d.display_name.to_lower()]
+		if d.spoil_hours > 0.0:
+			text += " (%d%% fresh)" % roundi((1.0 - stack.spoilage) * 100.0)
+		parts.append(text)
 		if parts.size() >= 8:
 			parts.append("...")
 			break

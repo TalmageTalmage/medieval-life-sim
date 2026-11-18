@@ -542,6 +542,8 @@ const RECIPE_FOR := {"bread": "bake_bread", "dough": "knead_dough", "flour": "mi
 const COST_MARKUP := 1.1
 ## Sellers compete: what didn't sell yesterday is asked for this much of yesterday's ask.
 const UNSOLD_ASK_MULT := 0.9
+## Goods that spoil can't wait: unsold, they're asked for a quarter less each day.
+const UNSOLD_PERISHABLE_ASK_MULT := 0.75
 
 
 ## What one base unit of a good costs the household to make: the inputs at the prices it
@@ -585,6 +587,9 @@ static func own_use(plan: Dictionary, item_id: String) -> int:
 ## Stock to keep for sale (GDD §10: a trade keeps working while there are buyers or
 ## stock space): its full stock space while it has seen bids for the good on a board
 ## it knows in the last few days, otherwise a single lot. With no history yet, half.
+## Goods that spoil: a lot with no history yet, and the space less what spoiled on the
+## household in the last few days (at least a lot), so a baker whose bread goes stale
+## bakes less of it.
 static func _sale_target(world: WorldState, h: Household, item_id: String, space: int) -> int:
 	if world.content.item(item_id).bulk_lot <= 0:
 		return space  # sold only at the counter (tools): keep the shelf stocked
@@ -597,9 +602,16 @@ static func _sale_target(world: WorldState, h: Household, item_id: String, space
 		var d := world.market.demand_per_day(settlement, item_id, DEMAND_DAYS, int(seen["day"]))
 		if d >= 0.0:
 			demand = maxf(demand, 0.0) + d
+	var perishable := world.content.item(item_id).spoil_hours > 0.0
 	if demand < 0.0:
-		return space / 2  # no history yet: about what it sold last year
-	return space if demand > 0.0 else mini(lot, space)
+		# No history yet: about what it sold last year, or a lot of what doesn't keep.
+		return mini(lot, space) if perishable else space / 2
+	if demand <= 0.0:
+		return mini(lot, space)
+	if perishable:
+		var spoiled := h.spoiled_since(item_id, world.clock.day_index() - DEMAND_DAYS)
+		return mini(maxi(space - spoiled, lot), space)
+	return space
 
 
 ## Meals in a set of goods {item: qty}, cooked the usual way.
@@ -805,10 +817,11 @@ static func _ask(world: WorldState, h: Household, sell: Array, item_id: String, 
 		return
 	var mult := Market.SURPLUS_ASK_MULT if lots >= Market.LARGE_SURPLUS_LOTS else Market.ASK_MULT
 	var price := world.price_of(item_id, h.settlement) * mult * _head_multiplier(world, h, "ask_price_mult")
-	# Goods that didn't sell yesterday are offered for 10% less than was asked then.
+	# Goods that didn't sell yesterday are offered for 10% less than was asked then (a
+	# quarter less if they spoil).
 	var unsold := world.market.unsold_ask(h.settlement, h.owner_key(), item_id)
 	if unsold > 0.0:
-		price = minf(price, unsold * UNSOLD_ASK_MULT)
+		price = minf(price, unsold * (UNSOLD_PERISHABLE_ASK_MULT if d.spoil_hours > 0.0 else UNSOLD_ASK_MULT))
 	price = maxf(price, world.content.item(item_id).base_price_per_unit() * Market.MIN_MULT)
 	price = maxf(price, cost_floor(world, h, item_id))  # never below cost
 	var left := lots * d.bulk_lot

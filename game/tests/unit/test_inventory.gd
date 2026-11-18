@@ -36,10 +36,15 @@ func test_spoilage_averages_when_merging() -> void:
 	var a := ItemStack.new(1, "venison_raw", 3000, "x")
 	a.spoilage = 0.5
 	var b := ItemStack.new(2, "venison_raw", 1000, "x")
+	b.spoilage = 0.42
 	var inv := Inventory.new()
 	inv.add(a)
 	inv.add(b)
-	assert_near(a.spoilage, 0.375, 0.0001)
+	assert_eq(inv.stacks.size(), 1, "within a tenth of their life: one batch")
+	assert_near(a.spoilage, 0.48, 0.0001)
+	var c := ItemStack.new(3, "venison_raw", 1000, "x")
+	inv.add(c)
+	assert_eq(inv.stacks.size(), 2, "a fresh batch stays apart")
 
 
 func test_weight_and_capacity() -> void:

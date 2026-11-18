@@ -231,12 +231,13 @@ static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: 
 
 # --- The inn ----------------------------------------------------------------------------
 
-## Meals the inn can sell: its ready food beyond one meal for each of its own people.
+## Meals the inn can sell: all its ready food (its own people eat from the same pot, and
+## the innkeeper cooks again when they need more).
 static func meals_for_sale(world: WorldState, inn: Household) -> float:
 	var meals := 0.0
 	for item_id in AIContext.FOOD_PREFERENCE:
 		meals += world.content.item(item_id).meals_in(inn.stores.count(item_id, inn.owner_key()))
-	return meals - inn.member_ids.size()
+	return meals
 
 
 ## The nearest open inn with a meal to sell within max_tiles, or null.

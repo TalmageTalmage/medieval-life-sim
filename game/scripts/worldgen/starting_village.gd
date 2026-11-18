@@ -261,6 +261,8 @@ static func _stock_everyone(world: WorldState, h: Dictionary, hamlet_barn: Stati
 		_stock(world, household.stores, household.owner_key(), {"bucket": 1})
 	_stock(world, hamlet_well.pile, Ownership.commons(HAMLET), {"bucket": 2})
 	_stock(world, town_well.pile, Ownership.commons(TOWN), {"bucket": 2})
+	# Last year's food has aged through the winter.
+	SpoilageSystem.age_starting_stores(world)
 
 
 static func _stock(world: WorldState, inv: Inventory, owner: String, goods: Dictionary) -> void:

@@ -6,5 +6,6 @@
 script = ExtResource("1_6mkno")
 id = "barn"
 display_name = "Lord's barn"
-description = "Grain storage, with a separate stack for each owner."
+description = "Grain storage, with a separate stack for each owner. A granary: food keeps twice as long."
 is_storage = true
+spoil_rate = 0.5
