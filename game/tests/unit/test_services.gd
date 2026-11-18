@@ -57,6 +57,7 @@ func test_buying_bread_at_the_counter() -> void:
 	assert_eq(buyer.inventory.count("bread", buyer.owner_key()), 4)
 	assert_eq(baker.stores.count("bread", baker.owner_key()), bread_before - 4)
 	assert_eq(baker.stores.count("coin", baker.owner_key()), coin_before + roundi(4 * unit))
+	assert_eq(baker.sold_since("bread", 0), 4, "the bakers note what they sold")
 	assert_eq(Shops.buy(w, buyer, baker, "bread", 4, 0.5), "too dear")
 
 

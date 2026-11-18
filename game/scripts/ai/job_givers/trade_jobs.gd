@@ -331,7 +331,7 @@ class Innkeeper extends JobGiver:
 		if ctx.hour < OPEN_FROM or ctx.hour >= COOK_UNTIL or not ctx.is_free("inn:%d:cook" % ctx.household.id):
 			return {}
 		# Its own people who'd eat now, and meals for guests: fewer towards closing, so
-		# little is left to spoil overnight (pottage keeps 12 hours).
+		# little is left over at night (pottage keeps a day).
 		var for_sale := mini(HouseholdPlanner.INN_MEALS_FOR_SALE, ceili((Shops.INN_CLOSES - ctx.hour) / 2.0))
 		var wanted := float(ctx.eaters_now() + for_sale)
 		var meals := ctx.ready_meals()

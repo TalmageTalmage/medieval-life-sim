@@ -6,9 +6,9 @@
 script = ExtResource("1_2lp1h")
 id = "pottage"
 display_name = "Pottage"
-description = "A bowl of grain boiled in water. One meal, eaten the same day."
+description = "A bowl of grain boiled in water. One meal; keeps a day in the pot."
 category = 2
 piece_mass_kg = 0.5
 meals = 1.0
-spoil_hours = 12.0
-mood_tags = PackedStringArray()
+spoil_hours = 24.0
+mood_tags = PackedStringArray("dull")

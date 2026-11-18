@@ -248,6 +248,14 @@ func test_the_hunter_hunts_while_the_herd_is_above_ten() -> void:
 	var hunt_tasks: Array = (plan["agenda"] as Array).filter(func(e: Dictionary) -> bool: return e["task"] == "hunt")
 	assert_eq(hunt_tasks.size(), 1, "no venison and 16 deer: hunt")
 	assert_eq(int(plan["hunt"]["herd"]), 16)
+	# Smoking venison for sale no longer pays (firewood dear): he still hunts for his own table.
+	w.market.boards[hunter.settlement]["reference"]["firewood"] = 1.0
+	w.market.boards[hunter.settlement]["reference"]["venison_smoked"] = 2.3 / 1000.0
+	plan = HouseholdPlanner.plan_household(w, hunter)
+	assert_false(plan["targets"].has("venison_smoked"), "nothing kept for sale")
+	assert_eq(int(plan["hunt"]["target_g"]), 2000, "2 days of his own meals")
+	hunt_tasks = (plan["agenda"] as Array).filter(func(e: Dictionary) -> bool: return e["task"] == "hunt")
+	assert_eq(hunt_tasks.size(), 1, "and none left: hunt for himself")
 	var herd := w.herd("deer")
 	for i in 6:
 		w.remove_animal(herd[i])
@@ -299,14 +307,21 @@ func test_raw_venison_at_home_is_roasted_straight_away() -> void:
 	assert_eq(int(work["count"]), 3, "all of it: raw keeps a day, roast two")
 
 
-func test_ready_food_is_bread_or_venison_whichever_is_cheaper_a_meal() -> void:
+func test_ready_food_is_bread_or_venison_whichever_is_better_value_a_meal() -> void:
 	var w := WorldState.new(1)
 	var village := StartingVillage.build(w)
 	StartingPeople.populate(w, village)
 	var smith: Household = village["smith"]
-	assert_eq(HouseholdPlanner.ready_food_to_buy(w, smith), "bread", "venison 2f a meal, bread 1.1f")
+	var head: Pawn = w.people[smith.member_ids[0]]
+	head.traits = PackedStringArray()
+	assert_eq(HouseholdPlanner.taste_extra(w, smith, "venison_smoked"), 0.5, "tasty: worth 0.5f more a meal")
+	assert_eq(HouseholdPlanner.taste_extra(w, smith, "bread"), 0.0, "plain")
+	assert_eq(HouseholdPlanner.ready_food_to_buy(w, smith), "bread", "venison 2f a meal, bread 1.1f + 0.5f for taste")
 	var board: Dictionary = w.market.boards[smith.settlement]
-	board["reference"]["venison_smoked"] = 2.0 / 1000.0  # 1f a meal
-	assert_eq(HouseholdPlanner.ready_food_to_buy(w, smith), "bread", "cheaper, but none to be had")
-	board["unsold"] = {"household:4|venison_smoked": 2.0 / 1000.0}
-	assert_eq(HouseholdPlanner.ready_food_to_buy(w, smith), "venison_smoked", "cheaper, and left unsold yesterday")
+	board["reference"]["venison_smoked"] = 2.8 / 1000.0  # 1.4f a meal: dearer than bread, but tasty
+	assert_eq(HouseholdPlanner.ready_food_to_buy(w, smith), "bread", "worth it, but none to be had")
+	board["unsold"] = {"household:4|venison_smoked": 2.8 / 1000.0}
+	assert_eq(HouseholdPlanner.ready_food_to_buy(w, smith), "venison_smoked", "worth it, and left unsold yesterday")
+	head.traits = PackedStringArray(["frugal"])
+	assert_eq(HouseholdPlanner.taste_extra(w, smith, "venison_smoked"), 0.25, "a Frugal head pays half the extra")
+	assert_eq(HouseholdPlanner.ready_food_to_buy(w, smith), "bread", "not worth 0.3f more to the Frugal")

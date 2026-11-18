@@ -28,7 +28,7 @@ class Cook extends JobGiver:
 		if raw_kg > 0:
 			return job(72.0, "cook:%d" % ctx.household.id, [JobScripts.go(hearth.tile),
 				{"type": "work", "recipe": "roast_venison", "station": hearth.id, "count": raw_kg}])
-		# For the members who would eat now, not a pot kept ready: pottage keeps 12 hours.
+		# For the members who would eat now, not a pot kept ready; leftovers keep a day.
 		var wanted := float(ctx.eaters_now())
 		var meals := ctx.ready_meals()
 		if meals >= wanted:

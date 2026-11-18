@@ -13,4 +13,4 @@ base_value_f = 4.0
 bulk_lot = 5000
 meals = 2.0
 spoil_hours = 384.0
-mood_tags = PackedStringArray()
+mood_tags = PackedStringArray("tasty")

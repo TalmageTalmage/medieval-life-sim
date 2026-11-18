@@ -40,7 +40,8 @@ const GRAMS_PER_KG := 1000
 @export var meals: float = 0.0
 ## Hours until it spoils at normal temperature; winter and granaries halve the rate. 0 = never.
 @export var spoil_hours: float = 0.0
-## Kept for the Mood need (deferred).
+## How a food tastes, for the Mood need (deferred): "tasty", "plain" or "dull". Until Mood
+## exists it stands in as taste: households pay a little more a meal for tasty food.
 @export var mood_tags: PackedStringArray = PackedStringArray()
 
 @export_group("Equipment")

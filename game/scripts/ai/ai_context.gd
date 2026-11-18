@@ -97,8 +97,8 @@ func would_eat(hunger: float) -> bool:
 		or (ration == "normal" and is_mealtime() and hunger < TOP_UP_BELOW)
 
 
-## Members awake who would eat now: who a cook cooks for. Pottage keeps only 12 hours,
-## so households cook for the meal at hand rather than keeping a pot ready (GDD §28).
+## Members awake who would eat now: who a cook cooks for. Households cook for the meal at
+## hand rather than keeping a pot ready; a batch's second portion keeps a day (GDD §28).
 func eaters_now() -> int:
 	if household == null:
 		return 1 if would_eat(pawn.hunger) else 0

@@ -354,6 +354,11 @@ func _make_deal(world: WorldState, settlement: String, item_id: String, qty: int
 	deals[deal_id] = {"id": deal_id, "settlement": settlement, "day": world.clock.day_index(), "item": item_id,
 		"qty": qty, "total_f": maxi(roundi(qty * price), 1), "seller": seller, "buyer": buyer,
 		"place": ask["place"], "pay_place": pay_place(world, seller, settlement), "paid": false, "collected": 0}
+	var seller_household: Household = world.households.get(Ownership.id_of(seller).to_int()) \
+		if Ownership.kind_of(seller) == "household" else null
+	if seller_household != null:
+		var day := world.clock.day_index()
+		seller_household.note_sold(item_id, qty, day, day - HouseholdPlanner.SALES_DAYS)
 	var today: Dictionary = (boards[settlement]["history"] as Array).back()
 	today["traded"][item_id] = int(today["traded"].get(item_id, 0)) + qty
 	today["value"][item_id] = float(today["value"].get(item_id, 0.0)) + qty * price

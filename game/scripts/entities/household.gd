@@ -35,6 +35,9 @@ var known_boards: Dictionary = {}
 ## What of its own went off lately (SpoilageSystem): {item id: {day: units thrown away}},
 ## the last few days only. A trade keeps less of a good for sale when it spoils on it.
 var spoiled: Dictionary = {}
+## What of its own it sold lately, on the boards and at its counter or stall (Market, Shops):
+## {item id: {day: units}}, the last few days only. Bakers bake to it.
+var sold: Dictionary = {}
 
 
 func owner_key() -> String:
@@ -43,18 +46,36 @@ func owner_key() -> String:
 
 ## Notes units of an item of its own thrown away today, forgetting days before `keep_from`.
 func note_spoiled(item_id: String, qty: int, day: int, keep_from: int) -> void:
-	var days: Dictionary = spoiled.get(item_id, {})
-	for d in days.keys():
-		if int(d) < keep_from:
-			days.erase(d)
-	days[day] = int(days.get(day, 0)) + qty
-	spoiled[item_id] = days
+	_note(spoiled, item_id, qty, day, keep_from)
 
 
 ## Units of an item of its own thrown away since `from_day`.
 func spoiled_since(item_id: String, from_day: int) -> int:
+	return _since(spoiled, item_id, from_day)
+
+
+## Notes units of an item of its own sold today, forgetting days before `keep_from`.
+func note_sold(item_id: String, qty: int, day: int, keep_from: int) -> void:
+	_note(sold, item_id, qty, day, keep_from)
+
+
+## Units of an item of its own sold since `from_day`.
+func sold_since(item_id: String, from_day: int) -> int:
+	return _since(sold, item_id, from_day)
+
+
+static func _note(record: Dictionary, item_id: String, qty: int, day: int, keep_from: int) -> void:
+	var days: Dictionary = record.get(item_id, {})
+	for d in days.keys():
+		if int(d) < keep_from:
+			days.erase(d)
+	days[day] = int(days.get(day, 0)) + qty
+	record[item_id] = days
+
+
+static func _since(record: Dictionary, item_id: String, from_day: int) -> int:
 	var total := 0
-	var days: Dictionary = spoiled.get(item_id, {})
+	var days: Dictionary = record.get(item_id, {})
 	for d in days:
 		if int(d) >= from_day:
 			total += int(days[d])
@@ -81,4 +102,4 @@ func get_state() -> Dictionary:
 	return {"id": id, "name": name, "settlement": settlement, "faction": faction_id,
 		"members": member_ids, "stores": stores.get_state(), "home": home_tile, "home_rect": home_rect, "role": role,
 		"dues": dues, "wage_taken": wage_taken, "tool_fund": tool_fund, "plan": plan, "known_boards": known_boards,
-		"spoiled": spoiled}
+		"spoiled": spoiled, "sold": sold}

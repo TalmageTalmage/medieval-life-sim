@@ -596,7 +596,7 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 | Water (bucket) | 10 | 0 | — | — | well, stream | dough, pottage, firefighting |
 | Dough (2 loaves' worth) | 1.2 | — | — | 6 h | kneading | baking |
 | Bread loaf | 0.5 | 1.1f | 8 | 3 days | oven | 1 meal |
-| Pottage (meal) | 0.5 | — | — | 12 h | hearth | 1 meal |
+| Pottage (meal) | 0.5 | — | — | 1 day | hearth | 1 meal |
 | Inn meal | — | 2f (service) | — | eaten on the spot | inn | 1 meal |
 | Deer carcass | 40 | 24f | — | 1 day | hunting | butchery |
 | Venison, raw (1 kg) | 1 | 2f | 5 | 1 day | butchery | roasting, smoking, salting |
@@ -624,7 +624,7 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 | Pack | back | 1 | 24f | — | general shop |
 | Linen strips | — | 0.1 | 2f | consumable | general shop |
 
-*Mood tags on food and warmth values on clothing are kept in the data for later.*
+*Food has a taste (its mood tag): smoked, salted and roast venison are tasty, bread is plain, pottage is dull. Until Mood exists, taste only sets what households will pay for food (§33); then the same tags feed Mood. Warmth values on clothing are kept in the data for later.*
 
 **Spoilage**
 - **How fast**: each perishable has a life at normal temperature (the table's "Spoils after"). Every hour it uses up 1/life of it.
@@ -634,7 +634,7 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 - **Batches**: goods of one kind and owner join into one batch only when their ages are within a tenth of their life, and then their ages average. Older batches stay apart and go first: people eat, cook, sell and hand over their oldest first.
 - **Starting stores** are last year's. The grain and smoked venison have aged through the winter (4 days at the winter rate, and the barn's), and the bakers' flour and bread were made the day before.
 - **What people do about it**:
-  - **Cooking**: pottage keeps 12 hours, so a cook cooks for the members who would eat now, not a pot kept ready.
+  - **Cooking**: a cook cooks for the members who would eat now, not a pot kept ready. Pottage keeps a day, so the second portion of a batch cooked for supper is eaten at breakfast.
   - **Baking**: dough keeps 6 hours, so the bakers knead a whole baking's worth (4 dough) and only when it can go straight into the oven.
   - **Stock for sale**: a trade keeps less of a good for sale when it has spoiled on it lately (§33).
   - **Selling**: goods that spoil and didn't sell are asked for a quarter less the next day (§34).
@@ -720,7 +720,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Afterwards**: the deer stays alert for half an hour and doesn't wander off grazing.
 - **Wounds**: a wounded deer gets its health back over a day.
 - **Ownership**: the deer are the lord's, as the forest is. A deer killed with the hunting licence is the hunter's; without it, the carcass stays the lord's and it's poaching (§37).
-- **The hunter's planner**: hunts while the herd is above 10, and only while his venison (smoked, salted, raw, in the smokehouse, and any carcass) is below its target.
+- **The hunter's planner**: hunts while the herd is above 10, and only while his venison (smoked, salted, raw, in the smokehouse, and any carcass) is below its target: 2 days of his own meals, plus what he keeps for sale while selling it pays.
 - **The hunter's day**:
   - **Hunting**: in daylight, with at least 3 hours of his work day left, no meat still waiting, and the firewood to smoke a deer at home (6 beyond the 3 kept for his hearth; otherwise he gathers deadwood first). He goes after the nearest deer and gives up after 4 hours or at the end of his work day.
   - **After the kill**: he carries the carcass (40 kg) to his butchering block, butchers it, and smokes the venison in 3 loads at once, bringing the firewood from home. The 3 kg left over, less than a load, goes home and is roasted at once (raw venison keeps a day, roast two). The smoked venison goes home to his shop.
@@ -778,12 +778,14 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Fuel rationing**: with under 2 days of fuel (the woodward excepted), the hearth is lit only to cook a meal that's needed now, not kept burning. Gathering deadwood rises with fuel urgency; at half urgency or more, people search anywhere in daylight and put it ahead of their trade.
 - **Agenda priority**: `shortfall × urgency`, adding up to +50% to job scores, but never above the chores (water, grain from the barn, fuel, cooking) or meals. Pressing work orders a household's trade; it never makes people go hungry for it.
 - **Producing for sale**: a specialist keeps working its trade while the expected profit (known price × output − input cost) is positive and there are buyers or stock space.
-  - **Stock space**: the woodward keeps up to 400 firewood (so he cuts ahead for winter), 20 planks and 30 charcoal for sale, the smith 2 axes, 2 sickles and 4 knives, the bakers 24 loaves (on top of their own use).
+  - **Stock space**: the woodward keeps up to 400 firewood (so he cuts ahead for winter), 20 planks, 30 charcoal and 16 arrows for sale, the smith 2 axes, 2 sickles and 4 knives, the bakers 24 loaves, the hunter 10 kg of smoked venison (on top of their own use).
   - **Goods that spoil**: with no history yet, a single lot; after that, the stock space less what spoiled on the household in the last 3 days (never below a lot).
+  - **Goods that keep only a few days** (bread): made to sales instead. The stock for sale is 1.5 days of what the household sold over the last 3 days (on the boards, at its counter and at its stall), at least a lot (8 loaves) and at most the stock space (24). With no days behind it yet, a lot.
   - **Buyers**: it fills that space while it has seen bids for the good on a board it knows in the last 3 days, and otherwise keeps a single lot.
 - **What it buys**:
   - **Food**: households that don't farm or bake buy ready food for about half their meals and grain to cook for the rest; farm households and bakers buy grain; anyone rationing fuel buys ready food.
-  - **Ready food**: bread, or smoked venison when it's cheaper a meal at the household's board and some is to be had in the settlement (left unsold on its board the dawn before, or in a shop). The hunter doesn't buy his own.
+  - **Ready food**: bread, or smoked venison when it's better value a meal at the household's board and some is to be had in the settlement (left unsold on its board the dawn before, or in a shop). The hunter doesn't buy his own.
+  - **Taste** (the stand-in for Mood): a tasty food is worth 0.5f more a meal to a household, times its head's comfort spending (Frugal 0.5, Spendthrift 2). So venison at up to 0.5f a meal more than bread is still bought.
   - **Can't cook**: a household with food it can't cook (under a day of fuel and less than a day of ready food) also bids for a day's bread.
 - **Short of coin**: a household that can't pay its urgent bid for a whole lot bids all it has for one lot, down to 0.75× the reference price.
 - **Where to buy**:
