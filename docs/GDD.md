@@ -787,6 +787,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Buyers**: it fills that space while it has seen bids for the good on a board it knows in the last 3 days, and otherwise keeps a single lot.
 - **What it buys**:
   - **Food**: households that don't farm or bake buy ready food for about half their meals and grain to cook for the rest; farm households and bakers buy grain; anyone rationing fuel buys ready food.
+  - **Ready food too dear**: when a meal of the ready food (less its taste extra) costs more than 3× a meal of pottage cooked at home (half a kg of grain plus the firewood of half an hour's cooking), a household that can cook buys grain for all its meals instead.
   - **Ready food**: bread, or smoked venison when it's better value a meal and the household can get it. The hunter doesn't buy his own.
     - **Here**: some was left unsold on its board the dawn before, or a shop in the settlement has it, at the board's price.
     - **Through the carter**: someone of the household saw it offered on the other board in the last 2 days. It's worth what the carter needs to bring it, the price seen there plus his freight over 0.9 (his margin), and the household bids that on its own board, where the carter sees the bid and brings it. Only while the household isn't short of food (urgency below 0.5): it takes a day or two to come.

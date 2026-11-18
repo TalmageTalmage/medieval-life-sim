@@ -183,3 +183,30 @@ func test_households_replan_every_dawn() -> void:
 		var h: Household = built[1][key]
 		assert_eq(int(h.plan["day"]), 1, "%s planned this morning" % key)
 	assert_eq(w.ledger_problems.size(), 0, str(w.ledger_problems))
+
+
+func test_bread_too_dear_is_cooked_from_grain_instead() -> void:
+	var cheap := _smith_buys(1.1)
+	assert_true(cheap.has("bread") and cheap.has("grain"), "bread at 1.1f a loaf: half bread, half grain (%s)" % [cheap])
+	var dear := _smith_buys(4.4)
+	assert_false(dear.has("bread"), "bread at 4.4f, over 3x a pottage meal: grain only (%s)" % [dear])
+	assert_true(dear.has("grain"))
+
+
+## What the smith's household, with no food in store, bids for with bread at this price a loaf.
+func _smith_buys(bread_f: float) -> Array:
+	var w := WorldState.new(1)
+	var village := StartingVillage.build(w)
+	StartingPeople.populate(w, village)
+	var smith: Household = village["smith"]
+	for stack in smith.stores.stacks.duplicate():
+		if stack.item_id in ["grain", "bread"]:
+			w.destroy_items(smith.stores, stack, stack.quantity, "test")
+	assert_near(HouseholdPlanner.pottage_meal_cost(w, smith.settlement), 1.2 / 2.0 + 0.5 / 8.0 / 2.0 * 0.25, 0.0001,
+		"half a kg of grain and the firewood of half an hour's cooking")
+	w.market.boards[smith.settlement]["reference"]["bread"] = bread_f
+	var plan := HouseholdPlanner.plan_household(w, smith)
+	var out := []
+	for o in plan["orders"]["buy"]:
+		out.append(o["item"])
+	return out

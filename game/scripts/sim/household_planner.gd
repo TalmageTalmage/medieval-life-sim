@@ -793,13 +793,15 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 	if short_meals > 0.0:
 		var bid := minf(1.0 + 1.5 * float(food["urgency"]), MAX_BID)
 		var bread_share := 0.0 if h.role == "baker" or not h.field_tiles.is_empty() else BREAD_SHARE
+		var ready := ready_food(world, h, float(food["urgency"]))
+		var ready_id := str(ready["item"])
 		if not can_cook:
 			bread_share = 1.0
+		elif ready_meal_price(world, h, ready) - taste_extra(world, h, ready_id) > READY_FOOD_DEAR * pottage_meal_cost(world, h.settlement):
+			bread_share = 0.0  # ready food too dear: cook grain instead
 		var bread_meals := ceili(short_meals * bread_share)
 		var grain_meals := short_meals - bread_meals
 		if bread_meals > 0:
-			var ready := ready_food(world, h, float(food["urgency"]))
-			var ready_id := str(ready["item"])
 			var qty := bread_meals if ready_id == "bread" else ceili(bread_meals / VENISON_MEALS_PER_KG) * 1000
 			purse = _bid(world, h, buy, ready_id, qty, bid, purse, float(ready["price"]))
 		if grain_meals > 0.0:
@@ -886,6 +888,28 @@ static func ready_food(world: WorldState, h: Household, urgency: float = -1.0) -
 ## Which ready food the household buys (see ready_food).
 static func ready_food_to_buy(world: WorldState, h: Household) -> String:
 	return str(ready_food(world, h)["item"])
+
+
+## Ready food is too dear when a meal of it costs more than this many times a meal of pottage
+## cooked at home (GDD §33): households that can cook then buy grain for all their meals.
+const READY_FOOD_DEAR := 3.0
+
+
+## What a meal of pottage costs a household to cook: half a kg of grain at its board's price,
+## and the firewood the cooking burns (half an hour of a hearth for a 2-meal batch).
+static func pottage_meal_cost(world: WorldState, settlement: String) -> float:
+	var r := world.content.recipe("cook_pottage")
+	var meals := float(r.outputs["pottage"])
+	var grain := world.price_of("grain", settlement) * int(r.inputs["grain"]) / meals
+	var fuel_units := r.work_minutes / 60.0 / world.content.workstation("hearth").fuel_hours_per_unit / meals
+	return grain + fuel_units * world.price_of("firewood", settlement)
+
+
+## What a meal of the ready food chosen (ready_food) costs, at the price it would be bid from.
+static func ready_meal_price(world: WorldState, h: Household, ready: Dictionary) -> float:
+	var d := world.content.item(str(ready["item"]))
+	var unit := float(ready["price"]) if float(ready["price"]) > 0.0 else world.price_of(d.id, h.settlement)
+	return unit * d.units_per_display_unit() / d.meals
 
 
 ## What a household will pay above a plain food's price for a meal of this food: TASTY_EXTRA_F
