@@ -682,7 +682,10 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 **Wheat**
 - **Growth**: sown in spring, matures in 7 days.
 - **Yield**: about 4:1 (0.25 kg of seed per tile gives 1 kg of grain).
-- **Weather**: frost kills unharvested fields in winter, and summer dry spells lower yield by up to 30%.
+- **Weather**:
+  - **Frost** (any hour below 0 °C) kills every field still unharvested, ripe or not. In practice that's the first night of winter.
+  - **Summer dry spells**: each summer day of a dry spell takes 7.5% off the yield of every field still standing, down to 70%, so a whole summer of dry spell costs the full 30%.
+  - **Harvesting a hurt field**: each tile gives its sheaf with a chance equal to its yield.
 
 **Trees**
 - **Growth**: saplings mature in 32 days, and mature trees spread saplings: each has a 3% chance a day to seed one on open forest floor within 4 tiles, unless 3 trees already stand within 2 tiles of it (about 120 a year across a forest of 250).
@@ -849,10 +852,19 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Autumn | 12 °C | 4 °C | 12 |
 | Winter | 0 °C | −6 °C | 9 |
 
-- **Temperature** affects crops and fuel use only, until Warmth is designed.
-- **Rain**: puts out fires, wets fuel, slows walking 10% on dirt, and sets the sky light to 0.7. Three or more dry days count as a dry spell.
-- **Wind**: a direction and strength that bias how fire spreads.
-- **Moon**: each night is randomly moonlit or moonless (seeded).
+- **Daylight**: centred on noon (spring sunrise 06:00, sunset 18:00). The first hour of daylight is dawn and the last is dusk, both at sky light 0.5.
+- **Temperature**:
+  - **Through the day**: coldest at 05:00 (the night temperature) and warmest at 15:00 (the day temperature), on a smooth curve.
+  - **Effects**: crops (frost below 0 °C) and fuel use (hearths burn twice as fast in winter) only, until Warmth is designed.
+- **The day's weather** is drawn at midnight from its own random stream.
+- **Rain**:
+  - **How often**: a day brings rain with a chance of 35% in spring, 20% in summer, 40% in autumn and 30% in winter. Below freezing it shows as snow, with the same effects.
+  - **How long**: one spell a day, 3–10 hours long, at a random time.
+  - **Effects**: it puts out fires, wets fuel, slows walking 10% on dirt (the road, fields and yards), and sets the sky light to 0.7 by day. At night the clouds hide the moon.
+  - **Dry spells**: the third rainless day in a row and every one after it.
+- **Storms**: 10% of summer days. A storm day rains like any other and brings 0–2 lightning strikes while it rains.
+- **Wind**: each day a direction (one of 8) and a strength (0–1), which bias how fire spreads.
+- **Moon**: each night is moonlit or moonless, at even odds (seeded). The night lasts until sunrise.
 - **Light sources** (radius in tiles): torch 5, hearth 4, burning tile 4, oven and forge 3.
 
 ## 39. Fire

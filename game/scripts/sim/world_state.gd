@@ -38,6 +38,8 @@ var services := Services.new()
 var carts: Dictionary = {}
 ## Stalls on market day: settlement -> {household id: {"pawn": id, "day": day}} (see Shops).
 var stalls: Dictionary = {}
+## Today's weather and the sky (drawn by WeatherSystem).
+var weather := Weather.new()
 
 ## Things on the map.
 var buildings: Dictionary = {}  # building id -> Building
@@ -45,7 +47,7 @@ var stations: Dictionary = {}  # station id -> Station
 var ground: Dictionary = {}  # tile -> Inventory (items lying on the ground)
 var trees: Dictionary = {}  # tile -> {"stage": "mature" | "sapling", "since": day}
 var deadwood: Dictionary = {}  # tile -> bundles lying there
-var crops: Dictionary = {}  # tile -> {"plant": id, "sown_day": int, "owner": String}
+var crops: Dictionary = {}  # tile -> {"plant": id, "sown_day": int, "owner": String, "yield": 0-1 (if hurt)}
 var fields: Dictionary = {}  # tile -> owner key of the field strip
 ## Recent happenings other systems react to (crimes now; fires, deaths later). Newest last.
 var events: Array[Dictionary] = []
@@ -72,8 +74,10 @@ func _init(seed_value: int) -> void:
 	map = WorldMap.new(plan, MAP_WIDTH_CHUNKS, MAP_HEIGHT_CHUNKS)
 	ledger.add_counter(_count_items)
 	market = Market.new(content)
-	# Core systems, always in this order. At dawn the market turns over, then households
-	# plan and post their orders, before the AI acts on the plans.
+	# Core systems, always in this order. The weather comes first, so every other system
+	# sees the day's weather. At dawn the market turns over, then households plan and
+	# post their orders, before the AI acts on the plans.
+	add_system(WeatherSystem.new(), SimClock.TICKS_PER_HOUR)
 	add_system(MarketSystem.new(), SimClock.TICKS_PER_DAY, MarketSystem.RUN_HOUR * SimClock.TICKS_PER_HOUR)
 	add_system(Obligations.new(), SimClock.TICKS_PER_DAY, Obligations.RUN_HOUR * SimClock.TICKS_PER_HOUR)
 	add_system(WearSystem.new(), SimClock.TICKS_PER_DAY, WearSystem.RUN_HOUR * SimClock.TICKS_PER_HOUR)
@@ -84,9 +88,10 @@ func _init(seed_value: int) -> void:
 	add_system(CartSystem.new(), 1)
 	add_system(NeedsSystem.new(), NeedsSystem.PERIOD_TICKS)
 	add_system(StationSystem.new(), StationSystem.PERIOD_TICKS)
-	add_system(FloraSystem.new(), SimClock.TICKS_PER_DAY, FloraSystem.RUN_HOUR * SimClock.TICKS_PER_HOUR)
+	add_system(FloraSystem.new(), SimClock.TICKS_PER_HOUR)
 	add_system(SkillSystem.new(), SimClock.TICKS_PER_DAY)
 	add_system(OpinionSystem.new(), SimClock.TICKS_PER_DAY)
+	WeatherSystem.update(self)
 
 
 # --- Things on the map --------------------------------------------------------------
@@ -487,6 +492,7 @@ func get_hash_state() -> Dictionary:
 		"seed": world_seed,
 		"clock": clock.get_state(),
 		"rng": rng.get_state(),
+		"weather": weather.get_state(),
 		"map": map.get_modified_state(),
 		"ledger": ledger.get_state(),
 		"systems": systems,

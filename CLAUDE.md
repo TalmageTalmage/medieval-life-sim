@@ -5,7 +5,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 
 ## Read only what the task needs
 - `docs/GDD.md`: the authoritative design. Part A is the full design; Part B (§21–§42) holds Phase 1's numbers; Part C holds the Phase 2 drafts. Grep it rather than reading it whole.
-- `docs/PLAN.md`: the phased build plan. The current phase is 1a: steps 1–5 are done; step 6 is next.
+- `docs/PLAN.md`: the phased build plan. The current phase is 1a: steps 1–5 are done; step 6 is under way in parts (6a done).
 - `README.md`: commands, game options and the rules the code keeps.
 
 ## Commands (Windows, Godot in `C:\Godot`)
@@ -15,6 +15,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 - `tools\budget.cmd`: writes `docs/economy-budget.md`. That file is stale since the balance pass (4 bundles a log, unbanked hearths).
 - **Running one script**: `C:\Godot\Godot_v4.7.2-stable_win64_console.exe --headless --path game -s <script.gd>`.
 - **Parse-checking a file**: add `--check-only --script res://path.gd` to the same command.
+- **In a Linux cloud session**: download the Linux build (`Godot_v4.7.2-stable_linux.x86_64.zip` from the godotengine GitHub releases) to `/opt/godot`, and run the same scripts with it (`-s res://tests/run_tests.gd`, `-s res://tests/headless_sim.gd -- --days=16 --twin`). Run `--import` first whenever a new `class_name` is added. Screenshots work under `xvfb-run -a -s "-screen 0 1600x900x24"` with `--rendering-driver opengl3`.
 
 ## Code map (`game/scripts`)
 - **Sim core**: `sim/world_state.gd` holds the registries and runs the systems in a fixed order. It also has the item and ledger API and the state hash.
@@ -55,9 +56,10 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 
 ## Status (2026-11-18)
 - Phase 1a steps 1–5 are done, plus a balance pass: one clearing price at dawn, never selling below cost, forest regrowth, banked hearths, 5 bundles a log, comforts split 40/40/20, and non-farm households eat about half bread.
-- 166 tests pass. A 2-year twin run is clean, and all 36 villagers survive two years.
-- **Open**: the 60-day run ends with 30 of 36 alive.
-  - The hunter starves (no hunting until step 6).
-  - The smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve, and grain sits at its 0.25× floor.
-- **Pending question to the user**: step 6 next (recommended), or more money-flow balancing first?
-- **Step 6**: seasons and weather, light by day and night, crops with weather, spoilage, deer and hunting, fire.
+- **Step 6** is split into parts: 6a weather, daylight, temperature and crops (done); 6b spoilage; 6c light and sight; 6d deer and hunting; 6e fire.
+  - **6a**: `sim/weather.gd` (state and questions: sky light, temperature, rain, dry spells, wind, moon) and `sim/weather_system.gd` (draws each day at midnight). `FloraSystem` is now hourly: frost kills unharvested wheat, summer dry-spell days cut the yield (7.5% a day, to 70%). Rain slows walking on dirt. The rain chances (35/20/40/30% by season) are starting values not yet confirmed by the user.
+- 178 tests pass. Twin runs are clean.
+- **Open**: the food margin.
+  - Without dry-spell losses, the 60-day run (seed 1) still ends with 30 of 36 alive, as before 6a: the hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
+  - With them, the region has no spare grain: 60 days end with 7 (seed 1, a 30% year), 26 (seed 2, 6–8% losses), 12 (seed 3) and 15 (seed 4) of 36 alive. The market works (grain bids reach 3–4f/kg); there is simply no grain left before harvest.
+- **Pending question to the user**: how to give the region room for bad years (park the dry-spell loss until a food-margin pass after hunting, a normal-year surplus now, or milder dry spells), and whether the rain chances are right.

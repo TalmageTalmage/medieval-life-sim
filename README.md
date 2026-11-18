@@ -17,7 +17,9 @@ The scripts expect Godot at `C:\Godot`. Set `GODOT` (console exe) or `GODOT_GUI`
 
 Game options (after `tools\run.cmd`): `--seed=N`, `--focus=x,y`, `--zoom=z`, `--paused`, `--advance-hours=N`, `--screenshot=path.png`, `--watch=Name` (follow one villager by given name and show what they're doing; F3 toggles following), `--empty` (no starting village), `--hover=x,y` (describe that tile as if the mouse were on it, for screenshots). Hover over anything to see what it is, who owns it, what it holds, or what a person is doing. Hovering over a home also shows that household's plan for the day: food and fuel in days, rationing, coin and savings, the work agenda, its orders for the board, any trip to the other settlement's board, what it has bought but not yet carried home, its errands (shopping, tools at the smith's) and any dues it owes the lord. A trade's home also shows its shop: open or shut, and what it has for sale at what price. Hovering over the mule cart shows where it is or is going, its next departure, who is aboard and its load. Hovering over the hamlet's market cross or the town square shows that board: reference prices, and what is wanted and offered.
 
-`tools\sim.cmd` prints a line about the villagers and one about the boards (deals, staple prices, trips, where the cart is and the carter's coin) each day and, at the end, which jobs were taken and which failed.
+The HUD's second line is the weather: temperature, the day's rain or storm (or how many dry days in a row), the wind, the part of the day, the sky light and, at night, the moon. The map darkens with the sky light. Hovering over a field shows its yield after a dry spell.
+
+`tools\sim.cmd` prints a line about the villagers, one about the day's weather (with the wheat's yield and any frost) and one about the boards (deals, staple prices, trips, where the cart is and the carter's coin) each day and, at the end, which jobs were taken and which failed.
 
 Dev keys: WASD or arrows to pan, mouse wheel to zoom, middle-drag to pan, Space to pause, `.` to step one tick, 1-7 for 1x-100x speed, F1 for help, F2 for chunk borders.
 
