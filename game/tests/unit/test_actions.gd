@@ -257,7 +257,7 @@ func test_the_demo_woodcutting_round() -> void:
 	p.actions = JobScripts.woodcutting_round(w, p)
 	var ticks := _run_until_idle(w, p)
 	assert_eq(p.last_failure, "")
-	assert_eq(w.trees.size(), 249)
+	assert_eq(w.trees.size(), 349)
 	assert_eq(home.stores.count("firewood"), firewood_before + 8 - 1, "brought 8 home, burned 1")
 	var block := JobScripts.household_station(w, home.id, "chopping_block")
 	assert_eq(block.pile.count("firewood"), 7, "15 split, 8 taken home")

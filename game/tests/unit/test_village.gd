@@ -103,7 +103,14 @@ func test_fields_trees_and_rights() -> void:
 		strips[w.fields[tile]] = int(strips.get(w.fields[tile], 0)) + 1
 	assert_eq(strips[(h["h_farmer"] as Household).owner_key()], 300)
 	assert_eq(strips[(h["t_farm_a"] as Household).owner_key()], 200)
-	assert_eq(w.trees.size(), 250)
+	assert_eq(w.trees.size(), 350, "250 about the woodward's yard and the town's stand of 100")
+	var town_x := w.plan.town_square.get_center().x
+	var stand := Vector2(town_x, w.plan.forest_edge_y[town_x] - 12)
+	var near_town := 0
+	for tile in w.trees:
+		if Vector2(tile).distance_to(stand) <= 60.0:
+			near_town += 1
+	check(near_town >= 70, "%d trees in the stand north of Hale Market" % near_town)
 	var yard := Vector2(w.plan.woodward_yard.get_center())
 	var near := 0
 	for tile in w.trees:

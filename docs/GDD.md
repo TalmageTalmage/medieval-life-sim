@@ -441,7 +441,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 - **Middle**: the **road** runs east about 400 tiles (~600 m) to Hale Market.
   - **The hunter's cottage**, smokehouse and butchering block sit north of the road, at the forest's edge.
   - **The woodward's yard** (sawpit, chopping block, workbench, charcoal clamp) sits north of the hamlet.
-- **North**: the **lord's forest**, about **250 mature trees**, a hunting preserve running along the whole north side.
+- **North**: the **lord's forest**, about **350 mature trees**, a hunting preserve running along the whole north side: about 250 thinning out from the woodward's yard, and a stand of about 100 north of Hale Market, where the townsfolk gather deadwood.
 - **East**: **Hale Market**.
   - **Center**: the market square with the board and stall spaces, and the town well.
   - **Around the square**: the manor house and the lord's barn, the smithy, the general shop, the inn, the town bakehouse (the lord's oven and mill), the carter's yard, and farm cottages.
@@ -706,7 +706,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 
 **Trees**
 - **Growth**: saplings mature in 32 days, and mature trees spread saplings: each has a 3% chance a day to seed one on open forest floor within 4 tiles, unless 3 trees already stand within 2 tiles of it (about 120 a year across a forest of 250).
-- **The forest**: about 250 mature trees. A sustainable cut is about 120 a year; both settlements together need about 80 (fuel, charcoal and planks, after deadwood).
+- **The forest**: about 350 mature trees (250 about the woodward's yard, a stand of 100 north of Hale Market). A sustainable cut is about 170 a year; both settlements together need about 80 (fuel, charcoal and planks, after deadwood). The town's stand drops about 4 bundles of deadwood a day.
 - **Deadwood**: 1 bundle appears per 25 mature trees per day (about 10 a day), on random forest-floor tiles.
 
 **Deer**
@@ -974,7 +974,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Skill XP to level n | 100 × n^1.5 |
 | Wheat growth / yield | 7 days / 4:1 |
 | Fields | hamlet 300 tiles, town 600 tiles |
-| Forest / deadwood | 250 trees / 1 bundle per 25 trees per day |
+| Forest / deadwood | 350 trees (250 + a town stand of 100) / 1 bundle per 25 trees per day |
 | Tree maturity | 32 days |
 | Deer start / capacity / growth | 16 / 24 / +25% per year |
 | Lord's share | 10% of harvest |
