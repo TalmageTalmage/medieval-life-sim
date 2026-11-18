@@ -437,7 +437,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 ## 22. The map
 - **West**: a **stream** runs north–south along the west edge.
   - **The hamlet** sits just east of it: market cross and well, cottages, the bakehouse, the lord's barn and threshing floor.
-  - **Its field**: about **350 tiles** (351) of wheat in strips to the south, beside the hamlet pasture.
+  - **Its field**: about **300 tiles** of wheat in strips to the south, beside the hamlet pasture.
 - **Middle**: the **road** runs east about 400 tiles (~600 m) to Hale Market.
   - **The hunter's cottage**, smokehouse and butchering block sit north of the road, at the forest's edge.
   - **The woodward's yard** (sawpit, chopping block, workbench, charcoal clamp) sits north of the hamlet.
@@ -445,7 +445,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 - **East**: **Hale Market**.
   - **Center**: the market square with the board and stall spaces, and the town well.
   - **Around the square**: the manor house and the lord's barn, the smithy, the general shop, the inn, the town bakehouse (the lord's oven and mill), the carter's yard, and farm cottages.
-  - **Its fields**: about **700 tiles** (697, three strips of 232–233) of wheat to the south-east, plus the town pasture.
+  - **Its fields**: about **600 tiles** (three strips of 200) of wheat to the south-east, plus the town pasture.
 - **Materials**: roofs are thatch everywhere except the manor (slate). Walls are timber, except the bakehouses, the smithy and the manor (stone).
 - **Buildings** (compact footprints; 1 tile = 1.5 m): cottage and shop 5×3 tiles (7.5×4.5 m), bakehouse 4×3, smithy 4×4, inn 7×5, barn 8×5, manor house 9×6, smokehouse 2×2.
   - **Walls** run along the edges of the footprint, so every footprint tile is floor. Each building has **one door**; people go in and out only through it.
@@ -547,12 +547,12 @@ Last year's harvest is in store, and the fields are ploughed but not yet sown.
 
 | Holder | Food grain | Seed grain | Other food | Fuel | Coin |
 |---|---|---|---|---|---|
-| Hamlet farmer | 90 kg | 88 kg | — | 20 firewood | 30d |
+| Hamlet farmer | 90 kg | 75 kg | — | 20 firewood | 30d |
 | Hamlet baker | 25 kg | — | 10 kg flour, 8 loaves | 12 | 30d |
 | Woodward | 25 kg | — | — | 40 firewood, 6 logs, 8 planks, 10 charcoal | 25d |
 | Hunter | 10 kg | — | 12 kg smoked venison | 12 | 15d |
 | Reeve (own / lord's) | 10 kg / 20 kg | — | — | 10 | 20d / 40d (lord's working fund) |
-| Town farmers (3 households) | 200 kg | 174 kg | — | 45 | 60d |
+| Town farmers (3 households) | 200 kg | 150 kg | — | 45 | 60d |
 | Manor | 60 kg | — | 20 kg smoked venison | 40 | 300d coffer |
 | Smith | 15 kg | — | — | 20 charcoal, 10 firewood | 40d |
 | General shop | 15 kg | — | — | 15 | 60d |
@@ -744,12 +744,12 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Meals needed | ~320 | ~864 |
 | From venison | ~80 | ~40 |
 | Grain needed for food | ~126 kg | ~434 kg |
-| Field / harvest | 351 tiles → ~350 kg | 697 tiles → ~700 kg |
-| Seed kept | 88 kg | 174 kg |
-| Lord's share | 35 kg (reeve keeps 20, sells the rest) | 70 kg (eaten by the manor, counted in its food) |
-| **Balance** | **about 100 kg surplus** | **about 90 kg surplus** |
+| Field / harvest | 300 tiles → ~300 kg | 600 tiles → ~600 kg |
+| Seed kept | 75 kg | 150 kg |
+| Lord's share | 30 kg (reeve keeps 20, sells the rest) | 60 kg (eaten by the manor, counted in its food) |
+| **Balance** | **about 70 kg surplus** | **about 15 kg surplus** |
 
-- **The food-margin pass** made the fields about a third bigger (from 260 and 520 tiles), so that a normal year leaves room for spoilage (about 60 kg a year) and much of a dry spell (a full 30% one takes about 315 kg).
+- **The food-margin pass** made the fields about 15% bigger (from 260 and 520 tiles), so that a normal year leaves some room for spoilage (about 60 kg a year) and part of a dry spell. A third bigger left grain at its floor price all year and the farmers broke.
 
 **Tuning target**:
 - **The hamlet sells grain to the town**, and the carter carries it.
@@ -760,14 +760,15 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 ## 33. Household planner (Phase 1 numbers)
 - **Targets**: food = meals over the horizon × 1.15; seed = 0.25 kg × field tiles; fuel = burning until the end of next winter × 1.1, with the winter portion in stock by the start of winter.
 - **Surplus**: anything above target × 1.1 is offered in bulk lots.
-- **Comforts** (Phase 1 stand-in for wants): a household keeps a savings target of half a year's expected coin costs. On each market day it spends up to a quarter of any coin above that, in this order: replacing worn-out clothes, meals at the inn, a better tool. This keeps coin circulating to the shop, the inn and the smith instead of piling up with whoever earns most.
+- **Comforts** (Phase 1 stand-in for wants): a household keeps a savings target of half a year's expected coin costs. On each market day it spends up to half of any coin above that, in this order: replacing worn-out clothes, meals at the inn, a better tool. This keeps coin circulating to the shop, the inn and the smith instead of piling up with whoever earns most.
 - **Clothing and tools wear out**: clothes lose 1 durability per day worn (a tunic lasts 80 days, shoes 48); worn-out clothes can still be worn until Warmth and Mood exist, so replacing them is a comfort, not a need. Each tool repair lowers the tool's maximum durability by 20%, so tools are eventually replaced.
   - **Starting clothes**: last year's, with 15–100% of their life left.
   - **Changing**: someone whose clothes are worn out changes into new ones from the household's stores at home, and the old ones are thrown away.
 - **Comforts, in practice**:
-  - **The budget**: a quarter of the coin beyond the savings target and any dues owed, × the head's comfort spending (Frugal 0.5, Spendthrift 2).
+  - **The budget**: half the coin beyond the savings target and any dues owed, × the head's comfort spending (Frugal 0.5, Spendthrift 2).
   - **What it buys**: 40% of the budget on clothes (worn-out ones first, then any below 60% of their life, one of each kind a market day), 40% on meals at the inn (one each, taken in town when hungry enough), and 20% put by toward a better tool: a new one for its trade (the farmers' sickle, the woodward's axe, everyone else's knife) once its best is below 75%, bought when enough is put by. What the clothes don't use goes to the meals.
-  - **The lord**: the steward hands the lord's household a quarter of the lord's coin beyond his 300d coffer target to spend the same way.
+  - **A better table**: what's left after those buys food at a shop in the household's own settlement: smoked venison if a shop there has it, otherwise bread, up to 2 days of the household's meals. Not for the hunter or the bakers, who have their own.
+  - **The lord**: the steward hands the lord's household half the lord's coin beyond his 300d coffer target to spend the same way.
 - **Winter fuel**: through autumn, households also buy toward winter's fuel (twice the daily need for each autumn day so far), so the winter portion is in stock by its start. The woodward keeps up to 400 firewood for sale.
 - **The daily rhythm** (utility AI defaults): up at 05:00, work from 06:00 for about 11 hours (Industrious about 13, Lazy about 9), meals around 07:00 and 18:00 or whenever Hunger falls below 50, the hearth banked for the night in the evening, and bed at 21:00, two to a bed. Someone below 15 Hunger or 8 Rest drops their work for food or sleep.
 - **Who does what**: any adult cooks pottage (for the members who would eat now: awake, and below their eating threshold or at a mealtime), fetches water and grain from the barn, keeps the hearth going and gathers deadwood when the household runs low. Each trade works its chain: the woodward fells, splits, saws and burns charcoal; the bakers mill, knead and bake (kneading a whole baking of 4 dough only when they have 2 firewood for the oven and 2 hours of the work day left); the farmers sow in spring, then harvest and thresh. The hunter has his own well, being far from the hamlet's.
@@ -972,7 +973,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Rest drain / sleep gain | −5 per h / +12.5 per h |
 | Skill XP to level n | 100 × n^1.5 |
 | Wheat growth / yield | 7 days / 4:1 |
-| Fields | hamlet 351 tiles, town 697 tiles |
+| Fields | hamlet 300 tiles, town 600 tiles |
 | Forest / deadwood | 250 trees / 1 bundle per 25 trees per day |
 | Tree maturity | 32 days |
 | Deer start / capacity / growth | 16 / 24 / +25% per year |

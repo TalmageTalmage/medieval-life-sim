@@ -18,7 +18,7 @@ func test_the_farmers_first_plan() -> void:
 	var w: WorldState = built[0]
 	var farm: Household = built[1]["h_farmer"]
 	var plan := farm.plan
-	assert_eq(int(plan["seed"]["reserve_g"]), 351 * 250, "seed for 351 tiles")
+	assert_eq(int(plan["seed"]["reserve_g"]), 300 * 250, "seed for 300 tiles")
 	assert_eq(int(plan["food"]["horizon_days"]), 8, "food until the harvest of wheat sown now")
 	assert_eq(plan["food"]["ration"], "normal")
 	assert_near(float(plan["food"]["have_meals"]), 180.0, 0.5, "90 kg of food grain as pottage")
@@ -82,15 +82,15 @@ func test_seed_is_kept_until_sown_and_again_after_harvest() -> void:
 	var built := _village()
 	var w: WorldState = built[0]
 	var farm: Household = built[1]["h_farmer"]
-	assert_eq(HouseholdPlanner.seed_reserve(w, farm), 351 * 250)
+	assert_eq(HouseholdPlanner.seed_reserve(w, farm), 300 * 250)
 	for i in 100:
 		w.crops[farm.field_tiles[i]] = {"plant": "wheat", "sown_day": 0, "owner": farm.owner_key()}
-	assert_eq(HouseholdPlanner.seed_reserve(w, farm), 251 * 250, "only the unsown tiles' seed in spring")
+	assert_eq(HouseholdPlanner.seed_reserve(w, farm), 200 * 250, "only the unsown tiles' seed in spring")
 	w.clock.tick = 5 * SimClock.TICKS_PER_DAY  # summer, the seed is in the ground
 	assert_eq(HouseholdPlanner.seed_reserve(w, farm), 0)
 	for tile in farm.field_tiles:
 		w.crops.erase(tile)
-	assert_eq(HouseholdPlanner.seed_reserve(w, farm), 351 * 250, "after the harvest: next year's seed")
+	assert_eq(HouseholdPlanner.seed_reserve(w, farm), 300 * 250, "after the harvest: next year's seed")
 	assert_eq(HouseholdPlanner.next_harvest_day(w, farm), 16 + 8, "next year's harvest")
 
 

@@ -121,15 +121,17 @@ const MANOR_KEEP_F := 60
 const LORD_COFFER_TARGET_F := 1200
 
 
-## Comforts (GDD §33), on market days: a household spends up to a quarter of its coin
-## beyond its savings target (half a year's coin costs) and dues owed, x its head's
-## comfort spending (Frugal 0.5, Spendthrift 2), as the economy budget does: 40% on
-## clothes (worn-out ones first, then any below 60% of their life), 40% on meals at the
-## inn (one each), 20% put toward a better tool, a new one for its trade when its best is
-## below 75% (saved up over market days until it can be bought). What a share doesn't
-## spend goes to the next. The lord's household spends a quarter of the lord's coin beyond
-## his coffer target, handed to it by the steward.
-const COMFORT_SHARE := 0.25
+## Comforts (GDD §33), on market days: a household spends up to half its coin beyond its
+## savings target (half a year's coin costs) and dues owed, x its head's comfort spending
+## (Frugal 0.5, Spendthrift 2): 40% on clothes (worn-out ones first, then any below 60% of
+## their life), 40% on meals at the inn (one each), 20% put toward a better tool, a new one
+## for its trade when its best is below 75% (saved up over market days until it can be
+## bought). What those don't spend goes on a better table: tasty food (smoked venison) from
+## a shop in its settlement, or bread where there's none, up to TABLE_DAYS days of the
+## household's meals. The lord's household spends half the lord's coin beyond his coffer
+## target, handed to it by the steward.
+const COMFORT_SHARE := 0.5
+const TABLE_DAYS := 2
 ## The savings target: this much of a year's expected coin costs.
 const SAVINGS_YEAR_SHARE := 0.5
 const CLOTHES_SHARE := 0.4
@@ -205,8 +207,23 @@ static func plan_comforts(world: WorldState, h: Household) -> void:
 			h.tool_fund -= price
 	else:
 		h.tool_fund = 0.0
+	# A better table with what's left: tasty food if a shop here has it, else bread.
+	var table_budget := meals_budget - meals * Shops.MEAL_PRICE_F
+	var table := {}
+	if h.role != "hunter" and h.role != "baker":
+		for food_id in ["venison_smoked", "bread"]:
+			if Shops.stock_in(world, h.settlement, food_id) <= 0:
+				continue
+			var d := world.content.item(food_id)
+			var unit := world.price_of(food_id, h.settlement) * Shops.RETAIL_MARKUP
+			var wanted := ceili(int(plan["members"]) * MEALS_PER_DAY * TABLE_DAYS / d.meals * d.units_per_display_unit())
+			var qty := mini(wanted, floori(table_budget / unit))
+			if qty * d.weight_kg(1) >= 0.5:  # a loaf or half a kg at least
+				shopping.append({"item": food_id, "qty": qty, "max": unit * 1.1, "urgency": 0.0, "comfort": true})
+				table = {"item": food_id, "qty": qty}
+			break
 	plan["shopping"] = shopping
-	plan["comforts"] = {"budget": budget, "inn_meals": meals, "clothes": clothes_spent, "tool_fund": h.tool_fund}
+	plan["comforts"] = {"budget": budget, "inn_meals": meals, "clothes": clothes_spent, "tool_fund": h.tool_fund, "table": table}
 
 
 static func _has_spare(h: Household, item_id: String) -> bool:

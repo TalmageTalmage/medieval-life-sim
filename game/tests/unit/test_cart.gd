@@ -147,12 +147,17 @@ func test_clothes_wear_out_and_are_replaced() -> void:
 	assert_eq(shoes.durability, before - 1, "a day's wear")
 	shoes.durability = 0
 	w.create_items(smith.stores, "coin", 2000, smith.owner_key(), "test")
+	var baker: Household = h["t_baker"]
+	w.create_items(baker.stores, "bread", 40, baker.owner_key(), "test")  # bread in the town baker's shop
 	HouseholdPlanner.plan_all(w)
 	var wants_shoes := false
 	for entry in smith.plan["shopping"]:
 		wants_shoes = wants_shoes or (entry["item"] == "shoes" and entry.get("comfort", false))
 	assert_true(wants_shoes, "worn-out shoes are a comfort to replace on market day")
 	check(int(smith.plan["comforts"]["inn_meals"]) > 0, "and meals at the inn")
+	var table: Dictionary = smith.plan["comforts"]["table"]
+	assert_eq(str(table.get("item", "")), "bread", "the rest on a better table: bread, with no venison sold in town")
+	assert_eq(int(table.get("qty", 0)), 3 * 2 * HouseholdPlanner.TABLE_DAYS, "two days of meals for three")
 	var new_shoes := w.create_items(smith.stores, "shoes", 1, smith.owner_key(), "test")[0]
 	avice.tile = smith.home_tile
 	avice.actions = [{"type": "dress"}]

@@ -81,6 +81,8 @@ func test_a_meal_at_the_inn() -> void:
 	w.create_items(inn.stores, "pottage", 6, inn.owner_key(), "test")
 	var guest: Pawn = people["carter"][0]
 	_hold(guest)
+	for pawn_id in inn.member_ids:
+		_hold(w.people[pawn_id])  # the inn's own people stay put (no coin taken out for shopping)
 	guest.tile = inn.home_tile
 	guest.hunger = 30.0
 	_give_coin(guest, 2)
