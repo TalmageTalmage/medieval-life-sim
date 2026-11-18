@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SkillDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_def.gd" id="1_4d8ij"]
+
+[resource]
+script = ExtResource("1_4d8ij")
+id = "speech"
+display_name = "Speech"
+group = 2
+primary_attribute = 5
+description = "Haggling and persuading."

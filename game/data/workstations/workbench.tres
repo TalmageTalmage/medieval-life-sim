@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_g41p6"]
+
+[resource]
+script = ExtResource("1_g41p6")
+id = "workbench"
+display_name = "Workbench"
+description = "In the woodward's yard. Arrows, staves, clubs, flails."

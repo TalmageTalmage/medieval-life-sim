@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_5r4l5"]
+
+[resource]
+script = ExtResource("1_5r4l5")
+id = "iron_bar"
+display_name = "Iron bar"
+description = "Imported. The smith forges tools from it."
+category = 0
+origin = 2
+piece_mass_kg = 4.0
+base_value_f = 24.0
+mood_tags = PackedStringArray()

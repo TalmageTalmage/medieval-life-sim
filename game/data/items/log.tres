@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_vsdc5"]
+
+[resource]
+script = ExtResource("1_vsdc5")
+id = "log"
+display_name = "Log"
+description = "A bucked length of trunk. Split into firewood, sawn into planks, or burned into charcoal."
+category = 0
+piece_mass_kg = 40.0
+base_value_f = 0.5
+bulk_lot = 2
+mood_tags = PackedStringArray()

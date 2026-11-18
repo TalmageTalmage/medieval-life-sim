@@ -1,0 +1,3 @@
+# Keep line endings as LF everywhere (Godot writes LF).
+* text=auto eol=lf
+*.png binary

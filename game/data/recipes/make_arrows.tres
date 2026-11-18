@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_lu8xx"]
+
+[resource]
+script = ExtResource("1_lu8xx")
+id = "make_arrows"
+display_name = "Make arrows"
+stations = PackedStringArray("workbench")
+inputs = Dictionary[String, int]({
+"plank": 1
+})
+outputs = Dictionary[String, int]({
+"arrow": 8
+})
+tool = "knife"
+skill = "carpentry"
+work_minutes = 30.0

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_ycrfk"]
+
+[resource]
+script = ExtResource("1_ycrfk")
+id = "forge_axe"
+display_name = "Forge an axe"
+stations = PackedStringArray("forge")
+inputs = Dictionary[String, int]({
+"charcoal": 2,
+"iron_bar": 1,
+"plank": 1
+})
+outputs = Dictionary[String, int]({
+"axe": 1
+})
+skill = "smithing"
+work_minutes = 120.0
+difficulty = 1.5

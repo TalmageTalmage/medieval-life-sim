@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_aiga0"]
+
+[resource]
+script = ExtResource("1_aiga0")
+id = "mill_flour"
+display_name = "Mill flour"
+stations = PackedStringArray("quern")
+inputs = Dictionary[String, int]({
+"grain": 1000
+})
+outputs = Dictionary[String, int]({
+"flour": 900
+})
+skill = "cooking"
+work_minutes = 15.0

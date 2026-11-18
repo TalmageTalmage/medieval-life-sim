@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_mbhj7"]
+
+[resource]
+script = ExtResource("1_mbhj7")
+id = "saw_planks"
+display_name = "Saw planks"
+stations = PackedStringArray("sawpit")
+inputs = Dictionary[String, int]({
+"log": 1
+})
+outputs = Dictionary[String, int]({
+"plank": 4
+})
+skill = "carpentry"
+work_minutes = 40.0

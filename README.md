@@ -1,0 +1,45 @@
+# Medieval life sim (working title)
+
+One ordinary person in a living medieval economy. The design lives in [docs/GDD.md](docs/GDD.md).
+The Godot 4.7.2 project is in [game/](game/).
+
+## Running it (Windows)
+
+| Command | What it does |
+|---|---|
+| `tools\run.cmd` | Opens the game: the Phase 1 map with a free dev camera and the dev HUD |
+| `tools\test.cmd` | Runs every unit test headlessly (exit code 1 on failure) |
+| `tools\sim.cmd --days=60 --twin` | Simulates 60 days headlessly, checking the ledger and that two worlds from the same seed hash identically |
+| `tools\budget.cmd` | Writes [docs/economy-budget.md](docs/economy-budget.md): every household's coin income, costs and work for one normal year at base prices. Try other prices with `--price=grain:1.2,bread:1.1 --summary` |
+| `tools\edit.cmd` | Opens the project in the Godot editor |
+
+The scripts expect Godot at `C:\Godot`. Set `GODOT` (console exe) or `GODOT_GUI` to override.
+
+Game options (after `tools\run.cmd`): `--seed=N`, `--focus=x,y`, `--zoom=z`, `--paused`, `--advance-hours=N`, `--screenshot=path.png`, `--watch=Name` (follow one villager by given name and show what they're doing; F3 toggles following), `--empty` (no starting village), `--hover=x,y` (describe that tile as if the mouse were on it, for screenshots). Hover over anything to see what it is, who owns it, what it holds, or what a person is doing. Hovering over a home also shows that household's plan for the day: food and fuel in days, rationing, coin and savings, the work agenda, its orders for the board, any trip to the other settlement's board, what it has bought but not yet carried home, its errands (shopping, tools at the smith's) and any dues it owes the lord. A trade's home also shows its shop: open or shut, and what it has for sale at what price. Hovering over the mule cart shows where it is or is going, its next departure, who is aboard and its load. Hovering over the hamlet's market cross or the town square shows that board: reference prices, and what is wanted and offered.
+
+`tools\sim.cmd` prints a line about the villagers and one about the boards (deals, staple prices, trips, where the cart is and the carter's coin) each day and, at the end, which jobs were taken and which failed.
+
+Dev keys: WASD or arrows to pan, mouse wheel to zoom, middle-drag to pan, Space to pause, `.` to step one tick, 1-7 for 1x-100x speed, F1 for help, F2 for chunk borders.
+
+## Layout
+
+```
+game/data/              content, one .tres per definition: items, recipes, workstations, plants, animals, skills
+game/scripts/data/      the definition classes (ItemDef, RecipeDef...) and ContentDB, which loads and validates them
+game/scripts/sim/       the simulation: clock, random streams, systems (needs, skills, opinions), ownership, world state (no nodes)
+game/scripts/entities/  people (Pawn), item stacks, inventories, households
+game/scripts/strategy/  factions
+game/scripts/world/     terrain, chunks, the world map, streaming, floating origin, placeholder tiles
+game/scripts/worldgen/  the world plan and chunk generator
+game/scripts/dev/       dev tools: state hash, ledger, camera, HUD, overlays
+game/tests/             unit tests (tests/unit), the test runner and the headless sim runner
+```
+
+## Rules the code keeps
+- The simulation advances only in fixed ticks (0.1 real s = 3.6 in-game s) and never reads frame time.
+- Every system draws from its own named random stream, derived from the world seed.
+- Each midnight, the world records a SHA-256 hash of its whole state and checks the conservation ledger.
+- Chunks are generated from the seed on demand, on any thread, in any order; only tiles changed since generation are stored.
+- Rendering uses a floating origin; the simulation uses integer tile coordinates.
+- Item quantities are whole numbers: grams for goods sold by weight (grain, flour, venison, salt), pieces for everything else. Prices are per kg or per piece, as in the design doc.
+- Each content file's id matches its file name. `tools\test.cmd` checks every reference, that every made item has a recipe, and that every item has a use.

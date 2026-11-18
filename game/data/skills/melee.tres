@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SkillDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_def.gd" id="1_2qwcb"]
+
+[resource]
+script = ExtResource("1_2qwcb")
+id = "melee"
+display_name = "Melee"
+group = 3
+description = "Fighting hand to hand."

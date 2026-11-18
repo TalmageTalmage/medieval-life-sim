@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_a5mx7"]
+
+[resource]
+script = ExtResource("1_a5mx7")
+id = "hide"
+display_name = "Hide"
+description = "A deer hide. No one can tan it until Phase 8, so it has no buyer yet."
+category = 0
+piece_mass_kg = 4.0
+base_value_f = 12.0
+spoil_hours = 192.0
+mood_tags = PackedStringArray()

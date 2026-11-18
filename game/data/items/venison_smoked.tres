@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_b5esx"]
+
+[resource]
+script = ExtResource("1_b5esx")
+id = "venison_smoked"
+display_name = "Smoked venison"
+description = "Two meals per kilogram. Keeps about half a season."
+category = 2
+measure = 1
+base_value_f = 4.0
+bulk_lot = 5000
+meals = 2.0
+spoil_hours = 384.0
+mood_tags = PackedStringArray()

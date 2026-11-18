@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_u3f0j"]
+
+[resource]
+script = ExtResource("1_u3f0j")
+id = "pack"
+display_name = "Pack"
+description = "Lets you carry 15 kg more."
+category = 7
+origin = 2
+piece_mass_kg = 1.0
+base_value_f = 24.0
+mood_tags = PackedStringArray()
+slot = 5
+carry_bonus_kg = 15.0

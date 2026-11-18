@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_x1ugc"]
+
+[resource]
+script = ExtResource("1_x1ugc")
+id = "market_cross"
+display_name = "Market cross"
+description = "The hamlet's commons, with its bulk board."
+has_board = true

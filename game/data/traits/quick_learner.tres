@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TraitDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/trait_def.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = "quick_learner"
+display_name = "Quick learner"
+description = "Gains skill 25% faster."
+modifiers = Dictionary[String, float]({
+"xp_mult": 1.25
+})

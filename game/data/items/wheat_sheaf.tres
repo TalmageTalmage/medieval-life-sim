@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_mavhg"]
+
+[resource]
+script = ExtResource("1_mavhg")
+id = "wheat_sheaf"
+display_name = "Wheat sheaf"
+description = "Cut wheat, ready for threshing."
+category = 0
+piece_mass_kg = 3.0
+base_value_f = 1.0
+spoil_hours = 192.0
+mood_tags = PackedStringArray()

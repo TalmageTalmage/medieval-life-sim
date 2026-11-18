@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_x7b3b"]
+
+[resource]
+script = ExtResource("1_x7b3b")
+id = "firewood"
+display_name = "Firewood"
+description = "A bundle of split or fallen wood. A hearth burns one every 8 hours (4 in winter)."
+category = 1
+piece_mass_kg = 5.0
+base_value_f = 0.25
+bulk_lot = 10
+mood_tags = PackedStringArray()

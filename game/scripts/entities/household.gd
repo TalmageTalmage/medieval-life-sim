@@ -1,0 +1,60 @@
+class_name Household
+extends RefCounted
+## A household (GDD §9): it owns coin, stock and property together and plans
+## with the household planner (step 4). Its stores stand in for the containers
+## in its buildings until those are placed at world creation (step 7).
+
+var id: int = 0
+var name: String = ""
+## Settlement id ("hamlet", "hale_market").
+var settlement: String = ""
+var faction_id: String = ""
+var member_ids := PackedInt64Array()
+var stores := Inventory.new()
+## Where the household's stores are; its hearth, beds and table stand next to it.
+var home_tile := Vector2i(-1, -1)
+## Its field strip's tiles, column by column (the same as the world's field records; cached).
+var field_tiles: Array[Vector2i] = []
+## What the household does: "farmer", "baker", "woodward", "hunter", "reeve", "manor",
+## "smith", "shop", "inn", "carter", "lodger".
+var role: String = ""
+## What it owes each year (GDD §25): [{"what": "Rent", "amount_f": 16, "due_day_of_year": 12, "to": "reeve",
+## "paid_through": the last year paid, -1 for none}]. See Obligations.
+## The lord's share of the harvest is paid in kind at threshing and isn't listed here.
+var dues: Array = []
+## The reeve's wage taken so far this year (Obligations): {"year", "coin_f", "grain_g"}.
+var wage_taken: Dictionary = {}
+## Coin put by on market days toward a better tool (a comfort; HouseholdPlanner.plan_comforts).
+var tool_fund: float = 0.0
+## Today's plan from the household planner (see HouseholdPlanner). Empty until it first runs.
+var plan: Dictionary = {}
+## What the household knows of each settlement's board (GDD §11): {settlement: {"day": the
+## day someone last saw it, "offered": {item: true} for sale then, or null if not noted}}.
+## Its own board it sees every day.
+var known_boards: Dictionary = {}
+
+
+func owner_key() -> String:
+	return Ownership.household(id)
+
+
+## The footprint of the household's home building (empty if it has none).
+var home_rect := Rect2i()
+
+
+## Within reach of the stores: anywhere in the home building, or (with no building)
+## the home tile and the 8 around it.
+func is_at_home(tile: Vector2i) -> bool:
+	if home_rect.has_area():
+		return home_rect.has_point(tile)
+	return home_tile.x >= 0 and absi(tile.x - home_tile.x) <= 1 and absi(tile.y - home_tile.y) <= 1
+
+
+func has_member(pawn_id: int) -> bool:
+	return member_ids.has(pawn_id)
+
+
+func get_state() -> Dictionary:
+	return {"id": id, "name": name, "settlement": settlement, "faction": faction_id,
+		"members": member_ids, "stores": stores.get_state(), "home": home_tile, "home_rect": home_rect, "role": role,
+		"dues": dues, "wage_taken": wage_taken, "tool_fund": tool_fund, "plan": plan, "known_boards": known_boards}

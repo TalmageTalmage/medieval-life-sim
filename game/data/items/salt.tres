@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_j522s"]
+
+[resource]
+script = ExtResource("1_j522s")
+id = "salt"
+display_name = "Salt"
+description = "Imported. For salting meat."
+category = 0
+measure = 1
+origin = 2
+base_value_f = 6.0
+bulk_lot = 5000
+mood_tags = PackedStringArray()

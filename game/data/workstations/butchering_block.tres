@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_cooeh"]
+
+[resource]
+script = ExtResource("1_cooeh")
+id = "butchering_block"
+display_name = "Butchering block"
+description = "At the hunter's cottage."

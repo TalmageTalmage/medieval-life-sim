@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_oivsr"]
+
+[resource]
+script = ExtResource("1_oivsr")
+id = "plank"
+display_name = "Plank"
+description = "Sawn timber for arrows, staves, clubs, flails and tool handles."
+category = 0
+piece_mass_kg = 6.0
+base_value_f = 2.0
+bulk_lot = 5
+mood_tags = PackedStringArray()

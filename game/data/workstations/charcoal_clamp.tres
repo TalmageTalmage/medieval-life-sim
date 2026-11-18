@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_tu5g6"]
+
+[resource]
+script = ExtResource("1_tu5g6")
+id = "charcoal_clamp"
+display_name = "Charcoal clamp"
+description = "In the woodward's yard. Logs smoulder into charcoal over 12 hours."

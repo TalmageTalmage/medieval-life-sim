@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_o2of6"]
+
+[resource]
+script = ExtResource("1_o2of6")
+id = "butcher_deer"
+display_name = "Butcher a deer"
+stations = PackedStringArray("butchering_block")
+inputs = Dictionary[String, int]({
+"deer_carcass": 1
+})
+outputs = Dictionary[String, int]({
+"bone": 2,
+"hide": 1,
+"venison_raw": 15000
+})
+tool = "knife"
+skill = "hunting"
+work_minutes = 40.0

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_yawuv"]
+
+[resource]
+script = ExtResource("1_yawuv")
+id = "make_clubs"
+display_name = "Make clubs"
+stations = PackedStringArray("workbench")
+inputs = Dictionary[String, int]({
+"plank": 1
+})
+outputs = Dictionary[String, int]({
+"club": 2
+})
+tool = "knife"
+skill = "carpentry"
+work_minutes = 15.0

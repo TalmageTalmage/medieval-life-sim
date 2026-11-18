@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_f6rvi"]
+
+[resource]
+script = ExtResource("1_f6rvi")
+id = "well"
+display_name = "Well"
+description = "On each settlement's commons."
+is_water_source = true

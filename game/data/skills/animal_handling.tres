@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SkillDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_def.gd" id="1_jv1wl"]
+
+[resource]
+script = ExtResource("1_jv1wl")
+id = "animal_handling"
+display_name = "Animal Handling"
+primary_attribute = 5
+description = "Driving, tending and calming animals."

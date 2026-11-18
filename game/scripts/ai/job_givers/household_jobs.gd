@@ -1,0 +1,192 @@
+extends RefCounted
+## Household chores any adult can do: cooking pottage, fetching water, bringing
+## grain home from the lord's barn, keeping the hearth going, gathering deadwood,
+## and resting when there's nothing to do.
+
+const WATER_TARGET := 3
+const BAKER_EXTRA_WATER := 4
+const FIREWOOD_LOW := 15
+const DEADWOOD_RANGE := 200.0
+
+
+class Cook extends JobGiver:
+	func kind() -> String:
+		return "cook"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_adult() or not ctx.has_home():
+			return {}
+		var wanted := float(ctx.members())
+		var meals := ctx.ready_meals()
+		if meals >= wanted:
+			return {}
+		var hungry := ctx.is_mealtime() or ctx.pawn.hunger < 60.0
+		if not hungry or not ctx.is_free("cook:%d" % ctx.household.id):
+			return {}
+		var hearth: Station = null
+		for s in ctx.home_stations("hearth"):
+			if s.fuel_hours > 0.5:
+				hearth = s
+				break
+		if hearth == null:
+			return {}
+		var batches := mini(ceili((wanted - meals) / 2.0), mini(ctx.home_count("grain") / 1000, ctx.home_count("water")))
+		if batches <= 0:
+			return {}
+		return job(72.0, "cook:%d" % ctx.household.id, [JobScripts.go(hearth.tile),
+			{"type": "work", "recipe": "cook_pottage", "station": hearth.id, "count": batches}])
+
+
+class Water extends JobGiver:
+	func kind() -> String:
+		return "water"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_adult() or not ctx.has_home() or not ctx.is_daytime():
+			return {}
+		var target := WATER_TARGET + (BAKER_EXTRA_WATER if ctx.household.role in ["baker", "inn"] else 0)
+		var have := ctx.home_count("water")
+		if have >= target or not ctx.is_free("water:%d" % ctx.household.id):
+			return {}
+		var cooks := ctx.home_count("grain") >= 1000 or ctx.home_count("flour") >= 1000
+		if not cooks:
+			return {}
+		var bucket: Variant = ctx.fetch_tool("bucket")
+		var well := ctx.nearest_usable("well")
+		if bucket == null or well == null:
+			return {}
+		var n := mini(target - have, maxi(floori((ctx.room_kg() - 1.0) / 10.0), 1))
+		var home := "home:%d" % ctx.household.id
+		var actions: Array = []
+		actions.append_array(bucket)
+		actions.append(JobScripts.go(well.tile))
+		actions.append({"type": "work", "recipe": "draw_water", "station": well.id, "count": n})
+		actions.append(JobScripts.take("station:%d" % well.id, "water", n))
+		actions.append(JobScripts.go(ctx.household.home_tile))
+		actions.append(JobScripts.drop(home, "water"))
+		if not (bucket as Array).is_empty():
+			actions.append(JobScripts.drop(home, "bucket"))
+		return job(64.0, "water:%d" % ctx.household.id, actions)
+
+
+class BarnGrain extends JobGiver:
+	func kind() -> String:
+		return "barn"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_adult() or not ctx.has_home() or not ctx.is_daytime():
+			return {}
+		if ctx.home_count("grain") >= 2000 or not ctx.is_free("barn:%d" % ctx.household.id):
+			return {}
+		var barn := ctx.barn()
+		if barn == null:
+			return {}
+		# The seed corn is eaten only when someone is starving and there's nothing else (GDD §33).
+		var reserve := ctx.seed_reserve()
+		if ctx.pawn.hunger <= 20.0 and ctx.ready_food_at_home() == "" and ctx.home_count("grain") < 1000:
+			reserve = 0
+		var available := barn.pile.count("grain", ctx.household.owner_key()) - reserve
+		var qty := mini(available, mini(5000, floori(ctx.room_kg() * 1000.0)))
+		if qty < 1000:
+			return {}
+		return job(66.0, "barn:%d" % ctx.household.id, [JobScripts.go(barn.tile),
+			JobScripts.take("station:%d" % barn.id, "grain", qty), JobScripts.go(ctx.household.home_tile),
+			JobScripts.drop("home:%d" % ctx.household.id, "grain")])
+
+
+class Fuel extends JobGiver:
+	func kind() -> String:
+		return "fuel"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_adult() or not ctx.has_home() or ctx.is_night():
+			return {}
+		var evening := ctx.hour >= 19.0
+		var firewood := ctx.home_count("firewood")
+		var rationing := ctx.fuel_rationing()
+		for hearth in ctx.home_stations("hearth"):
+			if firewood <= 0 or not ctx.is_free("fuel:%d" % hearth.id):
+				continue
+			if rationing:
+				# Nearly out of fuel: light the hearth only to cook a meal that's needed now.
+				var must_cook := ctx.ready_meals() < ctx.members() and ctx.home_count("grain") >= 1000 \
+					and ctx.home_count("water") >= 1 and (ctx.is_mealtime() or ctx.pawn.hunger < 50.0)
+				if hearth.fuel_hours >= 0.5 or not must_cook:
+					continue
+				return job(70.0, "fuel:%d" % hearth.id, [JobScripts.go(hearth.tile),
+					{"type": "fuel", "station": hearth.id, "units": 1}])
+			var low := 10.0 if evening else 3.0
+			if hearth.fuel_hours >= low:
+				continue
+			var units := mini(2 if evening else 1, firewood)
+			return job(70.0, "fuel:%d" % hearth.id, [JobScripts.go(hearth.tile),
+				{"type": "fuel", "station": hearth.id, "units": units}])
+		return {}
+
+
+class Deadwood extends JobGiver:
+	func kind() -> String:
+		return "deadwood"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.has_home() or ctx.household.role == "woodward" or not ctx.is_adult():
+			return {}
+		# The more urgent the household's fuel, the harder and farther people look.
+		var urgency := ctx.fuel_urgency()
+		var urgent := urgency >= 0.5
+		if not (ctx.is_work_time() or (urgent and ctx.is_daytime())):
+			return {}
+		if ctx.home_count("firewood") >= FIREWOOD_LOW and urgency <= 0.0:
+			return {}
+		var room := floori(ctx.room_kg() / 5.0)
+		if room <= 0:
+			return {}
+		var best := Vector2i(-1, -1)
+		var best_d := INF if urgent else DEADWOOD_RANGE * DEADWOOD_RANGE
+		var tiles := ctx.world.deadwood.keys()
+		tiles.sort()
+		for tile in tiles:
+			if ctx.claimed_sites.has(tile):
+				continue
+			var d := Vector2(ctx.pawn.tile).distance_squared_to(Vector2(tile))
+			if d < best_d:
+				best_d = d
+				best = tile
+		if best.x < 0:
+			return {}
+		var n := mini(int(ctx.world.deadwood[best]), room)
+		var score := 45.0 * (1.0 + HouseholdPlanner.AGENDA_BOOST * maxf(urgency, ctx.priority("gather", "firewood")))
+		if urgent:
+			score = 62.0 + 10.0 * urgency  # above the trade, below meals and chores
+		return job(score, "deadwood:%d,%d" % [best.x, best.y], [JobScripts.go(best),
+			{"type": "work", "recipe": "gather_deadwood", "station": 0, "site": best, "count": n},
+			JobScripts.go(ctx.household.home_tile), JobScripts.drop("home:%d" % ctx.household.id, "firewood")])
+
+
+class Rest extends JobGiver:
+	func kind() -> String:
+		return "rest"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		var actions: Array = []
+		if ctx.has_home() and not ctx.household.is_at_home(ctx.pawn.tile) and (ctx.hour >= 18.0 or not ctx.is_adult()):
+			actions.append(JobScripts.go(ctx.household.home_tile))
+		actions.append({"type": "wait", "ticks": 300})
+		return job(1.0, "rest:%d" % ctx.pawn.id, actions)
+
+
+## Changing out of worn-out clothes when the household has new ones in its stores.
+class Dress extends JobGiver:
+	func kind() -> String:
+		return "dress"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.has_home() or not ctx.is_daytime():
+			return {}
+		for old in ctx.pawn.worn_clothing():
+			if old.durability > 0:
+				continue
+			for stack in ctx.household.stores.stacks:
+				if stack.item_id == old.item_id and stack.durability > 0 and ctx.world.ownership.belongs_to(ctx.pawn, stack.owner):
+					return job(45.0, "dress:%d" % ctx.pawn.id, [JobScripts.go(ctx.household.home_tile), {"type": "dress"}])
+		return {}

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SkillDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_def.gd" id="1_l2tb6"]
+
+[resource]
+script = ExtResource("1_l2tb6")
+id = "masonry"
+display_name = "Masonry"
+group = 1
+description = "Stone building."

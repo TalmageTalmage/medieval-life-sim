@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TraitDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/trait_def.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = "industrious"
+display_name = "Industrious"
+description = "Works about two hours a day longer before stopping."
+modifiers = Dictionary[String, float]({
+"work_day_mult": 1.2
+})

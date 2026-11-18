@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_iachj"]
+
+[resource]
+script = ExtResource("1_iachj")
+id = "club"
+display_name = "Club"
+category = 4
+piece_mass_kg = 1.5
+base_value_f = 2.0
+mood_tags = PackedStringArray()
+slot = 1
+max_durability = 200
+has_quality = true

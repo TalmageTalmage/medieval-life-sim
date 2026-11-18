@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_6mkno"]
+
+[resource]
+script = ExtResource("1_6mkno")
+id = "barn"
+display_name = "Lord's barn"
+description = "Grain storage, with a separate stack for each owner."
+is_storage = true

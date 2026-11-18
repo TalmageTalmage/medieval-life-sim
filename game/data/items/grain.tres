@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_rt0as"]
+
+[resource]
+script = ExtResource("1_rt0as")
+id = "grain"
+display_name = "Grain"
+description = "Threshed wheat. Seed for the fields, or milled into flour, or cooked as pottage."
+category = 2
+measure = 1
+base_value_f = 1.2
+bulk_lot = 10000
+spoil_hours = 768.0
+mood_tags = PackedStringArray()

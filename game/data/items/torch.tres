@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_3g8d5"]
+
+[resource]
+script = ExtResource("1_3g8d5")
+id = "torch"
+display_name = "Torch"
+description = "Lights 5 tiles around you for 2 hours, and makes you visible from twice as far. Can set things alight."
+piece_mass_kg = 1.0
+mood_tags = PackedStringArray()
+slot = 2
+light_radius = 5.0
+burn_hours = 2.0

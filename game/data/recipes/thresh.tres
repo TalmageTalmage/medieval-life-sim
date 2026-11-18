@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_8i3r8"]
+
+[resource]
+script = ExtResource("1_8i3r8")
+id = "thresh"
+display_name = "Thresh"
+stations = PackedStringArray("threshing_floor")
+inputs = Dictionary[String, int]({
+"wheat_sheaf": 1
+})
+outputs = Dictionary[String, int]({
+"grain": 1000,
+"straw": 1
+})
+tool = "flail"
+skill = "farming"
+work_minutes = 4.0

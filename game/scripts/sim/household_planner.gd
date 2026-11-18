@@ -1,0 +1,845 @@
+class_name HouseholdPlanner
+extends SimSystem
+## The household planner (GDD §10, §33). Every dawn each household looks at what
+## it has and what it will need, and writes a plan the AI follows:
+##   food    meals needed until the next harvest (farm households) or for the next
+##           2 days (households that buy their food), what it has, and rationing:
+##           1.5 meals a day below the need, 1 a day below 0.6x the need
+##   seed    grain kept for sowing (eaten only by the starving, when nothing else is left)
+##   fuel    days of fuel left, need through the end of next winter, and fuel
+##           rationing (let the hearth go out between meals) below 2 days
+##   tools   tools worn below 20%, to replace
+##   coin    dues coming up (GDD §25), the savings target (a year's coin costs, x2 if
+##           Greedy) and spare coin for comforts
+##   targets for a trade, the stock it keeps: its own use plus its stock space while it
+##           has seen buyers on the boards (one lot if not), while making it pays
+##   agenda  tasks with a priority 0-1, which add up to 50% to the job scores of matching work
+##   orders  bids for what it's short of (whole lots, at a price that rises with urgency,
+##           within its coin) and asks for its surplus, posted on its own board
+##   trip    when a need is urgent and its own board couldn't fill it this morning, a
+##           member goes to the other settlement's board, if it's known to sell it there
+## Goods already bought but not yet carried home count as had. Prices are its own
+## board's reference prices. Urgency = clamp(1 - days of supply / 4, 0, 1).
+
+const RUN_HOUR := 5
+const MEALS_PER_DAY := 2.0
+const FOOD_MARGIN := 1.15
+const FUEL_MARGIN := 1.1
+const SURPLUS_MARGIN := 1.1
+const BUYER_FOOD_DAYS := 2
+const URGENCY_DAYS := 4.0
+const REDUCED_RATION_BELOW := 1.0
+const MINIMAL_RATION_BELOW := 0.6
+const FUEL_RATION_DAYS := 2.0
+const FUEL_BUY_DAYS := 4.0
+const TOOL_REPLACE_BELOW := 0.2
+const MAX_BID := 2.5
+## The lowest bid a household short of coin makes, x the reference price.
+const MIN_BID := 0.75
+## Households that don't farm (or bake) buy bread for about this share of their meals,
+## and cook grain as pottage for the rest; all bread when they can't keep a fire.
+const BREAD_SHARE := 0.5
+const AGENDA_BOOST := 0.5
+## Boosted work scores stop here: below water (64), the barn (66), fuel (70), cooking (72),
+## gathering deadwood when fuel is urgent (67+) and eating (75+).
+const WORK_CEILING := 62.0
+## Meals per kg when planning: grain as pottage, flour as bread, raw venison roasted.
+const GRAIN_MEALS_PER_KG := 2.0
+const FLOUR_MEALS_PER_KG := 2.0
+const RAW_MEAT_MEALS_PER_KG := 2.0
+## Most of each good a trade keeps for sale (its stock space), in base units. Half of
+## it is the guess at demand before the boards have any history.
+const STOCK_SPACE := {
+	"woodward": {"firewood": 400, "plank": 20, "charcoal": 30},
+	"baker": {"bread": 24},
+	"hunter": {"venison_smoked": 10000},
+	"smith": {"axe": 2, "sickle": 2, "knife": 4},
+}
+## A trade stocks up to its stock space while it has seen bids in the last DEMAND_DAYS days.
+const DEMAND_DAYS := 3
+## A trip to the other board: for food or fuel this urgent, if the price known there
+## (x1.1 for the walk) is within the bid.
+const TRIP_URGENCY := 0.5
+const TRIP_MARKUP := 1.1
+const TRIP_GOODS := ["grain", "bread", "firewood"]
+## The recipe that makes each good for sale.
+const MADE_BY := {"firewood": "split_firewood", "plank": "saw_planks", "charcoal": "burn_charcoal",
+	"bread": "bake_bread", "venison_smoked": "smoke_venison", "axe": "forge_axe", "sickle": "forge_sickle",
+	"knife": "forge_knives"}
+const READY_FOOD := ["pottage", "venison_roast", "bread", "venison_smoked", "venison_salted"]
+
+
+func get_id() -> StringName:
+	return &"planner"
+
+
+func run(world: WorldState, _tick: int) -> void:
+	plan_all(world)
+
+
+## Plans every household, posts their orders (and the lord's) on their own boards,
+## matches the boards, then plans shop visits and trips for what the boards didn't fill.
+static func plan_all(world: WorldState) -> void:
+	var household_ids := world.households.keys()
+	household_ids.sort()
+	var day := world.clock.day_index()
+	for household_id in household_ids:
+		var h: Household = world.households[household_id]
+		if h.role == "manor":
+			_manor_keep(world, h)
+		if world.market.has_board(h.settlement):
+			h.known_boards[h.settlement] = {"day": day, "offered": null}
+		h.plan = plan_household(world, h)
+	for household_id in household_ids:
+		post_orders(world, world.households[household_id])
+	_lord_orders(world)
+	for settlement in world.market.settlements():
+		world.market.match_board(world, settlement)
+	for household_id in household_ids:
+		var h: Household = world.households[household_id]
+		plan_shopping(world, h)
+		plan_trip(world, h)
+		plan_comforts(world, h)
+
+
+## The steward gives the lord's household its keep each dawn from the lord's coin at the
+## manor: its own purse is topped up to MANOR_KEEP_F. The lord's coffer target of 300d
+## governs what he spends beyond that: on market days, comforts (plan_comforts).
+const MANOR_KEEP_F := 60
+const LORD_COFFER_TARGET_F := 1200
+
+
+## Comforts (GDD §33), on market days: a household spends up to a quarter of its coin
+## beyond its savings target (half a year's coin costs) and dues owed, x its head's
+## comfort spending (Frugal 0.5, Spendthrift 2), as the economy budget does: 40% on
+## clothes (worn-out ones first, then any below 60% of their life), 40% on meals at the
+## inn (one each), 20% put toward a better tool, a new one for its trade when its best is
+## below 75% (saved up over market days until it can be bought). What a share doesn't
+## spend goes to the next. The lord's household spends a quarter of the lord's coin beyond
+## his coffer target, handed to it by the steward.
+const COMFORT_SHARE := 0.25
+## The savings target: this much of a year's expected coin costs.
+const SAVINGS_YEAR_SHARE := 0.5
+const CLOTHES_SHARE := 0.4
+const MEALS_SHARE := 0.4
+const CLOTHES_WORN_BELOW := 0.6
+const BETTER_TOOL_BELOW := 0.75
+## The tool a better one is bought of, by trade (everyone else: a knife).
+const TRADE_TOOL := {"farmer": "sickle", "woodward": "axe"}
+
+
+static func plan_comforts(world: WorldState, h: Household) -> void:
+	var plan := h.plan
+	if not plan.has("coin") or not Shops.is_market_day(world):
+		plan["comforts"] = {}
+		return
+	var key := h.owner_key()
+	var budget := 0.0
+	if h.role == "manor":
+		var lord := Ownership.faction(h.faction_id)
+		var excess := Market.coin_held(world, lord) - LORD_COFFER_TARGET_F
+		budget = maxf(excess, 0.0) * COMFORT_SHARE * _head_multiplier(world, h, "comfort_spend_mult")
+		var handed := mini(floori(budget), h.stores.count("coin", lord))
+		if handed > 0:
+			Shops._hand_over(world, h.stores, h.stores, "coin", handed, lord, key)
+		budget = handed
+	else:
+		var owed := 0
+		for o in plan.get("owed", []):
+			owed += int(o["amount_f"])
+		var spare := float(world.market.free_coin(world, key)) - float(plan["coin"]["savings_target"]) - owed
+		budget = maxf(spare, 0.0) * COMFORT_SHARE * _head_multiplier(world, h, "comfort_spend_mult")
+	var shopping: Array = plan.get("shopping", [])
+	# A better tool: is one wanted? If so its share is saved toward it.
+	var tool_id := str(TRADE_TOOL.get(h.role, "knife"))
+	var best := -1.0
+	var d_tool := world.content.item(tool_id)
+	for tool in plan.get("tools", []):
+		if tool["item"] == tool_id:
+			best = maxf(best, float(tool["left"]))
+	var tool_wanted := best < BETTER_TOOL_BELOW and d_tool != null
+	var tool_share := budget * (1.0 - CLOTHES_SHARE - MEALS_SHARE) if tool_wanted else 0.0
+	# Clothes: worn-out ones first, then the most worn, unless new ones wait at home.
+	var clothes_budget := budget * CLOTHES_SHARE
+	var clothes_spent := 0.0
+	var worn_list := []
+	for pawn_id in h.member_ids:
+		var p: Pawn = world.people[pawn_id]
+		if not p.alive:
+			continue
+		for worn in p.worn_clothing():
+			var left := float(worn.durability) / maxf(worn.max_durability, 1.0)
+			if left < CLOTHES_WORN_BELOW and not _has_spare(h, worn.item_id):
+				worn_list.append([left, worn.item_id, worn.id])
+	worn_list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[2] < b[2]))
+	var buying := {}
+	for entry in worn_list:
+		if buying.has(entry[1]):
+			continue  # one of each kind a market day
+		var price := _town_price(world, h, str(entry[1]))
+		if clothes_spent + price <= clothes_budget:
+			shopping.append({"item": entry[1], "qty": 1, "max": price * 1.1, "urgency": 0.0, "comfort": true})
+			clothes_spent += price
+			buying[entry[1]] = true
+	# Meals at the inn, one each, from their share and what the clothes left.
+	var meals_budget := budget - tool_share - clothes_spent
+	var meals := mini(int(plan["members"]), floori(meals_budget / Shops.MEAL_PRICE_F))
+	# The better tool, once enough has been put by for it.
+	if tool_wanted:
+		h.tool_fund += tool_share
+		var price := _town_price(world, h, tool_id)
+		if h.tool_fund >= price:
+			shopping.append({"item": tool_id, "qty": 1, "max": price * 1.1, "urgency": 0.0, "comfort": true})
+			h.tool_fund -= price
+	else:
+		h.tool_fund = 0.0
+	plan["shopping"] = shopping
+	plan["comforts"] = {"budget": budget, "inn_meals": meals, "clothes": clothes_spent, "tool_fund": h.tool_fund}
+
+
+static func _has_spare(h: Household, item_id: String) -> bool:
+	for stack in h.stores.stacks:
+		if stack.item_id == item_id and stack.durability > 0:
+			return true
+	return false
+
+
+## The counter price of a good in the market town (where clothes and tools are sold).
+static func _town_price(world: WorldState, h: Household, item_id: String) -> float:
+	var where := h.settlement
+	for settlement in world.market.settlements():
+		if Shops.has_stalls(world, settlement):
+			where = settlement
+	return world.price_of(item_id, where) * world.content.item(item_id).units_per_display_unit() * Shops.RETAIL_MARKUP
+
+
+static func _manor_keep(world: WorldState, h: Household) -> void:
+	var lord := Ownership.faction(h.faction_id)
+	var short := MANOR_KEEP_F - Market.coin_held(world, h.owner_key())
+	var n := mini(short, h.stores.count("coin", lord))
+	if n > 0:
+		Shops._hand_over(world, h.stores, h.stores, "coin", n, lord, h.owner_key())
+
+
+## The lord's reserve rule (GDD §23, §34), run by the reeve and the steward: the lord's
+## grain in each settlement's barn beyond a 20 kg reserve is offered on that board; above
+## 2x base the reserve is sold too; below 0.5x base they bid to fill the reserve.
+const LORD_RESERVE_G := 20000
+const LORD_SELL_ABOVE := 2.0
+const LORD_BUY_BELOW := 0.5
+
+
+static func _lord_orders(world: WorldState) -> void:
+	var market := world.market
+	for faction_id in world.factions:
+		var lord := Ownership.faction(faction_id)
+		for settlement in market.settlements():
+			market.cancel(settlement, lord)
+			var barn := settlement_barn(world, settlement)
+			if barn == null:
+				continue
+			var base := world.content.item("grain").base_price_per_unit()
+			var ref := world.price_of("grain", settlement)
+			var have := barn.pile.count("grain", lord)
+			var lot := world.content.item("grain").bulk_lot
+			var keep := 0 if ref > base * LORD_SELL_ABOVE else LORD_RESERVE_G
+			var lots := (have - keep) / lot
+			if lots > 0:
+				market.post(world, settlement, "ask", lord, "grain", lots * lot, ref * Market.ASK_MULT, "station:%d" % barn.id)
+			elif ref < base * LORD_BUY_BELOW and have < LORD_RESERVE_G:
+				market.post(world, settlement, "bid", lord, "grain", ceili(float(LORD_RESERVE_G - have) / lot) * lot, ref)
+
+
+## The lord's barn in a settlement: the barn nearest its board.
+static func settlement_barn(world: WorldState, settlement: String) -> Station:
+	var tile := world.market.board_tile(world, settlement)
+	var best: Station = null
+	var best_d := INF
+	for s in world.stations_of("barn"):
+		var d := Vector2(tile).distance_squared_to(Vector2(s.tile))
+		if d < best_d:
+			best_d = d
+			best = s
+	return best
+
+
+## After the morning's matching, what to buy at shops: tools worn past repair, and
+## food still wanted urgently that a shop in the settlement sells (at up to the bid
+## x1.25), before anyone sets off for the other settlement. Worn tools still worth
+## mending go to the smith instead.
+static func plan_shopping(world: WorldState, h: Household) -> void:
+	var plan := h.plan
+	if not plan.has("orders"):
+		return
+	var key := h.owner_key()
+	var shopping := []
+	var repairs := []
+	for tool in plan["tools"]:
+		if not tool["replace"]:
+			continue
+		if tool["repairable"]:
+			repairs.append(tool["stack"])
+		else:
+			var unit := world.price_of(str(tool["item"]), h.settlement) * Shops.RETAIL_MARKUP * 1.2
+			shopping.append({"item": tool["item"], "qty": 1, "max": unit, "urgency": 0.0})
+	for o in plan["orders"]["buy"]:
+		var item_id := str(o["item"])
+		var u := float(plan["fuel"]["urgency"]) if item_id == "firewood" else float(plan["food"]["urgency"])
+		var open := world.market.open_qty(h.settlement, key, item_id, "bid")
+		if u < TRIP_URGENCY or open <= 0 or Shops.stock_in(world, h.settlement, item_id) <= 0:
+			continue
+		shopping.append({"item": item_id, "qty": open, "max": float(o["price"]) * Shops.RETAIL_MARKUP, "urgency": u})
+	plan["shopping"] = shopping
+	plan["repairs"] = repairs
+
+
+## Replaces the household's orders on its own board with today's plan.
+static func post_orders(world: WorldState, h: Household) -> void:
+	var market := world.market
+	if not market.has_board(h.settlement) or not h.plan.has("orders"):
+		return
+	var key := h.owner_key()
+	market.cancel(h.settlement, key)
+	for o in h.plan["orders"]["buy"]:
+		market.post(world, h.settlement, "bid", key, o["item"], int(o["qty"]), float(o["price"]))
+	for o in h.plan["orders"]["sell"]:
+		market.post(world, h.settlement, "ask", key, o["item"], int(o["qty"]), float(o["price"]), str(o["place"]))
+
+
+## After the morning's matching: food or fuel still wanted urgently is sought at the
+## other settlement's board, if the household knows it sells it there at a price
+## within its bid (x1.1 for the walk).
+static func plan_trip(world: WorldState, h: Household) -> void:
+	var plan := h.plan
+	if not plan.has("orders"):
+		return
+	var market := world.market
+	var key := h.owner_key()
+	var day := world.clock.day_index()
+	var to := ""
+	var buys := []
+	for o in plan["orders"]["buy"]:
+		var item_id := str(o["item"])
+		if not TRIP_GOODS.has(item_id):
+			continue
+		var u := float(plan["fuel"]["urgency"]) if item_id == "firewood" else float(plan["food"]["urgency"])
+		var open := market.open_qty(h.settlement, key, item_id, "bid")
+		if u < TRIP_URGENCY or open <= 0 or Shops.stock_in(world, h.settlement, item_id) > 0:
+			continue  # not urgent, bought already, or a shop at home has some to try first
+		for settlement in market.settlements():
+			if settlement == h.settlement or (to != "" and settlement != to):
+				continue
+			var known := market.known_price(h, settlement, item_id)
+			if known <= 0.0 or known * TRIP_MARKUP > float(o["price"]) or not market.known_offered(h, settlement, item_id, day):
+				continue
+			to = settlement
+			buys.append({"item": item_id, "qty": open, "price": o["price"], "urgency": u})
+			break
+	if not buys.is_empty():
+		plan["trip"] = {"to": to, "buy": buys, "done": false}
+
+
+static func plan_household(world: WorldState, h: Household) -> Dictionary:
+	var day := world.clock.day_index()
+	var key := h.owner_key()
+	var members := 0
+	for pawn_id in h.member_ids:
+		if (world.people[pawn_id] as Pawn).alive:
+			members += 1
+	var plan := {"day": day, "members": members}
+	if members == 0:
+		return plan
+	var farm := not h.field_tiles.is_empty()
+	var incoming := world.market.incoming(key)
+
+	# Seed and food.
+	var seed_g := seed_reserve(world, h)
+	plan["seed"] = {"reserve_g": seed_g}
+	var horizon := maxi(next_harvest_day(world, h) - day, 1) if farm else BUYER_FOOD_DAYS
+	var daily_meals := members * MEALS_PER_DAY
+	var need := daily_meals * horizon
+	var have := food_meals(world, h, seed_g) + _meals_in_goods(world, incoming)
+	var ratio := have / need
+	var ration := "normal"
+	if ratio < MINIMAL_RATION_BELOW:
+		ration = "minimal"
+	elif ratio < REDUCED_RATION_BELOW:
+		ration = "reduced"
+	var food_days := have / daily_meals
+	plan["food"] = {"horizon_days": horizon, "need_meals": need * FOOD_MARGIN, "have_meals": have, "days": food_days,
+		"urgency": urgency(food_days), "ration": ration}
+
+	# Fuel.
+	var hearths := 0
+	var fuel_have := float(h.stores.count("firewood", key) + int(incoming.get("firewood", 0)))
+	var per_unit := world.content.workstation("hearth").fuel_hours_per_unit
+	for s in world.stations_of("hearth"):
+		if s.household_id == h.id:
+			hearths += 1
+			fuel_have += s.fuel_hours / per_unit
+	var winter := world.clock.season() == SimClock.Season.WINTER
+	var daily_fuel := hearths * StationSystem.HEARTH_HOURS_PER_DAY / per_unit * (2.0 if winter else 1.0)
+	var fuel_days := fuel_have / daily_fuel if daily_fuel > 0.0 else INF
+	var to_winter_end := _fuel_until_end_of_winter(world, hearths * StationSystem.HEARTH_HOURS_PER_DAY / per_unit) * FUEL_MARGIN
+	plan["fuel"] = {"daily": daily_fuel, "have": fuel_have, "days": fuel_days, "need_to_end_of_winter": to_winter_end,
+		"urgency": urgency(fuel_days) if h.role != "woodward" else 0.0,
+		"ration": daily_fuel > 0.0 and fuel_days < FUEL_RATION_DAYS and h.role != "woodward"}
+
+	# Tools.
+	var tools := []
+	for inv in _household_inventories(world, h):
+		for stack in inv.stacks:
+			if stack.max_durability > 0 and stack.owner == key and world.content.item(stack.item_id).category == ItemDef.Category.TOOL:
+				var left := float(stack.durability) / world.content.item(stack.item_id).max_durability
+				tools.append({"item": stack.item_id, "stack": stack.id, "left": left, "replace": left < TOOL_REPLACE_BELOW,
+					"repairable": Services.repairable(world, stack)})
+	plan["tools"] = tools
+
+	# Coin: dues, savings, spare.
+	var coin := 0
+	for inv in _household_inventories(world, h):
+		coin += inv.count("coin", key)
+	var dues := []
+	var dues_year := 0
+	for due in h.dues:
+		var due_day := _next_day_of_year(day, int(due["due_day_of_year"]))
+		dues.append({"what": due["what"], "amount_f": due["amount_f"], "in_days": due_day - day})
+		dues_year += int(due["amount_f"])
+	plan["owed"] = Obligations.owed(world, h)
+	var yearly := float(dues_year)
+	if not farm and h.role != "baker":
+		yearly += members * MEALS_PER_DAY * SimClock.DAYS_PER_YEAR * world.price_of("bread", h.settlement)
+	if h.role != "woodward":
+		yearly += hearths * StationSystem.HEARTH_HOURS_PER_DAY / per_unit * 20.0 * world.price_of("firewood", h.settlement)  # 16 days, winter counted double
+	var savings := yearly * SAVINGS_YEAR_SHARE * _head_multiplier(world, h, "savings_mult")
+	var committed := world.market.committed_coin(key)
+	plan["coin"] = {"have": coin, "committed": committed, "dues": dues, "savings_target": savings,
+		"spare": maxf(coin - committed - savings, 0.0)}
+
+	# What the trade makes for sale: its own use plus the demand it has seen.
+	var targets := {}
+	var space: Dictionary = STOCK_SPACE.get(h.role, {})
+	for item_id in space:
+		if profitable(world, world.content.recipe(MADE_BY[item_id]), h.settlement, h):
+			targets[item_id] = own_use(plan, item_id) + _sale_target(world, h, item_id, int(space[item_id]))
+	plan["targets"] = targets
+
+	# Agenda.
+	var agenda := []
+	if farm:
+		_farm_agenda(world, h, agenda)
+	for item_id in targets:
+		var stock := trade_stock(world, h, item_id)
+		var target: int = targets[item_id]
+		if stock < target:
+			agenda.append({"task": "make", "item": item_id, "priority": float(target - stock) / target})
+	var fuel_u: float = plan["fuel"]["urgency"]
+	if fuel_u > 0.0:
+		agenda.append({"task": "gather", "item": "firewood", "priority": fuel_u})
+	plan["agenda"] = agenda
+
+	plan["orders"] = _orders(world, h, plan, seed_g, need)
+	return plan
+
+
+## How urgent a shortage is, from the days of supply left: 0 at 4 or more days, 1 at none.
+static func urgency(days: float) -> float:
+	return clampf(1.0 - days / URGENCY_DAYS, 0.0, 1.0)
+
+
+## Grain a farm household keeps for sowing: all its tiles' worth while nothing grows,
+## the still-unsown tiles' worth during sowing, and nothing once the seed is in the ground.
+static func seed_reserve(world: WorldState, h: Household) -> int:
+	if h.field_tiles.is_empty():
+		return 0
+	var per_tile := world.content.plant("wheat").seed_per_tile
+	var growing := 0
+	for tile in h.field_tiles:
+		if world.crops.has(tile):
+			growing += 1
+	if growing == 0:
+		return h.field_tiles.size() * per_tile
+	if world.clock.season() == SimClock.Season.SPRING:
+		return (h.field_tiles.size() - growing) * per_tile
+	return 0
+
+
+## The day the household's food has to last until: when its growing wheat is all ripe,
+## or, with nothing growing, this year's harvest (if it can still sow) or next year's.
+static func next_harvest_day(world: WorldState, h: Household) -> int:
+	var day := world.clock.day_index()
+	var grow := int(world.content.plant("wheat").grow_days)
+	var last := -1
+	for tile in h.field_tiles:
+		if world.crops.has(tile):
+			last = maxi(last, int(world.crops[tile]["sown_day"]) + grow)
+	if last >= 0:
+		return last
+	if world.clock.season() == SimClock.Season.SPRING:
+		return day + grow + 1
+	var next_year := (day / SimClock.DAYS_PER_YEAR + 1) * SimClock.DAYS_PER_YEAR
+	return next_year + grow + 1
+
+
+## Meals the household could make from what it owns: ready food, grain (less seed)
+## as pottage, flour as bread, dough, raw meat roasted. Includes its grain in the barns.
+static func food_meals(world: WorldState, h: Household, seed_g: int) -> float:
+	var key := h.owner_key()
+	var meals := 0.0
+	var grain := 0
+	for inv in _household_inventories(world, h):
+		for item_id in READY_FOOD:
+			meals += world.content.item(item_id).meals_in(inv.count(item_id, key))
+		grain += inv.count("grain", key)
+		meals += inv.count("flour", key) / 1000.0 * FLOUR_MEALS_PER_KG
+		meals += inv.count("dough", key) * 2.0
+		meals += inv.count("venison_raw", key) / 1000.0 * RAW_MEAT_MEALS_PER_KG
+	for s in world.stations_of("barn"):
+		grain += s.pile.count("grain", key)
+	meals += maxi(grain - seed_g, 0) / 1000.0 * GRAIN_MEALS_PER_KG
+	return meals
+
+
+## How much of a good the trade has on hand: at home and on its own stations' piles.
+static func trade_stock(world: WorldState, h: Household, item_id: String) -> int:
+	var key := h.owner_key()
+	var total := h.stores.count(item_id, key)
+	for station_id in world.stations:
+		var s: Station = world.stations[station_id]
+		if s.household_id == h.id:
+			total += s.pile.count(item_id, key)
+	return total
+
+
+## Making it pays when its outputs are worth more than its inputs at known prices
+## (a settlement's board, or base prices). For a household, inputs it makes itself are
+## costed through their own recipes (a baker's dough from flour from grain).
+static func profitable(world: WorldState, r: RecipeDef, settlement: String = "", h: Household = null) -> bool:
+	if r == null:
+		return false
+	var value := 0.0
+	for item_id in r.outputs:
+		value += world.price_of(item_id, settlement) * r.outputs[item_id]
+	for item_id in r.inputs:
+		var unit := unit_cost(world, h, item_id) if h != null else world.price_of(item_id, settlement)
+		value -= unit * r.inputs[item_id]
+	return value > 0.0
+
+
+## The goods each trade makes itself, and the recipe that makes each one (for costing).
+## What it doesn't make (grain, logs, iron, water) is costed at its board's price.
+const IN_HOUSE := {
+	"baker": ["bread", "dough", "flour"],
+	"woodward": ["firewood", "plank", "charcoal", "arrow", "quarterstaff", "club", "flail"],
+	"smith": ["axe", "sickle", "knife"],
+	"hunter": ["venison_smoked", "venison_salted"],
+}
+const RECIPE_FOR := {"bread": "bake_bread", "dough": "knead_dough", "flour": "mill_flour", "firewood": "split_firewood",
+	"plank": "saw_planks", "charcoal": "burn_charcoal", "arrow": "make_arrows", "quarterstaff": "make_quarterstaff",
+	"club": "make_clubs", "flail": "make_flail", "axe": "forge_axe", "sickle": "forge_sickle", "knife": "forge_knives",
+	"venison_smoked": "smoke_venison", "venison_salted": "salt_venison"}
+## Never selling below cost: a trade asks at least its cost plus this much for what it makes.
+const COST_MARKUP := 1.1
+## Sellers compete: what didn't sell yesterday is asked for this much of yesterday's ask.
+const UNSOLD_ASK_MULT := 0.9
+
+
+## What one base unit of a good costs the household to make: the inputs at the prices it
+## knows on its board, through the steps it does itself. A good it doesn't make costs its price.
+static func unit_cost(world: WorldState, h: Household, item_id: String, depth: int = 0) -> float:
+	var price := world.price_of(item_id, h.settlement)
+	if depth > 4 or not (IN_HOUSE.get(h.role, []) as Array).has(item_id) or not RECIPE_FOR.has(item_id):
+		return price
+	var r := world.content.recipe(RECIPE_FOR[item_id])
+	if r == null or not r.outputs.has(item_id):
+		return price
+	var cost := 0.0
+	for input_id in r.inputs:
+		cost += r.inputs[input_id] * unit_cost(world, h, input_id, depth + 1)
+	return cost / r.outputs[item_id]
+
+
+## The least a trade asks for a good it makes (per base unit): its cost plus 10%. For the
+## carter, what he resells: the other board's price plus his freight, plus 10%. 0 otherwise.
+static func cost_floor(world: WorldState, h: Household, item_id: String) -> float:
+	if h.role == "carter" and CarterTrade.GOODS.has(item_id):
+		for settlement in world.market.settlements():
+			if settlement != h.settlement:
+				var freight := world.content.item(item_id).weight_kg(1) / Cart.FREIGHT_KG_PER_F
+				return (world.price_of(item_id, settlement) + freight) * COST_MARKUP
+	if not (IN_HOUSE.get(h.role, []) as Array).has(item_id):
+		return 0.0
+	return unit_cost(world, h, item_id) * COST_MARKUP
+
+
+## What the household keeps of a good it makes for its own use.
+static func own_use(plan: Dictionary, item_id: String) -> int:
+	match item_id:
+		"firewood":
+			return ceili(float(plan["fuel"]["daily"]) * FUEL_BUY_DAYS)
+		"bread":
+			return ceili(int(plan["members"]) * MEALS_PER_DAY * BUYER_FOOD_DAYS)
+	return 0
+
+
+## Stock to keep for sale (GDD §10: a trade keeps working while there are buyers or
+## stock space): its full stock space while it has seen bids for the good on a board
+## it knows in the last few days, otherwise a single lot. With no history yet, half.
+static func _sale_target(world: WorldState, h: Household, item_id: String, space: int) -> int:
+	if world.content.item(item_id).bulk_lot <= 0:
+		return space  # sold only at the counter (tools): keep the shelf stocked
+	var lot := maxi(world.content.item(item_id).bulk_lot, 1)
+	var demand := -1.0
+	for settlement in world.market.settlements():
+		var seen: Dictionary = h.known_boards.get(settlement, {})
+		if seen.is_empty():
+			continue
+		var d := world.market.demand_per_day(settlement, item_id, DEMAND_DAYS, int(seen["day"]))
+		if d >= 0.0:
+			demand = maxf(demand, 0.0) + d
+	if demand < 0.0:
+		return space / 2  # no history yet: about what it sold last year
+	return space if demand > 0.0 else mini(lot, space)
+
+
+## Meals in a set of goods {item: qty}, cooked the usual way.
+static func _meals_in_goods(world: WorldState, goods: Dictionary) -> float:
+	var meals := 0.0
+	for item_id in goods:
+		var qty := int(goods[item_id])
+		if READY_FOOD.has(item_id):
+			meals += world.content.item(item_id).meals_in(qty)
+		elif item_id == "grain":
+			meals += qty / 1000.0 * GRAIN_MEALS_PER_KG
+		elif item_id == "flour":
+			meals += qty / 1000.0 * FLOUR_MEALS_PER_KG
+		elif item_id == "venison_raw":
+			meals += qty / 1000.0 * RAW_MEAT_MEALS_PER_KG
+	return meals
+
+
+## The household's stores and what its members carry.
+static func _household_inventories(world: WorldState, h: Household) -> Array[Inventory]:
+	var out: Array[Inventory] = [h.stores]
+	for pawn_id in h.member_ids:
+		out.append((world.people[pawn_id] as Pawn).inventory)
+	return out
+
+
+static func _head_multiplier(world: WorldState, h: Household, key: String) -> float:
+	if h.member_ids.is_empty():
+		return 1.0
+	return (world.people[h.member_ids[0]] as Pawn).trait_multiplier(world.content, key)
+
+
+static func _next_day_of_year(day: int, day_of_year: int) -> int:
+	var year_start := (day / SimClock.DAYS_PER_YEAR) * SimClock.DAYS_PER_YEAR
+	var due := year_start + day_of_year - 1
+	return due if due >= day else due + SimClock.DAYS_PER_YEAR
+
+
+## Hearth fuel from today to the end of the year (the end of winter), winter days double.
+static func _fuel_until_end_of_winter(world: WorldState, per_day: float) -> float:
+	var day := world.clock.day_index()
+	var year_end := (day / SimClock.DAYS_PER_YEAR + 1) * SimClock.DAYS_PER_YEAR
+	var total := 0.0
+	for d in range(day, year_end):
+		var season := (d % SimClock.DAYS_PER_YEAR) / SimClock.DAYS_PER_SEASON
+		total += per_day * (2.0 if season == SimClock.Season.WINTER else 1.0)
+	return total
+
+
+static func _farm_agenda(world: WorldState, h: Household, agenda: Array) -> void:
+	var unsown := 0
+	var ripe := 0
+	for tile in h.field_tiles:
+		if not world.crops.has(tile):
+			unsown += 1
+		elif world.is_ripe(world.crops[tile]):
+			ripe += 1
+	if world.clock.season() == SimClock.Season.SPRING and unsown > 0:
+		var day_in_spring := world.clock.day_of_season()
+		agenda.append({"task": "sow", "priority": clampf(float(unsown) / h.field_tiles.size() + (day_in_spring - 1) / 4.0, 0.0, 1.0)})
+	if ripe > 0:
+		agenda.append({"task": "harvest", "priority": 1.0})
+	var sheaves := 0
+	for s in world.stations_of("threshing_floor"):
+		sheaves += s.pile.count("wheat_sheaf", h.owner_key())
+	if sheaves > 0:
+		agenda.append({"task": "thresh", "priority": 0.8})
+
+
+## Orders for its board: bids for shortfalls (whole lots, at the reference price x
+## (1 + 1.5 x urgency) up to 2.5x, within the coin it has free: a household that can't
+## pay that for a lot bids what it can, down to 0.75x), asks for its surplus (whole lots
+## from where the goods are, at 1.05x, or 0.9x for a large surplus, +15% if the head is
+## Greedy), and tools to buy at a shop (step 5b). Food is bought as grain, the cheapest
+## meal; as bread when there's no fuel to cook with. A household with food it can't
+## cook (out of fuel, and little ready food) also bids for a day's bread.
+static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: int, need_meals: float) -> Dictionary:
+	var key := h.owner_key()
+	var buy := []
+	var sell := []
+	var purse := float(world.market.free_coin(world, key))
+	var food: Dictionary = plan["food"]
+	var fuel: Dictionary = plan["fuel"]
+	var can_cook := not bool(fuel["ration"]) or h.role == "baker"
+	var short_meals: float = float(food["need_meals"]) - float(food["have_meals"])
+	if short_meals > 0.0:
+		var bid := minf(1.0 + 1.5 * float(food["urgency"]), MAX_BID)
+		var bread_share := 0.0 if h.role == "baker" or not h.field_tiles.is_empty() else BREAD_SHARE
+		if not can_cook:
+			bread_share = 1.0
+		var bread_meals := ceili(short_meals * bread_share)
+		var grain_meals := short_meals - bread_meals
+		if bread_meals > 0:
+			purse = _bid(world, h, buy, "bread", bread_meals, bid, purse)
+		if grain_meals > 0.0:
+			purse = _bid(world, h, buy, "grain", ceili(grain_meals / GRAIN_MEALS_PER_KG) * 1000, bid, purse)
+	elif float(fuel["days"]) < 1.0 and h.role != "baker":
+		var ready := 0.0
+		for item_id in READY_FOOD:
+			ready += world.content.item(item_id).meals_in(h.stores.count(item_id, key))
+		var day_meals := float(plan["members"]) * MEALS_PER_DAY
+		if ready < day_meals:
+			purse = _bid(world, h, buy, "bread", ceili(day_meals - ready), MAX_BID * 0.8, purse)
+	if h.role != "woodward" and float(fuel["daily"]) > 0.0:
+		var want := float(fuel["daily"]) * FUEL_BUY_DAYS
+		if world.clock.season() == SimClock.Season.AUTUMN:
+			# Winter's fuel in stock by its start (GDD §33), bought up over the autumn days.
+			want += float(fuel["daily"]) * 2.0 * world.clock.day_of_season()
+		want -= float(fuel["have"])
+		if want > 0.0:
+			purse = _bid(world, h, buy, "firewood", ceili(want), minf(1.0 + 1.5 * float(fuel["urgency"]), MAX_BID), purse)
+	var inputs := _trade_inputs(world, h, plan)
+	for item_id in inputs:
+		purse = _bid(world, h, buy, item_id, int(inputs[item_id]), INPUT_BID, purse)
+	# Surplus: farm grain above seed and food need x 1.1; a trade's goods above its own use.
+	if not h.field_tiles.is_empty():
+		var grain := 0
+		for s in world.stations_of("barn"):
+			grain += s.pile.count("grain", key)
+		grain += h.stores.count("grain", key)
+		var keep := seed_g + ceili(need_meals * FOOD_MARGIN * SURPLUS_MARGIN / GRAIN_MEALS_PER_KG * 1000.0)
+		_ask(world, h, sell, "grain", grain - keep)
+	for item_id in plan["targets"]:
+		_ask(world, h, sell, item_id, trade_stock(world, h, item_id) - own_use(plan, item_id))
+	if h.role == "carter":
+		for item_id in CarterTrade.GOODS:
+			_ask(world, h, sell, item_id, CarterTrade.for_sale(world, h, item_id, plan))
+	return {"buy": buy, "sell": sell}
+
+
+## What a trade buys to keep working toward its targets, beyond its own food and fuel:
+## the bakers grain (two bakings ahead, after flour and dough) and oven firewood, the smith
+## planks and charcoal for the tools it's short of, the inn grain for the meals it sells.
+const INPUT_BID := 1.1
+const GRAIN_PER_BAKING_G := 4500
+const OVEN_FIREWOOD := 2
+const INN_MEALS_FOR_SALE := 6
+
+
+static func _trade_inputs(world: WorldState, h: Household, plan: Dictionary) -> Dictionary:
+	var key := h.owner_key()
+	var out := {}
+	var targets: Dictionary = plan["targets"]
+	match h.role:
+		"baker":
+			var short_bread := maxi(int(targets.get("bread", 0)) - trade_stock(world, h, "bread"), 0)
+			var bakings := ceili(short_bread / 8.0) + 2
+			var grain_like := h.stores.count("grain", key) + h.stores.count("flour", key) * 10 / 9 + h.stores.count("dough", key) * 1110
+			out["grain"] = bakings * GRAIN_PER_BAKING_G - grain_like
+			var spare_fuel := maxi(int(plan["fuel"]["have"]) - own_use(plan, "firewood"), 0)
+			out["firewood"] = bakings * OVEN_FIREWOOD - spare_fuel
+		"smith":
+			var tools_short := 0
+			var planks_needed := 0
+			for item_id in ["axe", "sickle", "knife"]:
+				var short := maxi(int(targets.get(item_id, 0)) - trade_stock(world, h, item_id), 0)
+				if item_id == "knife":
+					short = ceili(short / 2.0)  # two to a forging
+				else:
+					planks_needed += short
+				tools_short += short
+			var repairs := world.services.waiting_for(h.id).size()
+			out["charcoal"] = tools_short * 2 + repairs + 4 - trade_stock(world, h, "charcoal")
+			out["plank"] = planks_needed - trade_stock(world, h, "plank")
+		"carter":
+			out["straw"] = CarterTrade.MULE_STRAW_KEPT - h.stores.count("straw", key)
+		"inn":
+			var for_sale_g := INN_MEALS_FOR_SALE * 1000 / int(GRAIN_MEALS_PER_KG) * BUYER_FOOD_DAYS
+			var food_g := ceili(float(plan["food"]["need_meals"]) / GRAIN_MEALS_PER_KG) * 1000
+			out["grain"] = for_sale_g - maxi(h.stores.count("grain", key) - food_g, 0)  # its own food is bid for apart
+	for item_id in out.keys():
+		if int(out[item_id]) <= 0:
+			out.erase(item_id)
+	return out
+
+
+## Adds a bid for whole lots covering qty, as many as the purse allows. Returns what's left in the purse.
+static func _bid(world: WorldState, h: Household, buy: Array, item_id: String, qty: int, bid_mult: float, purse: float) -> float:
+	var d := world.content.item(item_id)
+	if d.bulk_lot <= 0 or qty <= 0:
+		return purse
+	var reference := world.price_of(item_id, h.settlement)
+	var price := reference * bid_mult
+	var lots := mini(ceili(float(qty) / d.bulk_lot), floori(purse / (price * d.bulk_lot) + 0.000001))
+	if lots <= 0:
+		# Not enough for a lot at that price: offer all it has for one, if that's not too low.
+		price = minf(price, purse / d.bulk_lot)
+		if price < reference * MIN_BID:
+			return purse
+		lots = 1
+	buy.append({"item": item_id, "qty": lots * d.bulk_lot, "bid_mult": bid_mult, "price": price})
+	return purse - lots * d.bulk_lot * price
+
+
+## Adds asks for the whole lots of a surplus, one per place the goods are kept, largest
+## first. What the household keeps for its own use stays at home and isn't offered.
+static func _ask(world: WorldState, h: Household, sell: Array, item_id: String, surplus: int) -> void:
+	var d := world.content.item(item_id)
+	if d.bulk_lot <= 0:
+		return
+	var lots := surplus / d.bulk_lot
+	if lots <= 0:
+		return
+	var mult := Market.SURPLUS_ASK_MULT if lots >= Market.LARGE_SURPLUS_LOTS else Market.ASK_MULT
+	var price := world.price_of(item_id, h.settlement) * mult * _head_multiplier(world, h, "ask_price_mult")
+	# Goods that didn't sell yesterday are offered for 10% less than was asked then.
+	var unsold := world.market.unsold_ask(h.settlement, h.owner_key(), item_id)
+	if unsold > 0.0:
+		price = minf(price, unsold * UNSOLD_ASK_MULT)
+	price = maxf(price, world.content.item(item_id).base_price_per_unit() * Market.MIN_MULT)
+	price = maxf(price, cost_floor(world, h, item_id))  # never below cost
+	var left := lots * d.bulk_lot
+	var keep_home := own_use(h.plan, item_id) if h.plan.has("fuel") else 0
+	for place in stock_places(world, h, item_id):
+		var there := int(place[1]) - (keep_home if str(place[0]).begins_with("home:") else 0)
+		var n := mini(left, there / d.bulk_lot * d.bulk_lot)
+		if n <= 0:
+			continue
+		sell.append({"item": item_id, "qty": n, "price": price, "place": place[0]})
+		left -= n
+		if left <= 0:
+			break
+
+
+## Where the household keeps a good: [[place ref, quantity]], most first. Its stores,
+## its own stations' piles, and the lord's barns.
+static func stock_places(world: WorldState, h: Household, item_id: String) -> Array:
+	var key := h.owner_key()
+	var out := []
+	var at_home := h.stores.count(item_id, key)
+	if at_home > 0:
+		out.append(["home:%d" % h.id, at_home])
+	var station_ids := world.stations.keys()
+	station_ids.sort()
+	for station_id in station_ids:
+		var s: Station = world.stations[station_id]
+		if s.household_id != h.id and s.def_id != "barn":
+			continue
+		var n := s.pile.count(item_id, key)
+		if n > 0:
+			out.append(["station:%d" % s.id, n])
+	out.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1] or (a[1] == b[1] and str(a[0]) < str(b[0])))
+	return out

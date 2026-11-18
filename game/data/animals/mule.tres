@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AnimalDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/animal_def.gd" id="1_mmr12"]
+
+[resource]
+script = ExtResource("1_mmr12")
+id = "mule"
+display_name = "Mule"
+kind = 1
+hp = 80
+walk_speed = 2.5
+grazes = true
+winter_fodder_item = "straw"
+winter_fodder_per_day = 3

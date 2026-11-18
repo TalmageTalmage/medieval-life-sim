@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_mxn3k"]
+
+[resource]
+script = ExtResource("1_mxn3k")
+id = "split_firewood"
+display_name = "Split firewood"
+stations = PackedStringArray("chopping_block")
+inputs = Dictionary[String, int]({
+"log": 1
+})
+outputs = Dictionary[String, int]({
+"firewood": 5
+})
+tool = "axe"
+skill = "woodcutting"
+work_minutes = 20.0

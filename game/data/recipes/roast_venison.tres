@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_ej86g"]
+
+[resource]
+script = ExtResource("1_ej86g")
+id = "roast_venison"
+display_name = "Roast venison"
+stations = PackedStringArray("hearth")
+needs_lit_station = true
+inputs = Dictionary[String, int]({
+"venison_raw": 1000
+})
+outputs = Dictionary[String, int]({
+"venison_roast": 2
+})
+skill = "cooking"
+work_minutes = 20.0

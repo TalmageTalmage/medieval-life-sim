@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_qnv73"]
+
+[resource]
+script = ExtResource("1_qnv73")
+id = "charcoal"
+display_name = "Charcoal"
+description = "A basket of charcoal for the forge."
+category = 1
+piece_mass_kg = 2.0
+base_value_f = 2.0
+bulk_lot = 10
+mood_tags = PackedStringArray()

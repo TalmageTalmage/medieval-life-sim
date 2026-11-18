@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="AnimalDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/animal_def.gd" id="1_bxph5"]
+
+[resource]
+script = ExtResource("1_bxph5")
+id = "deer"
+display_name = "Deer"
+hp = 50
+walk_speed = 2.0
+flee_speed = 8.0
+flee_distance = 8.0
+carcass_item = "deer_carcass"
+birth_season = 0
+growth_per_year = 0.25
+min_breeding_population = 4
+default_capacity = 24
+default_start_population = 16

@@ -1,0 +1,158 @@
+extends SceneTree
+## Headless simulation runner (GDD dev tools): simulates N days from a seed,
+## prints each day's state hash, optionally writes CSV stats, and fails if a
+## rule is broken.
+##
+## Usage: Godot_console.exe --headless --path game -s res://tests/headless_sim.gd -- [options]
+##   --seed=N     world seed (default 1)
+##   --days=N     days to simulate (default 3)
+##   --twin       also run a second world from the same seed and compare daily hashes
+##   --churn      add a test system that changes random tiles every in-game hour
+##   --empty      skip the starting village (households, stations, trees, stores)
+##   --csv=path   write one row of stats per day
+## Exit code 1 if the ledger finds unexplained changes or the twin worlds diverge.
+
+const TileChurnSystem := preload("res://tests/support/tile_churn_system.gd")
+
+
+func _initialize() -> void:
+	var args := CmdArgs.parse(OS.get_cmdline_user_args())
+	var seed_value := str(args.get("seed", "1")).to_int()
+	var days := str(args.get("days", "3")).to_int()
+	var twin := args.has("twin")
+	var churn := args.has("churn")
+	var empty := args.has("empty")
+	var csv_path := str(args.get("csv", ""))
+
+	var worlds: Array[WorldState] = [_make_world(seed_value, churn, empty)]
+	if twin:
+		worlds.append(_make_world(seed_value, churn, empty))
+	print("Headless sim: seed %d, %d days%s%s" % [seed_value, days, ", twin check" if twin else "", ", tile churn" if churn else ""])
+
+	var failures := PackedStringArray()
+	var rows := PackedStringArray(["day,date,end_tick,hash,sim_ms,ticks_per_sec,modified_tiles,chunks_generated,ledger_problems"])
+	var started := Time.get_ticks_usec()
+	for d in days:
+		var ticks := worlds[0].ticks_until_next_day()
+		var t0 := Time.get_ticks_usec()
+		worlds[0].run_ticks(ticks)
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0
+		var world := worlds[0]
+		var day := world.clock.day_index() - 1
+		var day_hash := world.daily_hashes[world.daily_hashes.size() - 1]
+		var note := ""
+		if twin:
+			worlds[1].run_ticks(ticks)
+			var other_hash := worlds[1].daily_hashes[worlds[1].daily_hashes.size() - 1]
+			if other_hash != day_hash:
+				failures.append("%s: twin worlds diverged (%s vs %s)" % [SimClock.date_string_for_day(day), day_hash, other_hash])
+				note = "  TWIN MISMATCH"
+			else:
+				note = "  twin ok"
+		var per_sec := ticks / maxf(ms / 1000.0, 0.000001)
+		print("  %-24s hash %s  %7.1f ms  (%.0f ticks/s)%s" % [SimClock.date_string_for_day(day), StateHash.short(day_hash), ms, per_sec, note])
+		if not world.people.is_empty():
+			print("      " + _village_line(world))
+		rows.append("%d,\"%s\",%d,%s,%.2f,%.0f,%d,%d,%d" % [day + 1, SimClock.date_string_for_day(day), world.clock.tick, day_hash, ms,
+			per_sec, world.map.modified_tile_count(), world.map.generated_count(), world.ledger_problems.size()])
+
+	for problem in worlds[0].ledger_problems:
+		failures.append("ledger: %s" % problem)
+	if not worlds[0].people.is_empty():
+		print("Jobs taken: %s" % _top(worlds[0].ai.job_counts, 30))
+		print("Jobs that failed: %s" % _top(worlds[0].ai.failure_counts, 12))
+
+	if csv_path != "":
+		var file := FileAccess.open(csv_path, FileAccess.WRITE)
+		if file == null:
+			failures.append("could not write CSV to %s (error %d)" % [csv_path, FileAccess.get_open_error()])
+		else:
+			file.store_string("\n".join(rows) + "\n")
+			file.close()
+			print("CSV written: %s" % csv_path)
+
+	var seconds := (Time.get_ticks_usec() - started) / 1000000.0
+	if failures.is_empty():
+		print("PASS: %d days in %.1f s. Ledger clean%s." % [days, seconds, ", twin hashes identical" if twin else ""])
+		quit(0)
+	else:
+		for failure in failures:
+			print("FAIL: %s" % failure)
+		quit(1)
+
+
+func _make_world(seed_value: int, churn: bool, empty: bool) -> WorldState:
+	var world := WorldState.new(seed_value)
+	if not empty:
+		StartingPeople.populate(world, StartingVillage.build(world))
+	if churn:
+		world.add_system(TileChurnSystem.new(), SimClock.TICKS_PER_HOUR)
+	return world
+
+
+## "name x count" for the largest entries of a count table.
+func _top(counts: Dictionary, n: int) -> String:
+	var pairs := []
+	for k in counts:
+		pairs.append([k, counts[k]])
+	pairs.sort_custom(func(a, b): return a[1] > b[1])
+	var parts := PackedStringArray()
+	for i in mini(n, pairs.size()):
+		parts.append("%s x%d" % [pairs[i][0], pairs[i][1]])
+	return "none" if parts.is_empty() else ", ".join(parts)
+
+
+## One line about the people: who's alive, how fed and rested, and what got done.
+func _village_line(world: WorldState) -> String:
+	var alive := 0
+	var min_hunger := 100.0
+	var min_rest := 100.0
+	for pawn_id in world.people_ids():
+		var p: Pawn = world.people[pawn_id]
+		if p.alive:
+			alive += 1
+			min_hunger = minf(min_hunger, p.hunger)
+			min_rest = minf(min_rest, p.rest)
+	var lit := 0
+	var hearths := world.stations_of("hearth")
+	for s in hearths:
+		if s.fuel_hours > 0.0:
+			lit += 1
+	var firewood := 0
+	var bread := 0
+	for household_id in world.households:
+		var h: Household = world.households[household_id]
+		firewood += h.stores.count("firewood")
+		bread += h.stores.count("bread")
+	var line := "alive %d/%d  lowest hunger %.0f  lowest rest %.0f  hearths lit %d/%d  sown %d/780  trees %d  firewood at home %d  bread %d" % [
+		alive, world.people.size(), min_hunger, min_rest, lit, hearths.size(), world.crops.size(), world.trees.size(), firewood, bread]
+	return line + "\n      " + _market_line(world)
+
+
+## The boards: deals so far, and reference prices of the staples (per kg or piece) in each settlement.
+func _market_line(world: WorldState) -> String:
+	var m := world.market
+	if m.boards.is_empty():
+		return "no boards"
+	var parts := PackedStringArray()
+	parts.append("deals open %d, done %d, lapsed %d" % [m.deals.size(), m.completed, m.lapsed])
+	for settlement in m.settlements():
+		var prices := PackedStringArray()
+		for item_id in ["grain", "bread", "firewood", "charcoal"]:
+			prices.append("%s %.2f" % [item_id, m.ref_price(settlement, item_id) * world.content.item(item_id).units_per_display_unit()])
+		var traded := 0
+		for entry in m.boards[settlement]["history"]:
+			for item_id in entry["traded"]:
+				traded += 1
+		parts.append("%s: %s" % [settlement, ", ".join(prices)])
+	var trips := 0
+	for household_id in world.households:
+		if not (world.households[household_id] as Household).plan.get("trip", {}).is_empty():
+			trips += 1
+	parts.append("trips planned today %d" % trips)
+	for cart_id in world.carts:
+		var cart: Cart = world.carts[cart_id]
+		var carter: Household = world.households[cart.household_id]
+		parts.append("cart at %s, carter's coin %d" % [cart.at if cart.at != "" else "(on the road)",
+			Market.coin_held(world, carter.owner_key())])
+	return "  ".join(parts)

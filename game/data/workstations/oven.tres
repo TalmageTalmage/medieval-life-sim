@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_0m38s"]
+
+[resource]
+script = ExtResource("1_0m38s")
+id = "oven"
+display_name = "Oven"
+description = "In each bakehouse; the lord's, leased to the baker. Fired with firewood for each batch."
+lit_mode = 2
+light_radius = 3.0
+spark_source = true

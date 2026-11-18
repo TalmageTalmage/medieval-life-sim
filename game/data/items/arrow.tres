@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_cyonh"]
+
+[resource]
+script = ExtResource("1_cyonh")
+id = "arrow"
+display_name = "Arrow"
+description = "Half of shot arrows can be found and used again."
+category = 5
+piece_mass_kg = 0.05
+base_value_f = 1.0
+bulk_lot = 40
+mood_tags = PackedStringArray()
+has_quality = true
+recover_chance = 0.5

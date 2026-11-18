@@ -1,0 +1,1022 @@
+# Game Design Document
+
+**Working title:** TBD. A medieval isometric life-sim.
+**Engine:** Godot 4.7.2
+**Status:** Draft v0.4 (Phase 0)
+**Current build focus:** Phase 0 (this document) and Phase 1, **"Living Economy"**: a hamlet and a small market town on one walkable map.
+
+- **Part A** is the full game design.
+- **Part B** specifies Phase 1 in implementable detail.
+- **Part C** holds specs already drafted for Phase 2 ("The Player's Hands").
+
+Every number is a tunable starting value, not a final balance. Items marked **(deferred)** are acknowledged but will be designed in a later phase.
+
+**Phases**
+
+| Phase | Name |
+|---|---|
+| 0 | Design doc |
+| 1 | Living Economy |
+| 2 | The Player's Hands |
+| 3 | Building & Property |
+| 4 | World, Factions & Trade Network |
+| 5 | Diplomacy & War |
+| 6 | Consequence Systems |
+| 7 | Life & Legacy |
+| 8 | Content Breadth |
+| 9 | Presentation |
+
+---
+
+# Part A — Full design
+
+## 1. Vision
+You are one ordinary person in a living medieval world. Everything around you is made by someone: grain is grown, flour is milled, bread is baked, timber is felled, coin is struck from mined silver. Towns grow and shrink, lords rise and fall, and kingdoms go to war, all whether or not you are involved. You have no special powers. But one burned granary, one hoarded harvest, or one stolen tabard can spread through the world's systems into famine, fire, war or ruin.
+
+### Pillars
+1. **Everything comes from somewhere.** Every item has a production history. The only true sources are nature (plants growing, animals breeding, ore deposits that run out) and the stockpiles that exist at world creation.
+2. **You are one person.** The player is an ordinary person with a human controller attached. The player can only do what an NPC could also do.
+3. **Consequences emerge from systems.** Nothing is scripted.
+4. **The world remembers.** People witness things, gossip spreads, and a chronicle records history.
+5. **Kingdoms rise and fall without you.** Factions follow their own goals.
+
+## 2. Setting
+Roughly 1300–1450, Europe-inspired, low-fantasy, with no magic. The technology includes watermills and windmills, bloomery iron, charcoal, horse carts, longbows, rare plate armor, and silver pennies.
+
+## 3. Time
+- **Clock**: one in-game day lasts 40 real minutes at 1× speed, so an in-game hour is 100 real seconds.
+- **Calendar**: a season is **4 days** and a year is **16 days**.
+- **Sleep is required**: going without it brings escalating penalties and finally collapse. With sleep fast-forwarded, a day costs about 27 real minutes and a year about 7 real hours.
+- **Time controls (player)**:
+  - **Pause** at any time.
+  - **Sleep**, **wait** 1–12 hours, and **ride** a scheduled cart.
+  - Sleeping, waiting and riding fast-forward the world, and are interrupted by danger, by someone addressing you, or by a fire alarm.
+  - There's no other speed-up. Dev builds also have 1–100× speed and single-tick stepping.
+- **Saving: no reloading.** Each world has one save slot, written on sleep, on quit, and every 10 real minutes. There's no manual save and no loading of earlier states. Dev builds have separate snapshots.
+- **Aging**:
+  - Ages follow the calendar.
+  - Adulthood comes at 14, and most people die between 40 and 60.
+  - A generation is about 180 real hours.
+- **100 years of pre-history** are simulated before play begins. Dead people are compacted into ancestor records.
+
+## 4. Day, night and light
+- **Daylight**: spring 12 h, summer 15 h, autumn 12 h, winter 9 h. Dawn and dusk each last an hour.
+- **Light level** (0–1) is computed per tile:
+  - **Sky**: day 1.0, overcast 0.7, dusk 0.5, moonlit night 0.25, moonless 0.1.
+  - **Light sources**: hearths, ovens, forges, torches and fires add light that fades with distance.
+- **Sight**: `(8 + Perception) × light at the target` tiles, minimum 2. Anyone carrying a torch can be seen from twice as far.
+- **Darkness**: stealth works better in the dark, while work and aiming get harder. NPCs sleep at night, so there are few witnesses.
+
+## 5. World
+- **Seamless**: one continuous walkable tile map, with no overworld and no loading screens. One tile ≈ 1.5 m.
+- **Size**: the default is 16,384² tiles (~25 km across). Small and Large are options.
+- **Travel**:
+  - **Walking**: about 3 tiles per second. Crossing the default world takes about 1.5 real hours.
+  - **Horses**: roughly halve travel times.
+  - **Scheduled carts** run on specific routes, at first between neighboring settlements and later on longer routes between towns. You can ride for a fare.
+    - **Riding**: you sit in the cart while it really travels the road, and you can fast-forward like waiting.
+    - **Goods**: the cart also carries goods for a freight fee.
+- **Contents**:
+  - **Settlements and factions**: 80–150 settlements among 3–5 kingdoms plus minor factions.
+  - **Uneven resources** (fertile plains, pasture, forest, ore and silver, clay, salt, fish), so every settlement has to trade (§9.3).
+- **Streaming**: the map is split into 32×32-tile chunks generated from the seed on demand. A coarse world plan keeps them consistent.
+- **Simulation level of detail (LOD)**: near the player, the full simulation; far away, **summary settlements** (§5.1). People always exist as records. Nothing is invented.
+
+### 5.1 Summary settlements (used from Phase 4)
+- **What a summary settlement holds**:
+  - its people as lightweight records (job, household, coin)
+  - stock per good
+  - counts of workstations
+  - its fields and local resources
+- **The daily step**:
+  - **Production** per trade = workers × daily rate × skill factor, limited by the inputs in stock and the local resources.
+  - **Consumption** = people × needs (food, fuel) + workshop inputs.
+  - Spoilage is applied, and coin moves between household records as goods sell at the local price.
+- **Prices**: `price = base × clamp((4 days × daily use ÷ max(stock, 1))^0.7, 0.25, 4)`, moving at most ±25% per day.
+- **Trade**: carried on with neighbors by summarized carters and merchants along the route graph.
+- **Rumors**: each summary settlement keeps a **rumor pool**, and visitors pick rumors up from it.
+- **Switching to full detail**:
+  - **When the player approaches**: the records become full characters, placed according to their schedule, and the stock is laid out in the stores that own it.
+  - **When the player leaves**: the reverse happens.
+  - Nothing is created or lost either way.
+
+## 6. Playing the game
+- **Starting out**: a random generated life with family, home, trade, skills, coin, relationships and an obligation. You can reroll. *(Phase 2. Phase 1 uses a fixed start.)*
+- **Work**:
+  - **Live work with light minigames**: rhythm, feel, timing, aim, or a cut sequence. Skill sets the range of possible results, and how well you play moves you within it.
+  - **NPCs** roll skill instead.
+  - **Skipping**: tasks 8 or more levels below your skill can skip the minigame.
+  - *(Phase 2. Phase 1 uses timed actions with skill rolls for everyone.)*
+- **Combat**:
+  - **Style**: skill-weighted action. You aim, swing, block and dodge, while skill and attributes set speed, accuracy, damage and stamina.
+  - **Large battles**: on-screen battles are capped at about 150 fighters.
+  - *(Phase 2. Phase 1 has the bow for hunting only.)*
+
+## 7. Characters (player and NPCs share one model)
+- **Attributes** (1–10, average 5): Strength, Dexterity, Endurance, Perception, Intellect, Charisma.
+- **Faction Reputation** (attribute, −100 to +100 per faction):
+
+| Tier | Range |
+|---|---|
+| Hated | ≤ −75 |
+| Hostile | −74 to −40 |
+| Distrusted | −39 to −10 |
+| Neutral | −9 to +9 |
+| Respected | +10 to +39 |
+| Honored | +40 to +74 |
+| Sworn | ≥ +75 |
+
+  - **How it changes**: only through witnessed deeds or gossip, and it passes along alliances.
+  - **What it affects**: prices, legal treatment, access, hiring, rank.
+- **Skills** (0–20, grow with use and decay slowly when unused). Each has a primary attribute:
+
+| Group | Skills (primary attribute) |
+|---|---|
+| Land & animals | Farming (End), Animal Handling (Cha), Hunting (Per), Foraging & Fishing (Per), Woodcutting (Str), Mining (Str) |
+| Crafts | Cooking (Per), Leatherwork (Dex), Tailoring (Dex), Carpentry (Dex), Masonry (Str), Smithing (Str) |
+| People & mind | Medicine (Int), Speech (Cha), Leadership (Cha), Literacy (Int) |
+| Conflict | Melee (Str), Archery (Dex), Stealth (Dex) |
+
+  - **XP to reach level n**: `100 × n^1.5`.
+  - **XP per use**: `base_xp × difficulty × (0.7 + 0.06 × primary attribute)`.
+  - **Decay**: 1% of XP per day after 3 idle days, never below 50% of the peak level.
+- **Needs**: Hunger and Rest. Thirst, Hygiene, Mood and Warmth are **(deferred)**.
+- **Opinions** (−100 to +100, each person about each other person they know):
+  - **Starting values**:
+
+| Relationship | Starting opinion |
+|---|---|
+| Family | +40 |
+| Same household | +30 |
+| Neighbors in the same settlement | +10 |
+| People known from elsewhere | 0 |
+
+  - **What raises it**: fair trades +1 each (up to +20 from trading), help +5 (for example, joining the bucket line at their fire).
+  - **What lowers it**:
+    - theft from them −40 (−15 for anyone who witnessed a theft from someone else)
+    - an overdue debt −10 per day
+    - gossip (Phase 2)
+  - **Drift**: 1 point per day back toward the starting value.
+  - **Effects**:
+    - People won't trade with anyone they hold at −40 or lower.
+    - Asking prices shift ±5% with opinion.
+    - Credit needs +20 or higher (Phase 2).
+- **Traits and allegiance**:
+  - Traits shape AI weights. Each person has 1–2. Phase 1 traits: **Greedy** (asks 15% more, saves twice as much), **Industrious / Lazy** (works about 2 hours a day more / less), **Frugal / Spendthrift** (spends half / twice as much spare coin on comforts), **Quick / Slow learner** (skill XP ×1.25 / ×0.8), **Big / Light eater** (Hunger drains ×1.25 / ×0.8).
+  - Local standing works as a modifier on top of Faction Reputation.
+  - Each person has a status, **free** or **serf** (§9.5), and a rank in their faction.
+
+## 8. Inventory, equipment and hauling
+- **Weight and bulk**:
+  - Carry weight is 25 kg + 3 kg per point of Strength, and bulk is 10 L in your hands plus containers.
+  - Packs, handcarts, pack animals and carts add capacity.
+- **Equipment**: a Diablo-style paperdoll (head, body, cloak, hands, legs, feet, main and off hand, belt, neck, two rings). Worn gear is drawn on the character.
+- *(Phase 1 uses weight only, plus main hand, off hand and clothing. Bulk and the full paperdoll come in Phase 2.)*
+
+## 9. Economy
+- **Data-driven**: items, recipes, workstations, buildings, plants and animals are Godot Resources. Output quality depends on skill: Poor / Plain / Good / Fine / Masterwork. Tools wear out. Food spoils.
+- **Households**:
+  - Each owns coin, stock and property, and plans with the **household planner** (§10).
+  - Members choose moment-to-moment work with utility AI: first what the planner needs, then the **most profitable work** they have the skills, tools and access for.
+
+### 9.1 A money economy of specialists
+- **Specialists**: most people don't grow their own food.
+  - **Food producers**: farmers, herders and fishers feed everyone else.
+  - **Craftspeople** sell what they make from **shops** at their workplace and buy food with the money.
+  - **Service workers** sell their time and skill: milling, baking, lodging, meals, carting and rides, tool repair, guarding, healing, writing letters.
+- **Payment**: coin is the normal way to pay. **Payment in kind** (a share of the grain for milling, a loaf for oven use) is a fallback.
+- **Credit between people who know each other** *(Phase 2)*: a debt is an ownership *claim*, which the debtor's planner treats as an obligation.
+
+### 9.2 Shops (retail) and the board (bulk)
+- **Shops** sell any quantity, over the counter, at the shop's **retail price**: about **1.25×** the reference price. You pay and take the goods at once. Shops open during their owner's working hours and can be robbed.
+- **The board** is for **bulk lots**:
+  - **What's posted**: sell offers and buy requests in whole lots (for example 10 kg of grain or 10 firewood).
+  - **Matching**: at dawn each board clears at one price per good where supply meets demand: with goods to spare it is the sellers' price, with too few the buyers'. Orders that come in later in the day trade at the standing order's price. **Buying in bulk is cheaper than buying at the counter.**
+  - **Who uses it**: household planners buy staples in bulk here; individuals top up at shops.
+- **Services** are posted to the board with a price per job.
+- **Market days**: towns hold one every 2 days. Outsiders rent a **stall** (a fee to the lord) and sell retail from it. A hamlet has only a market cross with a board.
+
+### 9.3 Regional resources and specialization
+- **Uneven resources**: world generation spreads resources unevenly:
+  - plains: grain
+  - pasture: wool, leather, meat
+  - forest: timber, charcoal, game
+  - hills: ore, stone, silver
+  - also clay, salt (coast or springs) and fish
+- **Each settlement's trades grow from what is near it.** Mining towns import food, farm villages export grain, and cities import almost everything and export finished goods.
+- **Everyone depends on trade**: no settlement or faction has everything, so cutting trade off hurts.
+
+### 9.4 Trade between settlements and factions
+- **Who moves goods**: carters (scheduled short routes, also carrying passengers), peddlers, merchants (who buy cheap and sell dear, based on the prices they know), and caravans that hire **caravan guards**. All of these are jobs for NPCs and the player.
+- **On the road**: caravans and carts are real entities. Goods in transit are real stock.
+- **Between factions**: tolls, tariffs, trade treaties, embargoes in war, and **smuggling** (Stealth).
+- **Trade softens local disasters**: a village whose barn burns can buy grain from its neighbors if it has coin and the roads are open. Famine bites when a whole region fails, when the poor can't pay, or when trade is cut.
+
+### 9.5 Feudal obligations
+- **Status**:
+  - **Serfs** are bound to their lord's land. Leaving without permission is *running away*, a crime.
+  - **Free people** can move but pay rent.
+- **What people owe the lord**:
+  - the **lord's share**: a tenth of the harvest, in kind. This is rent paid in grain.
+  - **rent** in coin
+  - **labor days** on the lord's own fields (serfs only)
+  - fees for the lord's **monopoly** mill and oven. Grinding grain at home is then illegal.
+  - **licences** for using the lord's forest: hunting and cutting timber
+- **What people owe the Church**: the **tithe**, a tenth to the Church, collected by the parish priest *(from Phase 4)*.
+- **Woodland rights**:
+  - **The lord's forest**: its trees and game belong to the lord. Licence holders may hunt or fell. Anyone else who does is poaching or stealing timber.
+  - **Deadwood**: residents may gather **fallen deadwood** there (a customary right), but not fell trees.
+- **Lords spend**: lords keep a coffer target and spend anything above it on their household, goods, building and soldiers. Coin circulates instead of piling up.
+
+### 9.6 Money
+- **Source**: coin comes only from mined silver struck at a faction-licensed mint. Coin can be debased.
+- **Crimes**: coining and clipping coins.
+- **Units**: 4 farthings (f) = 1 penny (d), and 12 d = 1 shilling (s). Coins are physical items.
+- **Precision**: prices are decimals per unit. Each transaction's total rounds to whole farthings, so cheap goods trade in lots.
+
+### 9.7 Price laws
+- **Free by default**: prices are free unless a faction's law adds a rule.
+- **Laws a faction can add**: an Assize of Bread (fixed bread price, with the loaf weight following the grain price), a ban on forestalling (buying up goods to resell), or famine price caps.
+- **Effect**: cornering the grain market is legal in one land and a crime in the next.
+
+**When these arrive**:
+- **Phase 1**: specialists, shops and the bulk board, services, the lord's dues and licences, deadwood rights, two settlements and a cart route.
+- **Phase 2**: credit, planner wants.
+- **Phase 4**: the full trade network (merchants, peddlers, caravans, guards), tolls and tariffs, price laws, serf labor days, the Church's tithe, summary settlements.
+
+## 10. Household planner
+Utility AI decides what to do *right now*. The planner gives each household foresight.
+
+- **When it runs**: every dawn, and right after major events.
+- **What it knows**: only what the household knows: its own stock, the prices it has seen or heard, and the rumors it believes.
+- **Horizon**: through the next harvest, and through the coming winter for fuel.
+- **Targets**:
+
+| Tier | Target |
+|---|---|
+| Needs | food (meals × margin), seed for its fields, fuel through the next winter, tools (replace below 20% durability) |
+| Obligations | the lord's share at harvest; rent, fees, licences and debts due within the horizon |
+| Comforts *(Phase 1, until wants arrive)* | coin above a savings target is spent on replacing worn clothes, meals at the inn and better tools (§33) |
+| Wants *(Phase 2)* | savings, better tools and clothes, status goods; sized by traits |
+
+- **Producing for sale**: beyond its own targets, a specialist household keeps working its trade while the expected profit (known price minus input costs) beats idling. It slows down when buy requests dry up or prices fall below cost.
+- **Outputs**:
+  1. **Work agenda**: tasks with deadlines, which boost members' job scores.
+  2. **Market orders**: bulk sell offers for surplus and bulk buy requests for shortfalls, with prices based on urgency.
+  3. **Shopping**: small top-ups at shops.
+  4. **Rationing**, in a fixed order:
+     1. eat fewer meals
+     2. buy food
+     3. eat the seed corn
+     4. steal (§17)
+     5. *(later)* beg or leave
+- **Where to buy**:
+  1. The local board and shops.
+  2. Otherwise, place an order with the carter, or send a member to the neighboring settlement if the need is urgent.
+- **Standing rules** for officers and lords:
+  - **Reeves and stewards** run the lord's reserve: sell when grain is dear, buy when it's cheap.
+  - **Lords** spend anything above their coffer target.
+
+## 11. Markets in detail
+- **The board**: every settlement has one (a market cross or a square). It lists bulk sell offers, bulk buy requests, services, and every shop's current retail prices.
+- **Matching**: at dawn the board clears each good at one price, where the bids it can fill meet the asks: with goods left over, the lowest price that clears (sellers compete); with buyers left wanting, the highest (buyers compete); otherwise between. Urgency decides who is served first, not what everyone pays, so prices rise only when there isn't enough to go round. An order that comes in later in the day trades against the standing orders, at their prices.
+  - Ownership moves at once.
+  - **Custody** moves when the goods are collected, and coin is paid at collection.
+  - At a shop, payment and goods change hands on the spot.
+- **Reference price** (per good, updated each dawn):
+  - **Weighting**: 70% yesterday's reference price, and 30% of a target:
+    - yesterday's average bulk trade price, if anything traded
+    - otherwise the midpoint of the best bid and ask, if both exist
+    - otherwise, on a **one-sided board**, the best bid if it is above the reference (only buyers, as in a famine) or the best ask if it is below (only sellers, as in a glut)
+    - with nothing posted at all, the price holds
+  - **Limits**: at most ±25% per day, within 0.25×–4× base.
+- **Urgency**:
+  - It is computed as `u = clamp(1 − days_until_shortfall / 4, 0, 1)`.
+  - The bid is `reference × (1 + 1.5u)`, up to 2.5× and limited by the coin on hand.
+  - Asks are `reference × 1.05` normally, 0.9× when holding a large surplus, +15% if Greedy, and ±5% for opinion.
+- **Retail price**: `reference × 1.25`.
+- **Price knowledge**: you know a reference price only if you looked at that settlement's board that day, or heard it as a rumor (Phase 2).
+- **Why famine spikes prices**: households pull food off the board and desperate buyers bid it up. Even when no one offers any food at all, their bids alone raise the reference price (the one-sided board rule), so the price reflects the scarcity before any grain changes hands.
+
+## 12. Ownership and rights
+- **Every plot, building, container, stockpile, item stack and animal** has an ownership record:
+  - **Owner**: a person, a household, an organization (faction, guild, church, commons), **nobody**, or **disputed**.
+  - **Holder**: who physically has it now.
+  - **Use rights**: issued, lent, rented, communal, entrusted or **licensed**.
+- **Claims** sit underneath: each has a basis (deed, purchase, inheritance, conquest, made it, found it, possession) and a strength. Faction law decides which basis wins, and claims nobody uses fade.
+- **Knowledge**: NPCs judge ownership by what they know.
+- **Storage**: ownership lives on containers, zones, buildings and plots, and items inherit it. Stacks with different owners never merge.
+- **Examples**:
+  - **Issued faction armor**: lawful on duty, theft after deserting.
+  - **Village commons**: residents only.
+  - **The lord's forest**: trees and deer are the lord's, licence holders may fell or hunt, and fallen deadwood is free for residents to gather.
+  - **Battlefield loot**: disputed until claimed.
+
+## 13. Building, property and settlements
+- **Land**: plots are sold or leased, with deeds recorded as claims.
+- **Construction**: blueprint → materials → labor, using Carpentry or Masonry. You can build yourself or hire a builder.
+- **Rooms**: detected automatically.
+- **Growth**: population changes only through births, deaths and migration.
+
+## 14. Migration
+- **Push and pull**: people are pushed out by hunger, no work, disaster, crime, war or persecution, and pulled toward food, work, land, family or a respected faction, judged by what they know.
+- **Refugees**: they strain the places they reach.
+- **People who don't settle**: wanderers, bandits, or founders of new hamlets.
+
+## 15. Information and rumors
+- **Channels**: news travels through tavern talk, traders, notices (which need Literacy), gossip, and seeing things yourself.
+- **Rumors**: each has a subject, a claim, a source and an origin day. Rumors can go stale, get distorted, or be false.
+- **Rumor journal**: records what you've heard.
+- **Prices**: you know only the prices you've seen or heard.
+- *(Phase 2. Phase 1 uses direct witness reports and price knowledge from visiting a board.)*
+
+## 16. Factions, territory and war
+- **Faction types**: territorial and non-territorial factions.
+- **Provinces**: form around seats.
+- **Faction AI** runs daily, with diplomacy states.
+- **War runs on the economy.**
+- **Trade between factions**: tolls, tariffs, treaties, embargoes, smuggling. A faction lacking a resource depends on its neighbors.
+- **Player influence**: enlisting, trading, guarding caravans, profiteering, spying, smuggling, sabotage.
+
+## 17. Consequences and law
+- **Fire**: spreads by flammability, fuel, wind and rain.
+- **Famine**: when a region fails, the poor can't pay, or trade is cut.
+- **Ecology**: animal populations per region.
+- **Disease**: from rotten food, corpses and fouled water.
+- **Law**:
+  - Crimes are known only if witnessed or deduced.
+  - Each faction has its own laws and punishments.
+  - Debt enforcement is **(deferred)**.
+- **NPC food theft rule**:
+  - **When an NPC steals**:
+    - its Hunger ≤ its `theft_threshold` (default **15**)
+    - its household has no edible food
+    - it can't buy any
+    - it believes no one can see it
+  - **Desperation**: at Hunger ≤ 5 it steals even when watched.
+  - **(deferred)**: a fuller system that varies the threshold per NPC and adds willingness to steal without being hungry.
+
+## 18. Ambitions, death and legacy
+- **Ambitions**: optional goals kept in a journal.
+- **Death**: permanent, with no reload. You continue in the same world as someone else, or start a new world.
+- **Chronicle**: records history.
+
+## 19. Interface
+- **HUD**: needs, stamina, health, time, season, pause.
+- **Panels**: inventory and equipment, trade (shop counter and board), crafting, journal, reputation, ambitions, chronicle.
+- **Map**: the known-world map.
+
+## 20. Art direction
+- **Environments**: hand-painted 2D isometric art (128×64 tiles).
+- **Characters**: 3D models baked into layered 8-direction sprites.
+- **Phase 1**: placeholders.
+
+---
+
+# Part B — Phase 1: "Living Economy"
+
+## 21. Scope
+
+**In Phase 1**
+- **The map**: one walkable map about **576 × 192 tiles** (18 × 6 chunks, ~860 × 290 m), built on the real chunk, streaming and floating-origin systems. It holds a **hamlet** in the west and **Hale Market**, a small town of about 30 people, in the east, about 600 m apart along a road.
+- **Faction**: the **Barony of Hale**. The lord lives at the manor in town.
+- **Production**:
+  - wood, including deadwood gathering and charcoal
+  - grain
+  - hunting
+  - cooking and salting
+  - smithing: forging and repairing tools from the town's iron stock
+- **Needs**: Hunger and Rest.
+- **Economy and simulation**:
+  - **Households and trade**: the household planner (needs and obligations, plus producing for sale), shops (retail) and the bulk board, services, and market days in town.
+  - **The lord**: his dues, licences and deadwood rights.
+  - **Travel**: the **cart route** between the two settlements, for goods and passengers.
+  - **People**: opinions.
+- **The world**: day and night with light, torches, seasons and weather, spoilage, the deer population, fire.
+- **Ownership and theft**: the ownership core with licences, witnessed theft reported to the lord's officers, faction reputation, and the NPC food theft rule.
+- **Player**:
+  - **Character**: a fixed starting role (§40), movement and interaction.
+  - **Actions**: **timed actions** with skill rolls (the same as NPCs), and a basic bow for hunting.
+  - **Inventory and trading**: a weight-only inventory, the trade panel (counter and board).
+  - **Time and saving**: pause, sleep, wait and ride; no-reload saving; on death, taking over another resident.
+- **Dev tools**: the baseline set.
+
+**Moved to Phase 2, "The Player's Hands"** (already drafted in Part C)
+- minigames
+- melee combat and the weapon table
+- the full paperdoll and bulk
+- the random starting life
+- rumors, the rumor journal, and price knowledge through rumors
+- credit between neighbors
+- planner wants
+- NPCs confronting thieves
+
+**Later phases**
+- **Phase 3**: construction.
+- **Phase 4**: summary settlements and LOD switching, the full trade network, migration, mints, price laws, serf labor days, the Church's tithe.
+- **Phase 5**: war.
+- **Phase 7**: births, natural death, legacy.
+- **Phase 8**: tanning and leatherwork.
+
+**Deferred: to be designed later**
+- Mood, Warmth, Thirst, Hygiene
+- Odd jobs, hired labor and wages (needed by Phase 4 for caravan guards)
+- Debt enforcement
+- The per-NPC desperation and willingness-to-steal system
+
+**Phase 1 limits**
+- **Imports run down**: the town's imported stock (iron bars, salt, cloth, clothing) comes from world creation and runs down. Resupply arrives with the trade network in Phase 4.
+- **Hides have no buyer** until tanning arrives.
+- **Burned buildings** stay burned until Phase 3.
+- **The whole map is simulated in full**: streaming affects only what's rendered and the tile data, not who is simulated.
+
+## 22. The map
+- **West**: a **stream** runs north–south along the west edge.
+  - **The hamlet** sits just east of it: market cross and well, cottages, the bakehouse, the lord's barn and threshing floor.
+  - **Its field**: about **260 tiles** of wheat in strips to the south, beside the hamlet pasture.
+- **Middle**: the **road** runs east about 400 tiles (~600 m) to Hale Market.
+  - **The hunter's cottage**, smokehouse and butchering block sit north of the road, at the forest's edge.
+  - **The woodward's yard** (sawpit, chopping block, workbench, charcoal clamp) sits north of the hamlet.
+- **North**: the **lord's forest**, about **250 mature trees**, a hunting preserve running along the whole north side.
+- **East**: **Hale Market**.
+  - **Center**: the market square with the board and stall spaces, and the town well.
+  - **Around the square**: the manor house and the lord's barn, the smithy, the general shop, the inn, the town bakehouse (the lord's oven and mill), the carter's yard, and farm cottages.
+  - **Its fields**: about **520 tiles** of wheat to the south-east, plus the town pasture.
+- **Materials**: roofs are thatch everywhere except the manor (slate). Walls are timber, except the bakehouses, the smithy and the manor (stone).
+- **Buildings** (compact footprints; 1 tile = 1.5 m): cottage and shop 5×3 tiles (7.5×4.5 m), bakehouse 4×3, smithy 4×4, inn 7×5, barn 8×5, manor house 9×6, smokehouse 2×2.
+  - **Walls** run along the edges of the footprint, so every footprint tile is floor. Each building has **one door**; people go in and out only through it.
+  - **Walls block movement**, and from step 6 also sight: a theft indoors is seen only by those inside.
+  - **Homes** hold the household's hearth (two in the manor), its stores, a table and beds (each sleeps two). The barns, bakehouses (oven and quern), smithy (forge) and smokehouse hold their workstations. Threshing floors, wells, the market cross and square, and the woodward's sawpit, workbench, chopping block and charcoal clamp are in the open.
+- **Scale**: a person is about 0.5 m across and 1.7 m tall: a third of a tile wide.
+
+## 23. The hamlet (about 10 people)
+
+| Household | Members | Status | Work | Sells | Buys |
+|---|---|---|---|---|---|
+| Farmer | 3 (couple + teen) | serfs | grows the hamlet's wheat, threshes; cooks its own grain as pottage | grain (bulk), straw | firewood, venison, tools |
+| Baker | 2 (baker + apprentice) | free | runs the lord's hamlet oven and mill as tenant | bread (shop, and a stall on Hale Market's market days), flour; milling and oven use as services | grain, firewood, salt |
+| Woodward | 2 (couple) | free | holds the lord's **cutting licence**: fells, splits, saws, burns charcoal, makes arrows, staves, clubs and flails | firewood, planks, charcoal, arrows, staves (yard shop); rents a bed | grain, bread, venison, tools |
+| Hunter | 1 | free | holds the lord's **hunting licence**: hunts, butchers, smokes, salts | venison (smokehouse shop) | grain, bread, arrows, salt, firewood |
+| Reeve | 1 (elderly) | free | the lord's officer: collects rents and the lord's share, keeps the barn reserve, takes reports of crimes | the lord's surplus grain | food |
+| **Player** | 1 | free | **lodger** at the woodward's (§40) | — | — |
+
+- **The reeve's livelihood**: he keeps **10d a year** from the rents he collects, plus **5 kg of grain** from the lord's share, and pays no rent.
+- **The barn**:
+  - **Contents**: the lord's barn holds the **lord's share** and the households' own grain, which they store there for a fee in kind (included in the share). Each stack has its own owner.
+  - **The lord's reserve**: the reeve keeps **20 kg** of the lord's grain as a reserve and sells the rest through the board. The coin goes to the steward in town.
+- **The commons**: the well, the market cross, the threshing floor and the pasture. **Residents** may gather **deadwood** in the lord's forest.
+
+## 24. Hale Market (about 27 people)
+
+| Household | Members | Status | Work | Sells | Buys |
+|---|---|---|---|---|---|
+| The manor | 5 (lord, lady, steward, 2 servants) | noble / free | the lord's household; the steward collects town rents, stall fees and the hamlet reeve's remittances | the lord's surplus grain | food, firewood, imports, venison |
+| Smith | 3 (smith, spouse, journeyman) | free | forges and repairs tools from iron bars and charcoal | axes, sickles, knives (shop); repairs (service) | charcoal, planks, food |
+| General shop | 2 | free | sells imported goods from stock | salt, linen, clothing, cloth (shop) | food, firewood |
+| Inn | 3 | free | cooks and lodges | meals, beds (services); gossip | grain, bread, venison, firewood |
+| Town baker | 2 | free | runs the lord's town oven and mill as tenant | bread, flour; milling and oven use | grain, firewood |
+| Carter | 2 | free | runs the **cart route**, and trades on his own account | rides, freight; whatever he carries | straw (mule fodder), food |
+| Farmers | 10 in 3 households | 2 serf households, 1 free | grow the town's wheat; cook their own grain as pottage | grain (bulk), straw | firewood, tools |
+
+- **Market day**: every 2 days in the square. A stall costs **1f per day**, paid to the lord. Hamlet folk can sell there.
+  - **Stalls**: up to 4. A stall is paid for at the manor and kept from 08:00 to 16:00 while its holder stands in the square. It sells retail (like a shop, §34) from what the holder carries. Town buyers look for stalls alongside the shops.
+  - **The hamlet baker**:
+    - **Going**: rides the 10:00 cart in with up to 24 loaves and keeps a stall until the 14:00 cart home.
+    - **If the cart is missing**: walks both ways and stays until 15:00.
+  - **Shoppers**: hamlet households with spare coin come to buy their comforts (§33). The woodward's firewood and the farmers' grain reach town through the carter and the board, not stalls.
+- **The lord's standing rule**: keep a coffer target of **300d** and spend anything above it on food, fuel and goods for the household. The steward runs the town barn reserve the same way the reeve does in the hamlet.
+
+### 24.1 The cart route
+- **The cart**: a mule cart (300 kg, 2 passengers) run by the carter. The mule grazes the pasture from spring to autumn and eats **3 straw a day** in winter.
+- **Schedule** (every day; travel about 1.6 in-game hours each way):
+
+| Run | Leaves town | Reaches hamlet | Leaves hamlet | Back in town |
+|---|---|---|---|---|
+| Morning | 07:00 | ~08:40 | 10:00 | ~11:40 |
+| Afternoon | 14:00 | ~15:40 | 16:30 | ~18:10 |
+
+- **Fares**: a ride costs **1f**. Freight costs **1f per 20 kg**.
+- **His own trading**: at the hamlet cross the carter buys bulk lots he can resell in town at a profit, and the other way round, using both boards' prices. He also takes orders.
+  - **What he buys** (Phase 1, hamlet to town): while the cart waits at the cross, lots whose hamlet ask is below the town's reference × 0.9 less freight (1f per 20 kg). He buys up to what the town board wants (its open bids, or its recent daily demand) less what he already holds.
+  - **Fetching it**: he buys what pays best per kilogram first. He drives the cart to each seller's door (or the barn), pays, and loads it there (6 minutes per 100 kg), most valuable load first, as much as there's time for. He drives back to the stop if there's time; otherwise the cart leaves from where it stands. In town he unloads to his yard and offers the goods on the board, never below what they cost him (the hamlet's price plus freight, plus 10%).
+  - **Coin**: he takes the household's coin along, leaving 5d at home.
+  - **Not yet**: town-to-hamlet trading, and orders from others (with the player's trade panel, 1b).
+- **The driver**:
+  - **Required**: the cart leaves only with its driver aboard, so it's late if the driver is.
+  - **Away from home**: the carter stays with the cart, trading or waiting.
+  - **A meal**: he takes one along.
+  - **If the cart was left behind**: a carter walks to it.
+- **Riding**: you sit in the cart while it travels the real road, and can fast-forward like waiting. Danger, being addressed, or a fire alarm interrupts it.
+  - **Passengers**: pay the 1f fare when boarding. A passenger whose cart hasn't left an hour after its time gets off.
+  - **The trip**: each way takes about 1.8 in-game hours.
+
+## 25. Obligations, fees and licences
+
+| What | Who pays | Amount | When / how |
+|---|---|---|---|
+| Lord's share | farming households | 10% of the harvest | in kind, into the lord's barn, at threshing |
+| Rent | every household except the reeve and the manor | 4d per year (farmers 6d; inn 8d) | coin, end of autumn, to the reeve or steward |
+| Oven & mill lease | each baker | 6d per year | coin |
+| Cutting licence | woodward | 4d per year | coin |
+| Hunting licence | hunter | 3d per year | coin |
+| Milling fee | anyone milling | 1/16 of the grain | in kind, kept by the baker |
+| Oven fee | anyone baking their own dough | 1 loaf in 8, or 1f per batch | kept by the baker |
+| Stall fee | stallholders on market day | 1f per day | coin, to the steward |
+| Lodging | lodger | 1f per night (inn: 2f) | coin |
+
+- **Serfs**: their status is recorded now. Its effects (labor days, needing permission to move) start in Phase 4.
+- **Paying**: all four dues fall on day 12 of the year. Someone from the household carries the coin to the collector: the reeve's cottage in the hamlet, the manor in town. The coin becomes the lord's.
+- **Arrears**:
+  - A due not paid by the end of its day is still owed, and the oldest year is paid first.
+  - While it's overdue, the collector thinks 10 worse of the household's head each day, so at −40 they refuse to trade with it.
+  - Nothing more is done until debt enforcement is designed.
+- **The lord's share**:
+  - **Taken**: a tenth of the grain becomes the lord's in the barn as the farmer puts it there after threshing.
+  - **The reeve's wage**: he takes his 5 kg of grain from the hamlet's share, and his 10d from the first rents he collects.
+  - **Remitting**: he carries the lord's coin beyond a 40d working fund to the manor.
+- **The tenant's fees**:
+  - **Who may use the lord's mill and oven**: anyone in the settlement.
+  - **The fee**: when someone other than the tenant baker does, the baker keeps 1/16 of the flour milled and 1 loaf in 8 baked, in kind.
+
+## 26. Starting state: day 1, early spring
+Last year's harvest is in store, and the fields are ploughed but not yet sown.
+
+| Holder | Food grain | Seed grain | Other food | Fuel | Coin |
+|---|---|---|---|---|---|
+| Hamlet farmer | 90 kg | 65 kg | — | 20 firewood | 30d |
+| Hamlet baker | 25 kg | — | 10 kg flour, 8 loaves | 12 | 30d |
+| Woodward | 25 kg | — | — | 40 firewood, 6 logs, 8 planks, 10 charcoal | 25d |
+| Hunter | 10 kg | — | 12 kg smoked venison | 12 | 15d |
+| Reeve (own / lord's) | 10 kg / 20 kg | — | — | 10 | 20d / 40d (lord's working fund) |
+| Town farmers (3 households) | 200 kg | 130 kg | — | 45 | 60d |
+| Manor | 60 kg | — | 20 kg smoked venison | 40 | 300d coffer |
+| Smith | 15 kg | — | — | 20 charcoal, 10 firewood | 40d |
+| General shop | 15 kg | — | — | 15 | 60d |
+| Inn | 25 kg | — | 10 kg smoked venison | 30 | 40d |
+| Town baker | 30 kg | — | 15 kg flour | 20 | 30d |
+| Carter | 10 kg | — | — | 10, 20 straw | 20d |
+| **Player** | 3 kg | — | 4 loaves | — | 8d (and a 12d debt to the reeve) |
+
+- **Imported stock** (runs down):
+  - **Smith**: 30 iron bars.
+  - **General shop**: 80 kg salt, 40 linen strips, 10 tunics, 10 hoods, 4 cloaks, 10 pairs of shoes, 2 packs.
+- **Tools and clothing**: everyone has clothing and their trade's tools.
+- **Buckets**: one per household, plus 2 at each well.
+- **Food check**:
+  - **Hamlet**: about 360 meals in store, against about 200 needed before the harvest.
+  - **Town**: about 720 meals, against about 540.
+  - The town is the tighter of the two.
+
+## 27. The year
+
+| Season | Days | What happens |
+|---|---|---|
+| **Spring** | 1–4 | Sowing, living on stores. Deer give birth. |
+| **Summer** | 5–8 | The wheat grows. Dry spells raise the fire risk. Hunting and woodcutting peak. |
+| **Autumn** | 9–12 | Harvest, threshing, the lord's share, rent day. Firewood is stocked for winter. |
+| **Winter** | 13–16 | Hearths burn twice as fast. Unharvested fields die. The mule eats straw. Everyone lives on stores. |
+
+## 28. Items
+Values are in farthings (4f = 1d) and are base reference prices. Retail is about 1.25×. Spoilage times are at normal temperature; winter and granaries each halve the rate.
+
+| Item | Weight kg | Base value | Bulk lot | Spoils after | Source | Uses |
+|---|---|---|---|---|---|---|
+| Log | 40 | 0.5f | 2 | — | felling | firewood, planks, charcoal |
+| Firewood (bundle) | 5 | 0.25f | 10 | — | splitting, deadwood | hearths, ovens, smokehouse, torches |
+| Charcoal | 2 | 2f | 10 | — | charcoal clamp | forge |
+| Plank | 6 | 2f | 5 | — | sawpit | arrows, staves, clubs, flails, tool handles |
+| Torch | 1 | — | — | burns 2 in-game h | lit hearth | light (radius 5), fire starting |
+| Wheat sheaf | 3 | 1f | — | 8 days | harvest | threshing |
+| Grain (1 kg) | 1 | 1.2f | 10 | 32 days | threshing | seed, pottage, milling |
+| Straw (bundle) | 2 | 0.25f | 10 | — | threshing | bedding, thatch repair, mule fodder |
+| Flour (1 kg) | 1 | 1.4f | 10 | 16 days | quern | dough |
+| Water (bucket) | 10 | 0 | — | — | well, stream | dough, pottage, firefighting |
+| Dough (2 loaves' worth) | 1.2 | — | — | 6 h | kneading | baking |
+| Bread loaf | 0.5 | 1.1f | 8 | 3 days | oven | 1 meal |
+| Pottage (meal) | 0.5 | — | — | 12 h | hearth | 1 meal |
+| Inn meal | — | 2f (service) | — | eaten on the spot | inn | 1 meal |
+| Deer carcass | 40 | 24f | — | 1 day | hunting | butchery |
+| Venison, raw (1 kg) | 1 | 2f | 5 | 1 day | butchery | roasting, smoking, salting |
+| Roast venison (meal) | 0.5 | 1f | — | 2 days | hearth | 1 meal |
+| Smoked venison (1 kg) | 1 | 4f | 5 | 16 days | smokehouse | 2 meals |
+| Salted venison (1 kg) | 1 | 4f | 5 | 32 days | salting | 2 meals |
+| Salt (1 kg) | 1 | 6f | 5 | — | general shop (import) | salting |
+| Iron bar | 4 | 24f | — | — | smith (import) | forging |
+| Hide | 4 | 12f | — | 8 days | butchery | no buyer in Phase 1 |
+| Bone | 1 | 0 | — | — | butchery | none yet |
+| Arrow | 0.05 | 1f | 40 | — | workbench (8 per plank) | archery (50% recoverable) |
+
+**Tools and clothing**
+
+| Item | Slot | Weight kg | Base value | Durability | Made by |
+|---|---|---|---|---|---|
+| Axe | main hand | 2 | 48f | 400 | smith |
+| Sickle | main hand | 0.5 | 40f | 600 | smith |
+| Knife | main hand | 0.3 | 18f | 500 | smith |
+| Flail | two-handed | 2 | 12f | 800 | woodward |
+| Hunting bow | two-handed | 1 | 64f | 600 | starting stock (bowyer later) |
+| Bucket | off hand | 1 | 8f | 1000 | starting stock |
+| Quarterstaff / club | weapon | 2 / 1.5 | 4f / 2f | 300 / 200 | woodward |
+| Tunic, hood, cloak, shoes | clothing | — | 40f, 16f, 96f, 24f | worn 80 / 96 / 160 / 48 days | general shop |
+| Pack | back | 1 | 24f | — | general shop |
+| Linen strips | — | 0.1 | 2f | consumable | general shop |
+
+*Mood tags on food and warmth values on clothing are kept in the data for later.*
+
+## 29. Workstations
+
+| Station | Where / owner | Used for |
+|---|---|---|
+| Hearth | every household and the inn | cooking, torches, light (4) |
+| Oven + hand quern | each bakehouse; the lord's, leased to the baker | bread, flour; services |
+| Threshing floor | each settlement's commons | threshing |
+| Lord's barn | hamlet (reeve) and manor (steward) | grain storage, separate stacks per owner |
+| Sawpit, workbench, chopping block, charcoal clamp | woodward's yard | planks, small wooden goods, firewood, charcoal |
+| Smokehouse, butchering block | hunter | venison |
+| Forge + anvil | smithy | tools, repairs; light (3) |
+| Inn kitchen + beds | inn | meals, lodging |
+| Well | each settlement's commons | water |
+| Market cross / market square | commons | the board; stalls on market day |
+| Mule cart | carter | rides, freight |
+| Bed | every household | sleep |
+
+## 30. Recipes
+Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
+
+| Recipe | Where | Inputs | Tool | Skill | Time | Output |
+|---|---|---|---|---|---|---|
+| Fell & buck tree | lord's forest (licence) | — | axe | Woodcutting | 45 min | 3 logs |
+| Gather deadwood | forest floor | — | — | Foraging | 15 min | 1 firewood |
+| Split firewood | chopping block | 1 log | axe | Woodcutting | 20 min | 5 firewood |
+| Saw planks | sawpit | 1 log | — | Carpentry | 40 min | 4 planks |
+| Burn charcoal | charcoal clamp | 4 logs | — | Woodcutting | 12 h (unattended) | 8 charcoal |
+| Make arrows | workbench | 1 plank | knife | Carpentry | 30 min | 8 arrows |
+| Make staff / clubs / flail | workbench | 1 plank | knife | Carpentry | 15–20 min | 1 staff / 2 clubs / 1 flail |
+| Make torches | lit hearth | 1 firewood | — | — | 5 min | 2 torches |
+| Forge axe or sickle | forge | 1 iron bar + 2 charcoal + 1 plank | — | Smithing | 2 h | 1 tool |
+| Forge knives | forge | 1 iron bar + 2 charcoal | — | Smithing | 1.5 h | 2 knives |
+| Repair tool | forge | 1 charcoal | — | Smithing | 30 min | +50% durability; the tool's maximum durability drops 20% |
+| Sow wheat | field tile | 0.25 kg grain | — | Farming | 5 min/tile | sown tile |
+| Harvest wheat | ripe tile | — | sickle | Farming | 6 min/tile | 1 sheaf |
+| Thresh | threshing floor | 1 sheaf | flail | Farming | 4 min | 1 kg grain + 1 straw |
+| Mill flour | hand quern | 1 kg grain | — | Cooking | 15 min | 0.9 kg flour |
+| Knead dough | bakehouse | 1 kg flour + 1 water | — | Cooking | 15 min | 1 dough |
+| Bake bread | oven | 4 dough + 2 firewood | — | Cooking | 45 min | 8 loaves |
+| Cook pottage | lit hearth | 1 kg grain + 1 water | — | Cooking | 30 min | 2 pottage |
+| Roast venison | lit hearth | 1 kg raw venison | — | Cooking | 20 min | 2 roast venison |
+| Smoke venison | smokehouse | 4 kg venison + 2 firewood | — | Cooking | 6 h (unattended) | 4 kg smoked |
+| Salt venison | any table | 4 kg venison + 1 kg salt | knife | Cooking | 30 min | 4 kg salted |
+| Butcher deer | butchering block | 1 carcass | knife | Hunting | 40 min | 15 kg venison + 1 hide + 2 bone |
+| Draw water | well, stream | — | bucket | — | 2 min | 1 water |
+| Hunt deer | lord's forest (licence) | arrows | bow | Hunting, Archery | — | 1 carcass |
+| Bandage | anywhere | 1 linen strips | — | Medicine | 5 min | stops bleeding |
+
+**Hearth fuel**: 1 firewood every 8 hours, or every 4 hours in winter; from 21:00 to 05:00 the fire is banked and burns half as fast, so a hearth uses 2.5 bundles a day (5 in winter).
+
+**Quality** (Phase 1, for everyone):
+- `result = skill_center(skill) + roll × spread(skill)`, where `roll` is a random value in −1..+1, centered on 0.
+- `skill_center` rises with skill, and `spread` narrows as skill rises.
+
+## 31. Plants and animals
+
+**Wheat**
+- **Growth**: sown in spring, matures in 7 days.
+- **Yield**: about 4:1 (0.25 kg of seed per tile gives 1 kg of grain).
+- **Weather**: frost kills unharvested fields in winter, and summer dry spells lower yield by up to 30%.
+
+**Trees**
+- **Growth**: saplings mature in 32 days, and mature trees spread saplings: each has a 3% chance a day to seed one on open forest floor within 4 tiles, unless 3 trees already stand within 2 tiles of it (about 120 a year across a forest of 250).
+- **The forest**: about 250 mature trees. A sustainable cut is about 120 a year; both settlements together need about 80 (fuel, charcoal and planks, after deadwood).
+- **Deadwood**: 1 bundle appears per 25 mature trees per day (about 10 a day), on random forest-floor tiles.
+
+**Deer**
+- **Population**: 16, with a capacity of 24 and +25% net growth a year. Below 4, there are no births.
+- **Behavior**: deer flee people within `(8 − Stealth)` tiles × light, at 8 tiles per second.
+- **The hunter's planner**: hunts while the herd is above 10.
+
+**The mule**: grazes from spring to autumn and eats 3 straw a day in winter.
+
+## 32. Needs and food balance
+
+| Need | Drain | Restored by | Thresholds |
+|---|---|---|---|
+| Hunger (0–100) | −4 / h | a meal +50 | <30 hungry; <10 starving (stamina regen −50%, −1 HP/h); 0: −2 HP/h, death in ~2 days |
+| Rest (0–100) | −5 / h awake | sleep +12.5 / h | <25 tired (speed −10%, slower work); <10 exhausted (speed −25%); 0: collapse asleep |
+
+**Food balance per year, with trade.** 1 kg of grain makes about 1.8 meals as bread, or 2 as pottage. About 4 deer a year give about 120 meals, split between the two settlements.
+
+| | Hamlet (10 people) | Hale Market (27 people) |
+|---|---|---|
+| Meals needed | ~320 | ~864 |
+| From venison | ~80 | ~40 |
+| Grain needed for food | ~126 kg | ~434 kg |
+| Field / harvest | 260 tiles → ~260 kg | 520 tiles → ~520 kg |
+| Seed kept | 65 kg | 130 kg |
+| Lord's share | 26 kg (reeve keeps 20, sells the rest) | 52 kg (eaten by the manor, counted in its food) |
+| **Balance** | **about 45–50 kg surplus** | **about 45 kg short** |
+
+**Tuning target**:
+- **The hamlet sells grain to the town**, and the carter carries it.
+- **The town sells tools, salt and cloth to the hamlet** and buys its firewood and charcoal (the town has no woodland of its own).
+- **Each needs the other.**
+- **Effect on disasters**: a local disaster in one settlement is softened by the other. Losing both harvests, or the road being cut, is a real famine.
+
+## 33. Household planner (Phase 1 numbers)
+- **Targets**: food = meals over the horizon × 1.15; seed = 0.25 kg × field tiles; fuel = burning until the end of next winter × 1.1, with the winter portion in stock by the start of winter.
+- **Surplus**: anything above target × 1.1 is offered in bulk lots.
+- **Comforts** (Phase 1 stand-in for wants): a household keeps a savings target of half a year's expected coin costs. On each market day it spends up to a quarter of any coin above that, in this order: replacing worn-out clothes, meals at the inn, a better tool. This keeps coin circulating to the shop, the inn and the smith instead of piling up with whoever earns most.
+- **Clothing and tools wear out**: clothes lose 1 durability per day worn (a tunic lasts 80 days, shoes 48); worn-out clothes can still be worn until Warmth and Mood exist, so replacing them is a comfort, not a need. Each tool repair lowers the tool's maximum durability by 20%, so tools are eventually replaced.
+  - **Starting clothes**: last year's, with 15–100% of their life left.
+  - **Changing**: someone whose clothes are worn out changes into new ones from the household's stores at home, and the old ones are thrown away.
+- **Comforts, in practice**:
+  - **The budget**: a quarter of the coin beyond the savings target and any dues owed, × the head's comfort spending (Frugal 0.5, Spendthrift 2).
+  - **What it buys**: 40% of the budget on clothes (worn-out ones first, then any below 60% of their life, one of each kind a market day), 40% on meals at the inn (one each, taken in town when hungry enough), and 20% put by toward a better tool: a new one for its trade (the farmers' sickle, the woodward's axe, everyone else's knife) once its best is below 75%, bought when enough is put by. What the clothes don't use goes to the meals.
+  - **The lord**: the steward hands the lord's household a quarter of the lord's coin beyond his 300d coffer target to spend the same way.
+- **Winter fuel**: through autumn, households also buy toward winter's fuel (twice the daily need for each autumn day so far), so the winter portion is in stock by its start. The woodward keeps up to 400 firewood for sale.
+- **The daily rhythm** (utility AI defaults): up at 05:00, work from 06:00 for about 11 hours (Industrious about 13, Lazy about 9), meals around 07:00 and 18:00 or whenever Hunger falls below 50, the hearth banked for the night in the evening, and bed at 21:00, two to a bed. Someone below 15 Hunger or 8 Rest drops their work for food or sleep.
+- **Who does what**: any adult cooks pottage, fetches water and grain from the barn, keeps the hearth going and gathers deadwood when the household runs low. Each trade works its chain: the woodward fells, splits, saws and burns charcoal; the bakers mill, knead and bake; the farmers sow in spring, then harvest and thresh. The hunter has his own well, being far from the hamlet's.
+- **When it plans**: every day at 05:00 (before anyone wakes), and once when the world is created. The plan is kept on the household and shown when hovering over its home.
+- **Horizon**: a farming household plans its food until its next harvest (and keeps its seed corn until the fields are sown, then again from harvest for next year). Households that buy their food plan 2 days ahead.
+- **Urgency**: 0 with 4 or more days of supply, rising to 1 when there's none. Buy bids rise with it, up to 2.5×.
+- **Rationing**:
+  - Below the need over the horizon: 1.5 meals a day (members eat once Hunger falls below 38 instead of 50, with no top-ups at mealtimes).
+  - Below 0.6× the need: 1 meal a day (below 25).
+  - Seed corn is eaten only when a member's Hunger is ≤ 20 and there's nothing else.
+- **Fuel rationing**: with under 2 days of fuel (the woodward excepted), the hearth is lit only to cook a meal that's needed now, not kept burning. Gathering deadwood rises with fuel urgency; at half urgency or more, people search anywhere in daylight and put it ahead of their trade.
+- **Agenda priority**: `shortfall × urgency`, adding up to +50% to job scores, but never above the chores (water, grain from the barn, fuel, cooking) or meals. Pressing work orders a household's trade; it never makes people go hungry for it.
+- **Producing for sale**: a specialist keeps working its trade while the expected profit (known price × output − input cost) is positive and there are buyers or stock space.
+  - **Stock space**: the woodward keeps up to 400 firewood (so he cuts ahead for winter), 20 planks and 30 charcoal for sale, the smith 2 axes, 2 sickles and 4 knives, the bakers 24 loaves (on top of their own use).
+  - **Buyers**: it fills that space while it has seen bids for the good on a board it knows in the last 3 days, and otherwise keeps a single lot.
+- **What it buys**:
+  - **Food**: households that don't farm or bake buy bread for about half their meals and grain to cook for the rest; farm households and bakers buy grain; anyone rationing fuel buys bread.
+  - **Can't cook**: a household with food it can't cook (under a day of fuel and less than a day of ready food) also bids for a day's bread.
+- **Short of coin**: a household that can't pay its urgent bid for a whole lot bids all it has for one lot, down to 0.75× the reference price.
+- **Where to buy**:
+  1. The local board or shops.
+  2. A carter order, if the other settlement's last known price × 1.1 plus freight is cheaper.
+  3. A walk or ride to the other settlement, if fewer than 2 days of supply are left.
+- **Trips to the other board**:
+  - **When**: food or firewood with urgency ≥ 0.5 that the household's own board didn't fill that morning.
+  - **Where**: the other board, if the price the household knows there × 1.1 is within its bid and it hasn't seen that board without sellers of it in the last 2 days.
+  - **The trip**: one adult takes the coin, sets off by 14:00, bids at the board, then pays for and carries home what they bought.
+
+## 34. Market (Phase 1 numbers)
+- **Boards**: one at the hamlet cross, one in the town square. Reference prices start at base.
+- **Posting**:
+  - Each dawn every household posts its plan's bids and asks on its own settlement's board, replacing yesterday's.
+  - All of them are matched together, then any trips are planned.
+  - Orders stand until the next dawn.
+- **Bulk trading**: whole lots, at one clearing price at dawn (§11). Reference prices move at most ±25% a day, within 0.25×–4× base.
+- **Matching**: the best bid against the best ask first; at equal prices, the earlier order first. A household never trades with itself.
+- **Bids and asks**:
+  - **Bids**: up to 2.5× reference at full urgency, within the coin the household has free. Coin promised in unpaid deals isn't free.
+  - **Asks**: normally 1.05× reference, 0.9× with a large surplus (4 lots or more), +15% if Greedy, ±5% for opinion.
+  - **Sellers compete**: goods that didn't sell yesterday are asked for 10% less than yesterday's ask, down to 0.25× base.
+  - **Never below cost**: a trade never asks (at the board or the counter) less than what its inputs cost at its board's prices plus 10%, through the steps it does itself (a baker's flour and dough). Its check that making something pays looks through the same chain, so bread follows grain and fuel.
+  - **Asks by place**: each ask names where the goods are (the seller's stores, a station's pile or the barn).
+- **Deals**:
+  - **Ownership** moves at once, but the goods stay with the seller.
+  - **Paying and collecting**: the buyer's household sends someone with the coin. They pay at the seller's home (for the lord's goods, at the reeve's or the manor) and carry away what they can. The rest waits for another trip.
+  - **Lapsing**: a deal not paid within 4 days lapses and the goods go back to the seller.
+- **Retail**: shop counter = reference × 1.25.
+  - **Price adjustments**: +15% if the head is Greedy, and ±5% by the seller's opinion of the buyer (no sale at −40 or worse).
+  - **Payment**: any quantity, paid on the spot at the seller's home.
+  - **What it sells**: only what the household has beyond its own use.
+- **Shops**:
+  - **Who sells what**: the woodward (firewood, planks, charcoal, arrows, staves, clubs, flails), the bakers (bread, flour), the hunter (smoked and salted venison), the smith (axes, sickles, knives), the general shop (salt, linen, clothing, packs).
+  - **Opening hours**: 06:00–17:00, while an adult of the household is awake and at home or in its yard (within 10 tiles). The inn serves until 21:00.
+  - **Shop before trip**: food still urgently wanted after the morning's matching is bought at a shop in the settlement first, at up to the bid × 1.25. Only if no shop there has it does someone go to the other board.
+  - **Trips that fall short**: on a trip, what the other board can't supply is tried at a shop there.
+- **Services**: milling and oven fees (§25), inn meals 2f and beds 2f, repairs 4f, rides 1f, freight 1f per 20 kg.
+  - **Inn meals**:
+    - **Who eats there**: someone hungry with nothing ready to eat at hand or at home eats at an open inn within 60 tiles, if they carry 2f or can fetch it from home in the same settlement.
+    - **The inn's stock**: it keeps 6 meals cooked for sale beyond its own.
+  - **Repairs**:
+    - **When**: a tool below 20% durability goes to the smith while its maximum is at least half a new one's. After that it's replaced at the smith's shop.
+    - **How**: the owner pays 4f at the smith's home, leaves the tool on his forge and collects it once repaired. The smith repairs before forging.
+- **Trades buy their inputs** on the board (at 1.1× reference):
+  - **Bakers**: grain for two bakings beyond what's needed to fill their stock, and the oven's firewood.
+  - **The smith**: planks and charcoal for the tools he's short of. Tools are sold only at the counter, so he keeps his stock space full (2 axes, 2 sickles, 4 knives).
+  - **The inn**: grain for the meals it sells.
+- **The lord's reserve rule** (reeve and steward): sell the lord's grain above 2× base, and buy below 0.5× base.
+  - **Selling**: the lord's grain in each barn beyond a 20 kg reserve is always offered (at 1.05×). Above 2× base the reserve goes too.
+  - **Buying**: below 0.5× base they bid to refill the reserve.
+- **The lord's household**: each dawn the steward tops the manor's own purse up to 15d from the lord's coin, for its food and fuel. The 300d coffer target governs only the lord's spending beyond that (comforts, which come with market days).
+- **Price knowledge**:
+  - **The player**: you know a board's prices after visiting it that day. The carter knows both boards.
+  - **NPC households**: they see their own settlement's board every day. They know the other board's prices as of the last time one of them stood at it. At the start, everyone knows both boards' opening prices.
+
+## 35. Opinions (Phase 1)
+- **Starting values, changes, drift and effects**: as in §7.
+- **In use in Phase 1**: trade refusal at −40 or lower, the ±5% price shift, and the theft and help changes.
+
+## 36. What the player can do in Phase 1
+- **Move and interact**: walk, carry, open, take, drop, give, eat, sleep, wait, pause.
+- **Work**: any recipe they have the station, tool, inputs and right for, as a **timed action** with a skill roll, exactly like NPCs.
+- **Trade**:
+  - **Buying**: buy retail at shop counters, and buy or sell bulk lots on either board.
+  - **Market day**: rent a stall to sell retail.
+  - **Services**: buy them (milling, oven use, meals, a bed, a ride, freight, repairs).
+- **Hunt**: with a bow, hold to draw and release.
+  - **Hit chance**: `50% + 3% × Archery` within 10 tiles, −2% per tile beyond 10, ×0.5 when light is below 0.3, and −15% against a moving target.
+  - **Vital hits**: chance `20% + 2% × Archery`, ×1.5 damage.
+  - **Damage**: 22 × skill and strength factors.
+  - **Deer**: 50 HP.
+  - **Licence**: hunting without the licence is poaching.
+- **Ways for the lodger to earn**:
+  - **Small-scale trading** between the hamlet and the town, on foot or by cart.
+  - **Gathering deadwood** to sell as firewood.
+  - **Paying to use** the woodward's workbench, or the oven, to make goods to sell.
+- **Fire**: carry a torch, or *set alight* (3 seconds next to a flammable tile).
+
+## 37. Theft and witnesses (Phase 1)
+- **Theft**: taking something whose owner isn't you, when you hold no use right to it. Felling the lord's trees or hunting his deer without a licence counts.
+- **Witnesses**:
+  - **Who**: any awake person who can see you under the light rules and can infer the owner.
+  - **Reporting**: a witness **reports to the reeve or the steward** the next time they meet. Full rumor spread comes in Phase 2.
+- **Consequences**:
+  - **Opinion**: the victim's opinion of you −40, each witness's −15.
+  - **Faction reputation**: −10 with the Barony once the report is made (poaching −15, stealing timber −10).
+- **NPC food theft**: the rule in §17, with a threshold of 15 for everyone.
+- **Fire alarm**: anyone who sees a fire raises the alarm, and everyone within 30 tiles hears it and responds.
+
+## 38. Weather and light
+
+| Season | Day | Night | Daylight hours |
+|---|---|---|---|
+| Spring | 12 °C | 4 °C | 12 |
+| Summer | 22 °C | 12 °C | 15 |
+| Autumn | 12 °C | 4 °C | 12 |
+| Winter | 0 °C | −6 °C | 9 |
+
+- **Temperature** affects crops and fuel use only, until Warmth is designed.
+- **Rain**: puts out fires, wets fuel, slows walking 10% on dirt, and sets the sky light to 0.7. Three or more dry days count as a dry spell.
+- **Wind**: a direction and strength that bias how fire spreads.
+- **Moon**: each night is randomly moonlit or moonless (seeded).
+- **Light sources** (radius in tiles): torch 5, hearth 4, burning tile 4, oven and forge 3.
+
+## 39. Fire
+
+**Tile flammability**
+
+| Tile | Flammability |
+|---|---|
+| Straw stockpile | 1.0 |
+| Thatch roof | 0.9 |
+| Dry grass | 0.6 |
+| Timber wall | 0.5 |
+| Grain sacks | 0.5 |
+| Wet grass | 0.1 |
+| Stone, slate, water | 0 |
+
+**Spread**: each tick, a burning tile has a chance to ignite each neighbor: `flammability × intensity × wind_bias × (1 − wetness)`. Fuel burns down.
+
+**Ways a fire starts**:
+- **Deliberate**: *set alight* with a torch.
+- **Dropped torch**: 25% chance per in-game minute.
+- **Hearth, oven and forge sparks**: 0.02% per hour for each lit one, ×3 in a dry spell and ×1–2 with wind.
+- **Lightning**: summer storms come 10% of days, with 0–2 strikes each.
+
+**Response**: NPCs raise the alarm, flee, or form **bucket lines**. Each bucket lowers a tile's intensity by 0.25.
+
+**Losses**: destroyed items are recorded in the ledger with the cause "fire".
+
+## 40. Starting role and death (Phase 1)
+- **The player's start**:
+  - **Role**: a **lodger** at the woodward's in the hamlet.
+  - **Attributes**: rolled on a normal curve around 5, clamped to 2–8.
+  - **Skills**: Woodcutting 3, Foraging 2, Archery 2, others 0–1.
+  - **Coin and debt**: 8d, plus a debt of 12d to the reeve (a goal, not yet enforced).
+  - **Belongings**: clothing, a knife, a bucket, 3 kg of grain, 4 loaves.
+  - The random life generator replaces this in Phase 2.
+- **Death**: no reload. You choose any living resident of either settlement to continue as, or start a new world.
+
+## 41. Tuning constants
+
+| Constant | Value |
+|---|---|
+| Day length at 1× | 40 real min |
+| Sim tick | 0.1 real s (3.6 in-game s) |
+| Season / year | 4 / 16 days |
+| Walk / run | 3 / 5 tiles per s |
+| Mule cart speed | ~2.5 tiles per s |
+| Carry weight | 25 kg + 3 × Strength |
+| Hunger drain / meal | −4 per h / +50 |
+| Rest drain / sleep gain | −5 per h / +12.5 per h |
+| Skill XP to level n | 100 × n^1.5 |
+| Wheat growth / yield | 7 days / 4:1 |
+| Fields | hamlet 260 tiles, town 520 tiles |
+| Forest / deadwood | 250 trees / 1 bundle per 25 trees per day |
+| Tree maturity | 32 days |
+| Deer start / capacity / growth | 16 / 24 / +25% per year |
+| Lord's share | 10% of harvest |
+| Rent | 4d per year (farmers 6d, inn 8d) |
+| Licences | cutting 4d, hunting 3d per year |
+| Milling / oven fee | 1/16 of grain / 1 loaf in 8 |
+| Retail markup | 1.25× reference |
+| Price limits | ±25% per day; 0.25×–4× base |
+| Max bid | 2.5× reference |
+| Cart | 2 runs a day; ride 1f; freight 1f per 20 kg |
+| Stall fee | 1f per market day (every 2 days) |
+| Lord's coffer target | 300d |
+| NPC theft threshold | Hunger 15 (desperate at 5) |
+| Sight range | (8 + Perception) × light, minimum 2 |
+| Torch | 2 in-game h, radius 5 |
+| Spark chance | 0.02% per hour (×3 dry, ×1–2 wind) |
+| Summer storm chance | 10% per day |
+| Fire alarm hearing | 30 tiles |
+| Autosave | on sleep, on quit, every 10 real min |
+
+## 42. Phase 1 acceptance tests
+- **Determinism**: two headless runs from the same seed give identical daily hashes.
+- **Ledger**: zero unexplained item or coin changes.
+- **Stability**: a 60-day run with no player. Both settlements survive, prices stay in bounds, the deer stay above 4, and the forest isn't cut bare.
+- **Planner**: in a normal year every household keeps its seed and has its winter fuel in stock by the start of winter.
+- **Trade**:
+  - The hamlet sells grain to the town and buys tools and salt.
+  - The two boards' grain prices stay within about 1.3× of each other.
+  - Neither settlement's total coin drifts by more than ±30% over 60 days.
+- **Retail vs. bulk**: buying a lot on the board costs less per unit than buying the same goods at a counter.
+- **Cart**: runs on schedule, carries passengers and freight, and fast-forwarding while riding works and can be interrupted.
+- **Success test**: burning the hamlet's barn.
+  - Local grain and bread prices spike.
+  - Households with coin buy from Hale Market by cart or on foot, which drains their coin.
+  - Households that can't pay ration, eat their seed and steal.
+  - The town's price rises too.
+  - There is no scripting involved.
+- **Seasons**: wheat sown in spring is harvested by early autumn, and unharvested fields die in winter.
+- **Light**: a theft in darkness beyond any light goes unwitnessed. The same theft beside a hearth is reported. A torch doubles the distance you can be seen from.
+- **Rights**: felling a tree without a licence counts as theft if witnessed. Gathering deadwood as a resident is allowed.
+- **Saving and death**: there is no load option. A save round trip gives an identical hash. Dying offers a takeover of another resident or a new world.
+
+---
+
+# Part C — Drafted for Phase 2 ("The Player's Hands")
+
+These specs were written earlier and are kept for Phase 2.
+
+## C1. Minigames and quality
+
+| Minigame | Used for | Mechanic | What skill changes |
+|---|---|---|---|
+| Rhythm | chopping, reaping, threshing, grinding, sawing | press on a pulsing beat | window 120 ms + 12 ms per level |
+| Feel | sowing, kneading | keep a gauge in a band | band +4% per level |
+| Timing | baking | pull at the golden zone | zone +5% per level |
+| Aim | bow | draw, sway, release | draw time 1.2 s × (1 − 0.025 × Archery); sway shrinks with Archery and Perception |
+| Cut sequence | butchery | trace cut points | tolerance grows with Hunting; ±20% venison yield |
+
+- **Effect on quality**: the player's minigame score takes the place of the NPC roll in the quality formula.
+- **Skipping**: allowed at 8 or more levels above the task's difficulty.
+- **Darkness**: shrinks all windows by 30%.
+
+## C2. Melee combat and weapons
+- **Stamina**: `80 + 4 × Endurance`. Regenerates 15 per second. A block costs 15, a dodge 20.
+- **Damage**: `base × (0.7 + 0.03 × skill) × (0.8 + 0.04 × Strength) × region × (1 − armor%)`.
+  - **Region multipliers**: head ×1.5, torso ×1, limbs ×0.8.
+  - **Heavy attack**: ×1.6 damage and ×1.6 wind-up.
+- **Wind-up**: `weapon wind-up × (1 − 0.03 × Melee) × (1.1 − 0.02 × Strength)`.
+- **Glancing hits**: chance `30% − 1.25% × skill` (minimum 5%), for 40% damage.
+
+| Weapon | Type | Hands | Base | Wind-up s | Reach | Stamina light / heavy | Block | Notes |
+|---|---|---|---|---|---|---|---|---|
+| Fists | blunt | — | 4 | 0.35 | 1 | 5 / 12 | 15% | always available |
+| Knife | cut / pierce | 1 | 9 | 0.40 | 1 | 6 / 15 | 25% | fastest; bleeds |
+| Club | blunt | 1 | 13 | 0.60 | 1 | 9 / 22 | 45% | fractures |
+| Axe | cut | 1 | 17 | 0.80 | 1 | 12 / 28 | 40% | hardest-hitting; double tool wear |
+| Quarterstaff | blunt | 2 | 11 | 0.55 | 2 | 8 / 20 | 70% | reach; best block |
+| Hunting bow | pierce | 2 | 22 | draw 1.2 | full damage to 20, max 40 | 8 per draw | — | partial draw 40–100% |
+
+- **Armor** (blunt / cut / pierce): tunic 5/5/0, hood 10/5/0, cloak 5/10/5, gambeson 40/30/15.
+- **Health**:
+  - **HP by region**: head 30, torso 60, arms 30, legs 40.
+  - **Knockdown**: head or torso at 25% or less.
+  - **Death**: head or torso at 0.
+- **Bleeding**: `0.05 × damage` per second, halving every 60 seconds, against a blood pool of 100.
+- **Fractures**: a blunt hit of 12 or more to a limb has a 35% chance to break it.
+- **Healing**: 2 HP per hour resting. Fractures take 4 days.
+- **NPC morale**: NPCs flee below 40% health unless Brave. Witnesses may confront a thief (shout, grab the item back, or attack).
+- **Sanity checks**:
+  - **Average peasants with clubs**: about 5 light hits to knock someone down.
+  - **A trained fighter**: about 3 hits.
+  - **A heavy axe blow to an unprotected head**: about 32, which can kill.
+
+## C3. Credit and wants
+- **Credit**: up to 8d to someone whose opinion is +20 or higher, due within 4 days. Unpaid debts stay as claims, and the creditor's opinion drops by 10 per overdue day.
+- **Wants**:
+  - **Savings target**: 4 days of food spending (×2 if Greedy).
+  - **Once savings are met**: replace tools at 40% durability.
+  - **With coin over 2× the savings target**: buy better clothing or a spare tool.
+
+## C4. Rumors
+- **How they spread**: when two people meet (at a meal, the well, the board or the inn), each rumor has a 30% base chance to pass, modified by Speech and opinion.
+- **Contents**: subject, claim, source and origin day, with a small chance of distortion on each retelling.
+- **Rumor types**: crime witnessed, price seen, fire, shortage, injury.
+- **Rumor journal**: records what you heard, from whom, and when.
+- **Price knowledge**: rumors carry prices from other boards.
+
+## C5. Random starting life
+- **Role**: a household member or a lodger.
+- **Attributes**: rolled on a normal curve around 5, clamped to 2–8.
+- **Skills**: a trade skill of 4–8, others 0–3.
+- **Also**: 1–2 traits, 4–40d, a starting kit, relationships, and an obligation (a debt of 6–24d, rent owed, or an apprenticeship).
+- **Reroll**: allowed before play starts.

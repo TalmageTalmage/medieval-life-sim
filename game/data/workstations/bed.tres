@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_1rlkv"]
+
+[resource]
+script = ExtResource("1_1rlkv")
+id = "bed"
+display_name = "Bed"
+description = "Sleeps up to two."
+sleep_capacity = 2

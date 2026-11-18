@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SkillDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_def.gd" id="1_c7hcn"]
+
+[resource]
+script = ExtResource("1_c7hcn")
+id = "literacy"
+display_name = "Literacy"
+group = 2
+primary_attribute = 4
+description = "Reading, writing and reckoning."

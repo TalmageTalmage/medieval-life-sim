@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TraitDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/trait_def.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = "greedy"
+display_name = "Greedy"
+description = "Asks 15% more for what they sell, and wants twice the savings before spending on comforts."
+modifiers = Dictionary[String, float]({
+"ask_price_mult": 1.15,
+"savings_mult": 2.0
+})

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_ptywd"]
+
+[resource]
+script = ExtResource("1_ptywd")
+id = "harvest_wheat"
+display_name = "Harvest wheat"
+stations = PackedStringArray()
+site = "ripe_wheat"
+outputs = Dictionary[String, int]({
+"wheat_sheaf": 1
+})
+tool = "sickle"
+skill = "farming"
+work_minutes = 6.0
+effect = "harvest_wheat"

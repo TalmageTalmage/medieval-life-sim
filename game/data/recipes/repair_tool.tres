@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_qv3fm"]
+
+[resource]
+script = ExtResource("1_qv3fm")
+id = "repair_tool"
+display_name = "Repair a tool"
+stations = PackedStringArray("forge")
+inputs = Dictionary[String, int]({
+"charcoal": 1
+})
+skill = "smithing"
+work_minutes = 30.0
+effect = "repair_tool"
+effect_amount = 0.5

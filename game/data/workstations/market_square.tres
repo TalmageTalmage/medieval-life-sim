@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_4b6ad"]
+
+[resource]
+script = ExtResource("1_4b6ad")
+id = "market_square"
+display_name = "Market square"
+description = "Hale Market's square: the bulk board, and stalls on market day."
+has_board = true
+has_stalls = true

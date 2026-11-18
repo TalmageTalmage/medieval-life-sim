@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PlantDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/plant_def.gd" id="1_8w1t8"]
+
+[resource]
+script = ExtResource("1_8w1t8")
+id = "tree"
+display_name = "Tree"
+kind = 1
+grow_days = 32.0
+sow_seasons = PackedInt32Array()
+harvest_recipe = "fell_tree"
+spread_per_day = 0.03
+deadwood_per_day = 0.04

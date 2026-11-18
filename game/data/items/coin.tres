@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_m506g"]
+
+[resource]
+script = ExtResource("1_m506g")
+id = "coin"
+display_name = "Coin"
+description = "Silver, counted in farthings (4f = 1 penny, 12d = 1 shilling). A penny weighs about 1.4 g."
+category = 8
+origin = 3
+piece_mass_kg = 0.00035
+base_value_f = 1.0
+mood_tags = PackedStringArray()

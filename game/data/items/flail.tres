@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_ai21q"]
+
+[resource]
+script = ExtResource("1_ai21q")
+id = "flail"
+display_name = "Flail"
+description = "For threshing."
+category = 3
+piece_mass_kg = 2.0
+base_value_f = 12.0
+mood_tags = PackedStringArray()
+slot = 3
+max_durability = 800
+has_quality = true

@@ -1,0 +1,6 @@
+# Godot editor and import cache
+game/.godot/
+*.tmp
+# Exports
+build/
+export/

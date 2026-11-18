@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_iwq5i"]
+
+[resource]
+script = ExtResource("1_iwq5i")
+id = "venison_salted"
+display_name = "Salted venison"
+description = "Two meals per kilogram. Keeps about two seasons."
+category = 2
+measure = 1
+base_value_f = 4.0
+bulk_lot = 5000
+meals = 2.0
+spoil_hours = 768.0
+mood_tags = PackedStringArray()

@@ -1,0 +1,394 @@
+extends Node
+## Phase 1a entry point. Runs the simulation in real time and shows the map
+## through the chunk streamer, with a free dev camera and the dev HUD.
+##
+## Command-line options (after `--`):
+##   --seed=N             world seed (default 1)
+##   --focus=x,y          tile to center the camera on (default: the hamlet)
+##   --zoom=z             camera zoom (default 0.35)
+##   --paused             start paused
+##   --advance-hours=N    run the simulation N in-game hours before showing it
+##   --screenshot=path    save a PNG once the view has loaded, then quit
+##   --empty              don't build the starting village and its people
+##   --watch=Name         follow one person (by given name) and show what they're doing; F3 toggles following
+##   --hover=x,y          describe this tile as if the mouse were over it (for screenshots)
+
+const DEFAULT_SEED := 1
+const DEFAULT_ZOOM := 0.35
+const SCREENSHOT_MIN_FRAMES := 20
+
+var world: WorldState
+var runner: SimRunner
+var origin: FloatingOrigin
+var streamer: ChunkStreamer
+var overlays: DevOverlays
+var objects: ObjectsLayer
+var camera: FreeCamera
+var hud: DevHud
+var village: Dictionary = {}
+var watched: Pawn = null
+var following := true
+
+var _args: Dictionary = {}
+var _hover_tile := Vector2i(-1, -1)
+var _frames := 0
+var _screenshot_path := ""
+var _screenshot_taken := false
+
+
+func _ready() -> void:
+	_args = CmdArgs.parse(OS.get_cmdline_user_args())
+	DevInput.register()
+	get_window().title = "Medieval life sim - Phase 1a (dev)"
+	RenderingServer.set_default_clear_color(Color(0.07, 0.08, 0.09))
+
+	world = WorldState.new(str(_args.get("seed", DEFAULT_SEED)).to_int())
+	if not _args.has("empty"):
+		village = StartingVillage.build(world)
+		StartingPeople.populate(world, village)
+		var watch_name := str(_args.get("watch", ""))
+		for pawn_id in world.people_ids():
+			var p: Pawn = world.people[pawn_id]
+			if watch_name != "" and p.given_name.to_lower() == watch_name.to_lower():
+				watched = p
+				break
+	if _args.has("advance-hours"):
+		world.run_ticks(SimClock.hours_to_ticks(str(_args["advance-hours"]).to_float()))
+	runner = SimRunner.new(world)
+	runner.paused = _args.has("paused")
+
+	origin = FloatingOrigin.new()
+	var view := Node2D.new()
+	view.name = "WorldView"
+	add_child(view)
+
+	streamer = ChunkStreamer.new()
+	streamer.name = "ChunkStreamer"
+	view.add_child(streamer)
+	streamer.setup(world.map, origin, PlaceholderTiles.build())
+
+	camera = FreeCamera.new()
+	camera.name = "FreeCamera"
+	view.add_child(camera)
+	camera.setup(origin, Rect2(Vector2.ZERO, Vector2(world.map.width_tiles() - 1, world.map.height_tiles() - 1)))
+	var default_focus := Vector2(world.plan.hamlet_center)
+	if watched != null:
+		default_focus = Vector2(watched.tile)
+	camera.focus_tile = _parse_vec2(str(_args.get("focus", "")), default_focus)
+
+	objects = ObjectsLayer.new()
+	objects.name = "Objects"
+	view.add_child(objects)
+	objects.setup(world, origin, camera)
+	camera.set_zoom_level(str(_args.get("zoom", DEFAULT_ZOOM)).to_float())
+	camera.make_current()
+
+	overlays = DevOverlays.new()
+	overlays.name = "DevOverlays"
+	view.add_child(overlays)
+	overlays.setup(world.map, origin, streamer, camera)
+
+	hud = DevHud.new()
+	add_child(hud)
+	_screenshot_path = str(_args.get("screenshot", ""))
+
+
+func _process(delta: float) -> void:
+	runner.advance(delta)
+	if watched != null and following:
+		var at := Vector2(watched.tile)
+		if watched.move_progress > 0.0:
+			at = at.lerp(Vector2(watched.move_next), watched.move_progress)
+		camera.focus_tile = at
+	var view := camera.view_rect()
+	streamer.set_view(view.grow(view.size.x * 0.1), view.grow(view.size.x * 0.4))
+	var mouse_tile := origin.render_to_tile(overlays.get_global_mouse_position())
+	if _args.has("hover"):
+		mouse_tile = _parse_vec2(str(_args["hover"]), mouse_tile)
+	_hover_tile = Vector2i(roundi(mouse_tile.x), roundi(mouse_tile.y))
+	overlays.hover_tile = _hover_tile
+	hud.set_status(_status_text())
+	_frames += 1
+	if _screenshot_path != "" and not _screenshot_taken and _frames >= SCREENSHOT_MIN_FRAMES and streamer.is_idle():
+		_screenshot_taken = true
+		_take_screenshot()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"sim_pause"):
+		runner.paused = not runner.paused
+	elif event.is_action_pressed(&"sim_step", true):
+		runner.paused = true
+		runner.step_once()
+	elif event.is_action_pressed(&"toggle_chunk_borders"):
+		overlays.show_chunk_borders = not overlays.show_chunk_borders
+	elif event.is_action_pressed(&"toggle_help"):
+		hud.toggle_help()
+	elif event is InputEventKey:
+		var key_event := event as InputEventKey
+		if key_event.pressed and not key_event.echo:
+			var key := key_event.physical_keycode
+			if key >= KEY_1 and key <= KEY_7:
+				runner.set_speed_index(key - KEY_1)
+			elif key == KEY_F3:
+				following = not following
+
+
+func _status_text() -> String:
+	var clock := world.clock
+	var lines := PackedStringArray()
+	lines.append("%s    %s    tick %d" % [clock.date_string(), clock.time_string(), clock.tick])
+	var speed_text := "PAUSED" if runner.paused else "%dx" % int(runner.speed())
+	lines.append("Speed %s    sim: %d ticks, %.2f ms this frame" % [speed_text, runner.last_frame_ticks, runner.last_frame_usec / 1000.0])
+	lines.append("Camera tile (%.1f, %.1f)    zoom %.2f" % [camera.focus_tile.x, camera.focus_tile.y, camera.zoom.x])
+	lines.append("Mouse tile (%d, %d)    %s" % [_hover_tile.x, _hover_tile.y, Terrain.name_of(world.map.get_terrain(_hover_tile))])
+	lines.append("Chunks shown %d, loading %d    generated %d of %d    origin (%d, %d)" % [
+		streamer.loaded_count(), streamer.pending_count(), world.map.generated_count(),
+		world.map.width_chunks * world.map.height_chunks, origin.origin_tile.x, origin.origin_tile.y])
+	var last_hash := "none yet (first at midnight)"
+	if not world.daily_hashes.is_empty():
+		last_hash = StateHash.short(world.daily_hashes[world.daily_hashes.size() - 1])
+	var ledger_text := "clean" if world.ledger_problems.is_empty() else "%d problems" % world.ledger_problems.size()
+	lines.append("Last daily hash: %s    Ledger: %s" % [last_hash, ledger_text])
+	lines.append("Content: %s" % world.content.summary())
+	lines.append("FPS %d" % Engine.get_frames_per_second())
+	var alive := 0
+	for pawn_id in world.people_ids():
+		if (world.people[pawn_id] as Pawn).alive:
+			alive += 1
+	lines.append("People: %d living" % alive)
+	if watched != null:
+		lines.append("")
+		lines.append(_describe_pawn(watched))
+	var here := _describe_tile(_hover_tile)
+	if here != "":
+		lines.append("")
+		lines.append(here)
+	return "\n".join(lines)
+
+
+## What's on a tile, for the hover readout.
+func _describe_tile(tile: Vector2i) -> String:
+	var out := PackedStringArray()
+	var b := world.building_at(tile)
+	if b != null:
+		var bdef := world.content.building(b.def_id)
+		out.append("Inside the %s (%s, %s walls, %s roof)" % [bdef.display_name.to_lower(), world.ownership.owner_of(b.subject()),
+			bdef.wall_material, bdef.roof_material])
+	var s := world.station_at(tile)
+	if s != null:
+		var def := world.content.workstation(s.def_id)
+		var line := "%s (%s)" % [def.display_name, world.ownership.owner_of(s.subject())]
+		if def.fuel_item != "":
+			line += "  fuel %.1f h" % s.fuel_hours
+		if not s.batch.is_empty():
+			line += "  working: %s" % s.batch["recipe"]
+		out.append(line)
+		if not s.pile.stacks.is_empty():
+			out.append("  pile: " + _stacks_text(s.pile))
+		for settlement in world.market.settlements():
+			if int(world.market.boards[settlement]["station"]) == s.id:
+				out.append_array(_board_text(settlement))
+	for household_id in world.households:
+		var h: Household = world.households[household_id]
+		if h.home_tile == tile or (b != null and h.home_rect == b.rect):
+			if h.home_tile == tile:
+				out.append("The %s household's stores (%s)" % [h.name, h.role])
+				out.append("  " + _stacks_text(h.stores))
+			out.append_array(_shop_text(h))
+			out.append_array(_plan_text(h))
+	if world.trees.has(tile):
+		out.append("Tree (%s)" % world.trees[tile]["stage"])
+	if world.deadwood.has(tile):
+		out.append("Deadwood: %d bundles" % world.deadwood[tile])
+	if world.fields.has(tile):
+		var crop: Dictionary = world.crops.get(tile, {})
+		var state := "ploughed" if crop.is_empty() else ("ripe wheat" if world.is_ripe(crop) else "growing wheat")
+		out.append("Field of %s: %s" % [world.fields[tile], state])
+	var g := world.ground_at(tile)
+	if g != null:
+		out.append("On the ground: " + _stacks_text(g))
+	for cart_id in world.carts:
+		var cart: Cart = world.carts[cart_id]
+		if absi(cart.tile.x - tile.x) <= 1 and absi(cart.tile.y - tile.y) <= 1:
+			out.append_array(_cart_text(cart))
+	for pawn_id in world.people_ids():
+		var p: Pawn = world.people[pawn_id]
+		if p.tile == tile:
+			out.append(_describe_pawn(p))
+	return "\n".join(out)
+
+
+## The cart: where it is or is going, its next departure, who rides it and its load.
+func _cart_text(cart: Cart) -> PackedStringArray:
+	var out := PackedStringArray()
+	var where := "standing at %s" % cart.at if cart.at != "" else "on the road to %s" % cart.heading
+	var next := cart.next_departure()
+	var leaves := ""
+	if not next.is_empty():
+		leaves = ", leaves for %s at %02d:%02d" % [next[0], int(next[1]), roundi(fmod(float(next[1]), 1.0) * 60.0)]
+	out.append("The %s household's mule cart, %s%s%s" % [(world.households[cart.household_id] as Household).name, where, leaves,
+		"" if cart.mule_fed else " (the mule has no straw)"])
+	var riders := PackedStringArray()
+	for pawn_id in cart.riders():
+		var p: Pawn = world.people[pawn_id]
+		riders.append(p.given_name + (" (driving)" if pawn_id == cart.driver_id else ""))
+	out.append("  Aboard: %s   Load %.0f/%.0f kg: %s" % [", ".join(riders) if not riders.is_empty() else "nobody",
+		cart.inventory.weight_kg(world.content), Cart.CAPACITY_KG, _stacks_text(cart.inventory) if not cart.inventory.stacks.is_empty() else "empty"])
+	return out
+
+
+## A household's plan in a few lines (hover over its home).
+func _plan_text(h: Household) -> PackedStringArray:
+	var out := PackedStringArray()
+	var plan := h.plan
+	if plan.is_empty() or not plan.has("food"):
+		return out
+	var food: Dictionary = plan["food"]
+	var fuel: Dictionary = plan["fuel"]
+	var coin: Dictionary = plan["coin"]
+	out.append("  Plan (day %d): food %.1f days (%s ration, until day %d)   fuel %.1f days%s   coin %df, saving for %.0ff" % [
+		int(plan["day"]) + 1, food["days"], food["ration"], int(plan["day"]) + int(food["horizon_days"]) + 1,
+		fuel["days"], " (rationing)" if fuel["ration"] else "", coin["have"], coin["savings_target"]])
+	var agenda := PackedStringArray()
+	for entry in plan["agenda"]:
+		agenda.append("%s %s %.0f%%" % [entry["task"], entry.get("item", ""), float(entry["priority"]) * 100.0])
+	if not agenda.is_empty():
+		out.append("  Agenda: " + ", ".join(agenda))
+	var orders := PackedStringArray()
+	for o in plan["orders"]["buy"]:
+		orders.append("buy %s %s (bid x%.2f)" % [world.content.item(o["item"]).format_quantity(o["qty"]), o["item"], o["bid_mult"]])
+	for o in plan["orders"]["sell"]:
+		orders.append("sell %s %s" % [world.content.item(o["item"]).format_quantity(o["qty"]), o["item"]])
+	if not orders.is_empty():
+		out.append("  Orders for the board: " + ", ".join(orders))
+	var trip: Dictionary = plan.get("trip", {})
+	if not trip.is_empty():
+		var goods := PackedStringArray()
+		for b in trip["buy"]:
+			goods.append("%s %s" % [world.content.item(b["item"]).format_quantity(b["qty"]), b["item"]])
+		out.append("  Trip to %s's board%s: %s" % [trip["to"], " (done)" if trip["done"] else "", ", ".join(goods)])
+	var deals := PackedStringArray()
+	for deal in world.market.deals_for(h.owner_key()):
+		deals.append("%s %s for %df (%s)" % [world.content.item(deal["item"]).format_quantity(int(deal["qty"]) - int(deal["collected"])),
+			deal["item"], deal["total_f"], "paid, to collect" if deal["paid"] else "to pay and collect"])
+	if not deals.is_empty():
+		out.append("  Bought: " + ", ".join(deals))
+	var errands := PackedStringArray()
+	for entry in plan.get("shopping", []):
+		errands.append("%s %s%s" % [world.content.item(entry["item"]).format_quantity(int(entry["qty"])), entry["item"],
+			" (done)" if entry.get("done", false) else ""])
+	for order in world.services.orders_of(h.owner_key()):
+		errands.append("%s at the smith's (%s)" % [order["item"], "ready" if order["done"] else "waiting"])
+	for stack_id in plan.get("repairs", []):
+		errands.append("take a worn tool to the smith")
+	if not errands.is_empty():
+		out.append("  Errands: " + ", ".join(errands))
+	var owed := PackedStringArray()
+	for o in Obligations.owed(world, h):
+		owed.append("%s %df%s" % [o["what"], o["amount_f"], " (overdue)" if o["overdue"] else ""])
+	if not owed.is_empty():
+		out.append("  Owes the lord: " + ", ".join(owed))
+	return out
+
+
+## A household's shop: open or shut, and what it has for sale at what price.
+func _shop_text(h: Household) -> PackedStringArray:
+	var out := PackedStringArray()
+	var goods: Array = Shops.GOODS.get(h.role, [])
+	if goods.is_empty() and h.role != "inn":
+		return out
+	var parts := PackedStringArray()
+	for item_id in goods:
+		var n := Shops.for_sale(world, h, item_id)
+		if n > 0:
+			var d := world.content.item(item_id)
+			parts.append("%s %s at %.2ff" % [d.format_quantity(n), item_id, Shops.unit_price(world, h, null, item_id) * d.units_per_display_unit()])
+	if h.role == "inn":
+		parts.append("%d meals at %df" % [maxi(floori(Shops.meals_for_sale(world, h)), 0), Shops.MEAL_PRICE_F])
+	out.append("  Shop %s: %s" % ["open" if Shops.is_open(world, h) else "shut", ", ".join(parts) if not parts.is_empty() else "nothing for sale"])
+	return out
+
+
+## A board's prices and orders (hover over the market cross or square).
+func _board_text(settlement: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	var market := world.market
+	var items := {}
+	for order in market.orders(settlement):
+		items[order["item"]] = true
+	for item_id in ["grain", "bread", "firewood", "charcoal", "plank"]:
+		items[item_id] = true
+	var sorted := items.keys()
+	sorted.sort()
+	out.append("  Board of %s (prices per kg or piece):" % settlement)
+	for item_id in sorted:
+		var d := world.content.item(item_id)
+		var unit := d.units_per_display_unit()
+		var bid_qty := 0
+		var ask_qty := 0
+		var best_bid := 0.0
+		var best_ask := INF
+		for order in market.orders(settlement):
+			if order["item"] != item_id:
+				continue
+			if order["side"] == "bid":
+				bid_qty += int(order["qty"])
+				best_bid = maxf(best_bid, float(order["price"]))
+			else:
+				ask_qty += int(order["qty"])
+				best_ask = minf(best_ask, float(order["price"]))
+		var line := "    %s %.2ff (base %.2f)" % [d.display_name, market.ref_price(settlement, item_id) * unit, d.base_value_f]
+		if bid_qty > 0:
+			line += "   wanted %s up to %.2ff" % [d.format_quantity(bid_qty), best_bid * unit]
+		if ask_qty > 0:
+			line += "   offered %s from %.2ff" % [d.format_quantity(ask_qty), best_ask * unit]
+		out.append(line)
+	return out
+
+
+func _describe_pawn(p: Pawn) -> String:
+	var doing := "idle"
+	if not p.actions.is_empty():
+		var a: Dictionary = p.actions[0]
+		doing = "[%s] %s" % [p.job_kind, a["type"]]
+		if a.has("recipe"):
+			doing += " " + str(a["recipe"])
+		if a.has("end_tick"):
+			doing += " (%d min left)" % roundi((int(a["end_tick"]) - world.clock.tick) * SimClock.GAME_SECONDS_PER_TICK / 60.0)
+		doing += ", %d more queued" % (p.actions.size() - 1)
+	var text := "%s: %s   hunger %.0f  rest %.0f   carrying %s" % [p.full_name(), doing, p.hunger, p.rest, _stacks_text(p.inventory)]
+	if p.last_failure != "":
+		text += "\n  last problem: " + p.last_failure
+	return text
+
+
+func _stacks_text(inv: Inventory) -> String:
+	if inv.stacks.is_empty():
+		return "nothing"
+	var parts := PackedStringArray()
+	for stack in inv.stacks:
+		var d := world.content.item(stack.item_id)
+		parts.append("%s %s" % [d.format_quantity(stack.quantity), d.display_name.to_lower()])
+		if parts.size() >= 8:
+			parts.append("...")
+			break
+	return ", ".join(parts)
+
+
+func _take_screenshot() -> void:
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	var err := image.save_png(_screenshot_path)
+	if err != OK:
+		push_error("Could not save screenshot to %s (error %d)" % [_screenshot_path, err])
+	else:
+		print("Screenshot saved: %s" % _screenshot_path)
+	get_tree().quit()
+
+
+static func _parse_vec2(text: String, fallback: Vector2) -> Vector2:
+	var parts := text.split(",")
+	if parts.size() != 2:
+		return fallback
+	return Vector2(parts[0].to_float(), parts[1].to_float())

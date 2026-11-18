@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_jpavw"]
+
+[resource]
+script = ExtResource("1_jpavw")
+id = "make_torches"
+display_name = "Make torches"
+stations = PackedStringArray("hearth")
+needs_lit_station = true
+inputs = Dictionary[String, int]({
+"firewood": 1
+})
+outputs = Dictionary[String, int]({
+"torch": 2
+})
+work_minutes = 5.0

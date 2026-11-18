@@ -1,0 +1,48 @@
+class_name DevHud
+extends CanvasLayer
+## Dev readout in the top-left corner: clock, speed, camera, the tile under
+## the mouse, streaming, the last daily hash and the ledger. F1 hides the key help.
+
+const HELP := "WASD / arrows: pan    mouse wheel: zoom    middle-drag: pan\n" \
+	+ "Space: pause    .  step one tick    1-7: speed 1x 2x 5x 10x 25x 50x 100x\n" \
+	+ "F1: this help    F2: chunk borders"
+
+var _status: Label
+var _help_panel: Control
+
+
+func _ready() -> void:
+	layer = 10
+	var box := VBoxContainer.new()
+	box.position = Vector2(10, 10)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 6)
+	add_child(box)
+	_status = _add_panel(box)
+	var help := _add_panel(box)
+	help.text = HELP
+	_help_panel = help.get_parent()
+
+
+func set_status(text: String) -> void:
+	_status.text = text
+
+
+func toggle_help() -> void:
+	_help_panel.visible = not _help_panel.visible
+
+
+func _add_panel(parent: Control) -> Label:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.0, 0.0, 0.0, 0.62)
+	style.set_content_margin_all(8)
+	style.set_corner_radius_all(4)
+	panel.add_theme_stylebox_override("panel", style)
+	parent.add_child(panel)
+	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", 14)
+	panel.add_child(label)
+	return label

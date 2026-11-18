@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_rsye6"]
+
+[resource]
+script = ExtResource("1_rsye6")
+id = "venison_raw"
+display_name = "Raw venison"
+description = "Fresh meat. Roast, smoke or salt it within a day."
+category = 2
+measure = 1
+base_value_f = 2.0
+bulk_lot = 5000
+spoil_hours = 24.0
+mood_tags = PackedStringArray()

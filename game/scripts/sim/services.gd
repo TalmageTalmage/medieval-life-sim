@@ -1,0 +1,148 @@
+class_name Services
+extends RefCounted
+## Paid services other than shops and the board (GDD §9.1, §25, §34).
+##
+## Repairs: the owner pays the smith 4f at his home and leaves the tool on his forge.
+## The smith repairs it when he's free (+50% durability; the tool's maximum drops 20%),
+## and the owner collects it from the forge.
+##
+## The lord's mills and ovens: anyone in the settlement may use them. When someone
+## other than the tenant baker does, the baker keeps 1/16 of the flour milled and one
+## loaf in 8 baked (the fee in kind).
+
+const REPAIR_FEE_F := 4
+## A tool is repaired while its maximum is at least half the new tool's; after that it's replaced.
+const REPAIRABLE_ABOVE := 0.5
+const TENANT_FEES := {"mill_flour": 1.0 / 16.0, "bake_bread": 1.0 / 8.0}
+
+## order id -> {"id", "customer": owner key, "provider": household id, "forge": station id,
+##   "stack": stack id, "item", "day", "done": bool}
+var repairs: Dictionary = {}
+
+
+## The forge of the household that repairs tools in a settlement (the smith), or null.
+static func repairer(world: WorldState, settlement: String) -> Household:
+	var ids := world.households.keys()
+	ids.sort()
+	for household_id in ids:
+		var h: Household = world.households[household_id]
+		if h.settlement == settlement and h.role == "smith" and JobScripts.household_station(world, h.id, "forge") != null:
+			return h
+	return null
+
+
+static func any_repairer(world: WorldState, prefer_settlement: String) -> Household:
+	var h := repairer(world, prefer_settlement)
+	if h != null:
+		return h
+	for settlement in world.market.settlements():
+		h = repairer(world, settlement)
+		if h != null:
+			return h
+	return null
+
+
+## Whether a worn tool is still worth repairing.
+static func repairable(world: WorldState, stack: ItemStack) -> bool:
+	var d := world.content.item(stack.item_id)
+	return d.max_durability > 0 and stack.max_durability >= d.max_durability * REPAIRABLE_ABOVE
+
+
+## Leaves a tool the pawn carries on the provider's forge (the fee already paid). "" or why not.
+func drop_off(world: WorldState, p: Pawn, stack_id: int, provider: Household) -> String:
+	var forge := JobScripts.household_station(world, provider.id, "forge")
+	if forge == null or not world.near(p.tile, forge.tile):
+		return "not at the forge"
+	var stack := p.inventory.find(stack_id)
+	if stack == null or not world.ownership.belongs_to(p, stack.owner):
+		return "hasn't got the tool"
+	p.inventory.remove_stack(stack)
+	forge.pile.add(stack)
+	p.forget_missing_equipment()
+	var order_id := world.ids.next("repair")
+	repairs[order_id] = {"id": order_id, "customer": stack.owner, "provider": provider.id, "forge": forge.id,
+		"stack": stack.id, "item": stack.item_id, "day": world.clock.day_index(), "done": false}
+	return ""
+
+
+## Repairs waiting at a provider's forge, oldest first.
+func waiting_for(provider_id: int) -> Array:
+	var out := []
+	for order in _sorted():
+		if int(order["provider"]) == provider_id and not order["done"]:
+			out.append(order)
+	return out
+
+
+## A customer's orders (waiting or done but not collected), oldest first.
+func orders_of(customer: String) -> Array:
+	var out := []
+	for order in _sorted():
+		if order["customer"] == customer:
+			out.append(order)
+	return out
+
+
+## Called when a tool has been repaired at a forge.
+func repaired(stack_id: int) -> void:
+	for order in _sorted():
+		if int(order["stack"]) == stack_id and not order["done"]:
+			order["done"] = true
+
+
+## The owner takes a repaired tool back from the forge. "" or why not.
+func collect(world: WorldState, p: Pawn, order_id: int) -> String:
+	var order: Dictionary = repairs.get(order_id, {})
+	if order.is_empty():
+		return "no such repair"
+	var forge: Station = world.stations.get(int(order["forge"]))
+	if forge == null or not world.near(p.tile, forge.tile):
+		return "not at the forge"
+	var stack := forge.pile.find(int(order["stack"]))
+	if stack == null:
+		repairs.erase(order_id)
+		return "the tool is gone"
+	if not world.ownership.belongs_to(p, stack.owner):
+		return "not their tool"
+	forge.pile.remove_stack(stack)
+	p.inventory.add(stack)
+	repairs.erase(order_id)
+	return ""
+
+
+func _sorted() -> Array:
+	var ids := repairs.keys()
+	ids.sort()
+	var out := []
+	for order_id in ids:
+		out.append(repairs[order_id])
+	return out
+
+
+## The tenant household of a lord's station (the baker renting his mill and oven), or 0.
+static func tenant_of(world: WorldState, station: Station) -> int:
+	var subject := station.subject()
+	var ids := world.ownership.grants.keys()
+	ids.sort()
+	for grant_id in ids:
+		var g: Dictionary = world.ownership.grants[grant_id]
+		if g["subject"] == subject and g["right"] == Ownership.RIGHT_USE and int(g["kind"]) == Ownership.RightKind.RENTED \
+				and Ownership.kind_of(str(g["grantee"])) == "household":
+			return Ownership.id_of(str(g["grantee"])).to_int()
+	return 0
+
+
+## The tenant's fee in kind on an output made at the lord's station by someone else:
+## [tenant owner key, quantity], or [] if none is due.
+static func tenant_fee(world: WorldState, p: Pawn, station: Station, recipe_id: String, qty: int) -> Array:
+	if station == null or not TENANT_FEES.has(recipe_id):
+		return []
+	var tenant := tenant_of(world, station)
+	if tenant == 0 or tenant == p.household_id:
+		return []
+	var fee := floori(qty * float(TENANT_FEES[recipe_id]))
+	return [Ownership.household(tenant), fee] if fee > 0 else []
+
+
+func get_state() -> Dictionary:
+	return {"repairs": repairs}

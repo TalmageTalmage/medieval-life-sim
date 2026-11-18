@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_7yrqb"]
+
+[resource]
+script = ExtResource("1_7yrqb")
+id = "venison_roast"
+display_name = "Roast venison"
+description = "One meal."
+category = 2
+piece_mass_kg = 0.5
+base_value_f = 1.0
+meals = 1.0
+spoil_hours = 48.0
+mood_tags = PackedStringArray()

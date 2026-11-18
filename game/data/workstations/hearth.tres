@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_3i1v5"]
+
+[resource]
+script = ExtResource("1_3i1v5")
+id = "hearth"
+display_name = "Hearth"
+description = "Every household and the inn. Cooking, torches, warmth and light."
+lit_mode = 1
+light_radius = 4.0
+fuel_item = "firewood"
+fuel_hours_per_unit = 8.0
+winter_fuel_multiplier = 2.0
+spark_source = true

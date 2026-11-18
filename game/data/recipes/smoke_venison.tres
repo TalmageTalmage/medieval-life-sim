@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_q2ihd"]
+
+[resource]
+script = ExtResource("1_q2ihd")
+id = "smoke_venison"
+display_name = "Smoke venison"
+stations = PackedStringArray("smokehouse")
+inputs = Dictionary[String, int]({
+"firewood": 2,
+"venison_raw": 4000
+})
+outputs = Dictionary[String, int]({
+"venison_smoked": 4000
+})
+skill = "cooking"
+work_minutes = 20.0
+wait_hours = 6.0

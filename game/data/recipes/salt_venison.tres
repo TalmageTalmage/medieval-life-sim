@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_7qbiv"]
+
+[resource]
+script = ExtResource("1_7qbiv")
+id = "salt_venison"
+display_name = "Salt venison"
+stations = PackedStringArray("table")
+inputs = Dictionary[String, int]({
+"salt": 1000,
+"venison_raw": 4000
+})
+outputs = Dictionary[String, int]({
+"venison_salted": 4000
+})
+tool = "knife"
+skill = "cooking"
+work_minutes = 30.0

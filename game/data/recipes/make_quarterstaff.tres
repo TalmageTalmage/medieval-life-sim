@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_g6tbw"]
+
+[resource]
+script = ExtResource("1_g6tbw")
+id = "make_quarterstaff"
+display_name = "Make a quarterstaff"
+stations = PackedStringArray("workbench")
+inputs = Dictionary[String, int]({
+"plank": 1
+})
+outputs = Dictionary[String, int]({
+"quarterstaff": 1
+})
+tool = "knife"
+skill = "carpentry"
+work_minutes = 15.0

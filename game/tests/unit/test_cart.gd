@@ -1,0 +1,170 @@
+extends TestCase
+## The cart route, market days and comforts (GDD §24, §24.1, §33).
+
+const KG := 1000
+
+var w: WorldState
+var h: Dictionary
+var people: Dictionary
+var cart: Cart
+
+
+func _village() -> void:
+	w = WorldState.new(1)
+	h = StartingVillage.build(w)
+	people = StartingPeople.populate(w, h)
+	cart = w.carts.values()[0]
+
+
+func _hold(p: Pawn) -> void:
+	p.ai_enabled = false
+	JobSystem.abort(w, p)
+
+
+func _run_until_hour(hour: float) -> void:
+	var target := w.clock.day_index() * SimClock.TICKS_PER_DAY + SimClock.hours_to_ticks(hour)
+	w.run_ticks(maxi(target - w.clock.tick, 0))
+
+
+func test_the_cart_keeps_its_schedule() -> void:
+	_village()
+	assert_eq(cart.at, "hale_market", "it spends the night in town")
+	assert_eq(cart.next_departure(), ["hamlet", 7.0])
+	_run_until_hour(9.5)
+	assert_eq(cart.at, "hamlet", "the morning run reached the hamlet")
+	_run_until_hour(12.5)
+	assert_eq(cart.at, "hale_market", "and came back")
+	assert_eq(cart.next_departure(), ["hamlet", 14.0])
+	assert_eq(w.ledger_problems.size(), 0)
+
+
+func test_a_passenger_pays_and_rides() -> void:
+	_village()
+	_run_until_hour(9.4)
+	assert_eq(cart.at, "hamlet")
+	var rider: Pawn = people["hunter"][0]
+	_hold(rider)
+	rider.tile = cart.tile + Vector2i(1, 0)
+	w.create_items(rider.inventory, "coin", 1, rider.owner_key(), "test")
+	var carter_coin := Market.coin_held(w, (h["carter"] as Household).owner_key())
+	rider.actions = [{"type": "ride", "cart": cart.id, "to": "hale_market"}]
+	for i in 4000:
+		w.step()
+		if rider.actions.is_empty():
+			break
+	assert_eq(rider.last_failure, "")
+	assert_eq(rider.tile, cart.stops["hale_market"], "got off in the square")
+	assert_eq(rider.inventory.count("coin", rider.owner_key()), 0, "paid the fare")
+	check(Market.coin_held(w, (h["carter"] as Household).owner_key()) >= carter_coin + 1, "to the carter")
+	assert_false(cart.riders().has(rider.id))
+
+
+func test_the_carter_buys_where_its_cheap() -> void:
+	_village()
+	var carter: Household = h["carter"]
+	var ralph: Pawn = people["carter"][0]
+	_hold(ralph)
+	_run_until_hour(9.0)
+	assert_eq(cart.at, "hamlet")
+	# Grain is dear in town and wanted there; the hamlet farmer offers it cheap.
+	w.market.boards["hale_market"]["reference"]["grain"] = 0.0024
+	w.market.post(w, "hale_market", "bid", (h["smith"] as Household).owner_key(), "grain", 20 * KG, 0.0001)
+	ralph.tile = w.market.board_tile(w, "hamlet") + Vector2i(1, 0)
+	w.create_items(ralph.inventory, "coin", 60, carter.owner_key(), "test")
+	var barn := HouseholdPlanner.settlement_barn(w, "hamlet")
+	w.market.post(w, "hamlet", "ask", (h["h_farmer"] as Household).owner_key(), "grain", 30 * KG, 0.0011, "station:%d" % barn.id)
+	assert_true(CarterTrade.best_ask(w.market, "hamlet", "grain", carter.owner_key()) < 0.0024 * 0.9 - 0.001 / 20.0,
+		"worth carrying after freight (1f per 20 kg) and his margin")
+	var follow := CarterTrade.buy_here(w, ralph, carter, cart)
+	var bought := 0
+	for deal in w.market.deals_for(carter.owner_key()):
+		if deal["item"] == "grain":
+			bought += int(deal["qty"])
+	check(bought >= 10 * KG, "bought grain to take to town (%d g)" % bought)
+	var steps := PackedStringArray()
+	for a in follow:
+		steps.append(str(a["type"]))
+	check(steps.has("pay") and steps.has("collect") and steps.has("drop"), "pays, collects and loads it: %s" % ", ".join(steps))
+
+
+func test_a_stall_on_market_day() -> void:
+	_village()
+	assert_true(Shops.is_market_day(w), "day 1 is a market day")
+	assert_true(Shops.has_stalls(w, "hale_market"))
+	assert_false(Shops.has_stalls(w, "hamlet"), "the hamlet has only a cross")
+	w.clock.tick = 10 * SimClock.TICKS_PER_HOUR
+	var baker: Household = h["h_baker"]
+	var keeper: Pawn = people["h_baker"][0]
+	_hold(keeper)
+	keeper.tile = w.market.board_tile(w, "hale_market") + Vector2i(1, 1)
+	w.create_items(keeper.inventory, "bread", 10, baker.owner_key(), "test")
+	assert_eq(Shops.open_stall(w, keeper, "hale_market"), "")
+	assert_true(Shops.is_open(w, baker, "hale_market"))
+	assert_true(Shops.sellers(w, "hale_market", "bread").has(baker), "a seller in town today")
+	assert_eq(Shops.for_sale(w, baker, "bread", "hale_market"), 10)
+	var buyer: Pawn = people["smith"][1]
+	_hold(buyer)
+	buyer.tile = keeper.tile + Vector2i(1, 0)
+	w.create_items(buyer.inventory, "coin", 10, buyer.owner_key(), "test")
+	assert_eq(Shops.buy(w, buyer, baker, "bread", 3, 3.0), "")
+	assert_eq(keeper.inventory.count("bread", baker.owner_key()), 7)
+	check(keeper.inventory.count("coin", baker.owner_key()) > 0, "the coin goes to the stallholder")
+	Shops.close_stall(w, keeper)
+	assert_false(Shops.is_open(w, baker, "hale_market"))
+
+
+func test_clothes_wear_out_and_are_replaced() -> void:
+	_village()
+	var smith: Household = h["smith"]
+	var avice: Pawn = people["smith"][1]
+	_hold(avice)
+	var shoes: ItemStack = null
+	for c in avice.worn_clothing():
+		if c.item_id == "shoes":
+			shoes = c
+	var before := shoes.durability
+	WearSystem.new().run(w, w.clock.tick)
+	assert_eq(shoes.durability, before - 1, "a day's wear")
+	shoes.durability = 0
+	w.create_items(smith.stores, "coin", 2000, smith.owner_key(), "test")
+	HouseholdPlanner.plan_all(w)
+	var wants_shoes := false
+	for entry in smith.plan["shopping"]:
+		wants_shoes = wants_shoes or (entry["item"] == "shoes" and entry.get("comfort", false))
+	assert_true(wants_shoes, "worn-out shoes are a comfort to replace on market day")
+	check(int(smith.plan["comforts"]["inn_meals"]) > 0, "and meals at the inn")
+	var new_shoes := w.create_items(smith.stores, "shoes", 1, smith.owner_key(), "test")[0]
+	avice.tile = smith.home_tile
+	avice.actions = [{"type": "dress"}]
+	w.step()
+	assert_true(avice.worn_clothing().has(new_shoes), "wearing the new shoes")
+	assert_true(avice.inventory.find(shoes.id) == null, "the old ones thrown away")
+	assert_eq(w.ledger_problems.size(), 0)
+
+
+func test_winter_fuel_is_bought_up_in_autumn() -> void:
+	_village()
+	var smith: Household = h["smith"]
+	w.clock.tick = 9 * SimClock.TICKS_PER_DAY + 5 * SimClock.TICKS_PER_HOUR  # autumn, its 2nd day
+	var plan := HouseholdPlanner.plan_household(w, smith)
+	var daily := float(plan["fuel"]["daily"])
+	var want := daily * HouseholdPlanner.FUEL_BUY_DAYS + daily * 2.0 * 2 - float(plan["fuel"]["have"])
+	var bid := 0
+	for o in plan["orders"]["buy"]:
+		if o["item"] == "firewood":
+			bid += int(o["qty"])
+	check(bid >= want, "bids for %d firewood: 4 days and half the winter's (%.0f)" % [bid, want])
+
+
+func test_the_mule_eats_straw_in_winter() -> void:
+	_village()
+	var carter: Household = h["carter"]
+	w.clock.tick = 12 * SimClock.TICKS_PER_DAY + 5 * SimClock.TICKS_PER_HOUR  # winter
+	var straw := carter.stores.count("straw", carter.owner_key())
+	CartSystem._feed_mule(w, cart)
+	assert_true(cart.mule_fed)
+	assert_eq(carter.stores.count("straw", carter.owner_key()), straw - 3)
+	for s in carter.stores.take("straw", 100, w.ids):
+		w.ledger.consumed("straw", s.quantity, "test")
+	CartSystem._feed_mule(w, cart)
+	assert_false(cart.mule_fed, "no straw, no runs today")

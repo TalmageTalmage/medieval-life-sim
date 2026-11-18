@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_pxfui"]
+
+[resource]
+script = ExtResource("1_pxfui")
+id = "dough"
+display_name = "Dough"
+description = "Enough for two loaves. Bake it within a few hours."
+category = 2
+piece_mass_kg = 1.2
+spoil_hours = 6.0
+mood_tags = PackedStringArray()
