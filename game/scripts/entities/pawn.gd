@@ -53,6 +53,9 @@ var trade_gains: Dictionary = {}
 var faction_rep: Dictionary = {}
 
 var inventory := Inventory.new()
+## A lit torch in hand burns out at this tick (0 = none). Lighting one uses the torch up;
+## until then it lights the tiles around and makes its carrier seen from twice as far.
+var torch_until: int = 0
 ## Slot -> stack id; SLOT_CLOTHING -> Array of stack ids. A two-handed item fills both hands.
 var equipment: Dictionary = {}
 
@@ -180,6 +183,10 @@ func eat_meals(meals: float) -> void:
 
 # --- Carrying and equipment ----------------------------------------------------------
 
+func has_lit_torch(tick: int) -> bool:
+	return torch_until > tick
+
+
 func carry_capacity_kg(db: ContentDB) -> float:
 	var capacity := BASE_CARRY_KG + CARRY_KG_PER_STRENGTH * attribute(Attributes.Id.STRENGTH)
 	var pack := equipped(SLOT_BACK)
@@ -286,7 +293,7 @@ func get_state() -> Dictionary:
 		"attributes": attributes, "skills": skills, "traits": traits,
 		"hunger": hunger, "rest": rest, "health": health, "asleep": asleep, "alive": alive, "death_cause": death_cause,
 		"tile": tile, "family": family, "opinion_deltas": opinion_deltas, "trade_gains": trade_gains,
-		"faction_rep": faction_rep, "inventory": inventory.get_state(), "equipment": equipment,
+		"faction_rep": faction_rep, "inventory": inventory.get_state(), "equipment": equipment, "torch_until": torch_until,
 		"actions": actions, "move_next": move_next, "move_progress": move_progress, "last_failure": last_failure,
 		"ai_enabled": ai_enabled, "job_kind": job_kind, "job": job, "job_failed": job_failed, "ai_cooldowns": ai_cooldowns,
 		"job_sites": job_sites, "busy_until": busy_until,

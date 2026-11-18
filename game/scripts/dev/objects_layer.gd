@@ -179,6 +179,11 @@ func _draw_person(pawn: Pawn, view: Rect2, detail: bool) -> void:
 		var top := PERSON_HEIGHT - 22.0
 		draw_rect(Rect2(p + Vector2(-PERSON_WIDTH * 0.5, -top), Vector2(PERSON_WIDTH, top)), body)
 		draw_circle(p + Vector2(0, -top - 11.0), 11.0, head)
+		if pawn.has_lit_torch(world.clock.tick):  # held up in the off hand
+			var hand := p + Vector2(PERSON_WIDTH * 0.5 + 6.0, -top * 0.55)
+			draw_line(hand, hand + Vector2(4, -34), Color("6a4a2c"), 4.0)
+			draw_circle(hand + Vector2(5, -42), 9.0, Color("ffb347"))
+			draw_circle(hand + Vector2(5, -44), 5.0, Color("fff1c1"))
 	if detail and font != null:
 		draw_string(font, p + Vector2(-60, -PERSON_HEIGHT - 12), pawn.given_name, HORIZONTAL_ALIGNMENT_CENTER, 120, 20, Color.WHITE)
 

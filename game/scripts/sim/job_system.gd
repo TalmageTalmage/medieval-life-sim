@@ -33,6 +33,8 @@ extends SimSystem
 ##   {"type": "eat", "item": id}
 ##   {"type": "sleep", "until_rest": 0-100}
 ##   {"type": "fuel", "station": id, "units": n}
+##   {"type": "light_torch"}            light a torch at a lit hearth, oven or forge next to you (1 min)
+##   {"type": "douse_torch"}            put out the torch in hand (what's left of it is lost)
 ##   {"type": "wait", "ticks": n}
 ## If an action can't be done, the rest of the queue is dropped and pawn.last_failure says why,
 ## unless the action is marked "optional": true, when it's just skipped.
@@ -58,6 +60,7 @@ const REPAIR_MAX_LOSS := 0.2
 ## Loading a cart standing at the door: 100 ticks (6 in-game minutes) per 100 kg.
 const LOAD_TICKS_PER_KG := 1.0
 const REPAIR_RESTORES := 0.5
+const LIGHT_TORCH_TICKS := 17  # about an in-game minute
 
 enum { CONTINUE, DONE, FAILED }
 
@@ -196,6 +199,11 @@ func _step(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 			return _sleep(world, p, a, tick)
 		"fuel":
 			return _fuel(world, p, a, tick)
+		"light_torch":
+			return _light_torch(world, p, a, tick)
+		"douse_torch":
+			p.torch_until = 0
+			return DONE
 		"wait":
 			if not a.has("end_tick"):
 				_hold(p, a, tick, int(a["ticks"]))
@@ -450,11 +458,11 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 		var verdict := world.ownership.check_recipe(world, p, r, subject, day)
 		if not verdict["allowed"]:
 			owner = world.ownership.owner_of(subject)  # the goods stay the lord's: stolen
-			world.record_event({"type": "crime", "crime": verdict["crime"], "pawn": p.id, "tile": p.tile, "subject": subject})
+			world.record_crime(p, verdict["crime"], subject)
 	elif r.site == "ripe_wheat":
 		owner = str(world.crops[site]["owner"])
 		if not world.ownership.belongs_to(p, owner):
-			world.record_event({"type": "crime", "crime": "theft", "pawn": p.id, "tile": p.tile, "subject": "field"})
+			world.record_crime(p, "theft", "field")
 	for item_id in r.inputs:
 		_consume(world, p, a, item_id, r.inputs[item_id], cause)
 	# A crop hurt by the weather gives its harvest only with a chance equal to its yield.
@@ -871,3 +879,42 @@ static func _tidy_ground(world: WorldState, place: String) -> void:
 		var g := world.ground_at(tile)
 		if g != null and g.stacks.is_empty():
 			world.ground.erase(tile)
+
+
+# --- Torches ---------------------------------------------------------------------------
+
+## Lights a torch at a lit fire next to the pawn: one they carry, or one lying in the fire's
+## pile or, at home, in the household's stores. The torch is used up as it's lit and burns in
+## the hand for its burn hours (GDD §28: 2 h), lighting the tiles around (Light) and making
+## its carrier seen from twice as far (Sight).
+func _light_torch(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
+	if p.has_lit_torch(tick):
+		return _fail(p, "already carrying a lit torch")
+	var fire := lit_fire_near(world, p.tile)
+	if fire == null:
+		return _fail(p, "no fire here to light a torch at")
+	var at_fire := {"station": fire.id}
+	if not a.has("end_tick"):
+		if available(world, p, at_fire, "torch") < 1:
+			return _fail(p, "no torch to light")
+		_hold(p, a, tick, LIGHT_TORCH_TICKS)
+		return CONTINUE
+	if tick < int(a["end_tick"]):
+		return CONTINUE
+	if _consume(world, p, at_fire, "torch", 1, "burned:torch") > 0:
+		return _fail(p, "the torch was gone")
+	p.torch_until = tick + SimClock.hours_to_ticks(world.content.item("torch").burn_hours)
+	return DONE
+
+
+## A lit station that gives light (a hearth, an oven, a forge) beside a tile, or null.
+static func lit_fire_near(world: WorldState, tile: Vector2i) -> Station:
+	for dy: int in [-1, 0, 1]:
+		for dx: int in [-1, 0, 1]:
+			var s := world.station_at(tile + Vector2i(dx, dy))
+			if s == null or not world.near(tile, s.tile):
+				continue
+			var def := world.content.workstation(s.def_id)
+			if def.light_radius > 0.0 and s.is_lit(def):
+				return s
+	return null
