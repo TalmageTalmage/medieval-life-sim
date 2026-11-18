@@ -11,6 +11,8 @@ const NAMES := ["Grass", "Meadow", "Forest floor", "Water", "Road", "Field", "Ya
 const WALKABLE := [true, true, true, false, true, true, true, true, true]
 ## How slow each ground is to walk on (1 = grass). Roads are faster, forest and ploughed fields slower.
 const MOVE_COST := [1.0, 1.1, 1.4, 0.0, 0.8, 1.3, 1.0, 1.1, 0.9]
+## Bare earth, which rain turns to mud: the road, ploughed fields and yards.
+const DIRT := [false, false, false, false, true, true, true, false, false]
 
 static var COLORS: Array[Color] = [
 	Color("5f7d3b"),  # grass
@@ -29,6 +31,10 @@ static func name_of(terrain: int) -> String:
 	if terrain < 0 or terrain >= COUNT:
 		return "outside the map"
 	return NAMES[terrain]
+
+
+static func is_dirt(terrain: int) -> bool:
+	return terrain >= 0 and terrain < COUNT and DIRT[terrain]
 
 
 static func is_walkable(terrain: int) -> bool:

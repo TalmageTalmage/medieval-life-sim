@@ -238,7 +238,7 @@ func _move(world: WorldState, p: Pawn, a: Dictionary) -> int:
 	while budget > 0.0 and int(a["i"]) < path.size():
 		var next: Vector2i = path[a["i"]]
 		var step := DIAGONAL if (next.x != p.tile.x and next.y != p.tile.y) else 1.0
-		var cost := step * world.pathfinder().cost_at(next)
+		var cost := step * world.pathfinder().cost_at(next) * _rain_cost(world, next)
 		var needed := (1.0 - p.move_progress) * cost
 		p.move_next = next
 		if budget >= needed:
@@ -253,6 +253,13 @@ func _move(world: WorldState, p: Pawn, a: Dictionary) -> int:
 		p.move_progress = 0.0
 		return DONE
 	return CONTINUE
+
+
+## Walking on dirt outdoors is slower while it rains (GDD §38).
+static func _rain_cost(world: WorldState, tile: Vector2i) -> float:
+	if not world.weather.is_raining(world.clock.tick) or world.building_at(tile) != null:
+		return 1.0
+	return Weather.RAIN_DIRT_COST if Terrain.is_dirt(world.map.get_terrain(tile)) else 1.0
 
 
 # --- Work --------------------------------------------------------------------------------
@@ -450,8 +457,12 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 			world.record_event({"type": "crime", "crime": "theft", "pawn": p.id, "tile": p.tile, "subject": "field"})
 	for item_id in r.inputs:
 		_consume(world, p, a, item_id, r.inputs[item_id], cause)
+	# A crop hurt by the weather gives its harvest only with a chance equal to its yield.
+	var outputs: Dictionary = r.outputs
+	if r.site == "ripe_wheat" and world.rng.stream("harvest").randf() >= FloraSystem.crop_yield(world.crops[site]):
+		outputs = {}
 	var quality := ItemStack.NO_QUALITY
-	for item_id in r.outputs:
+	for item_id in outputs:
 		if world.content.item(item_id).has_quality:
 			quality = WorkRules.quality_tier(WorkRules.quality_value(_skill_level(p, r), WorkRules.roll(world.rng.stream("work"))))
 			break
@@ -463,9 +474,9 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 	if r.wait_hours > 0.0 and station != null:
 		station.batch = {"recipe": r.id, "done_tick": tick + SimClock.hours_to_ticks(r.wait_hours), "owner": owner, "quality": quality}
 	else:
-		for item_id in r.outputs:
+		for item_id in outputs:
 			var q := quality if world.content.item(item_id).has_quality else ItemStack.NO_QUALITY
-			var qty: int = r.outputs[item_id]
+			var qty: int = outputs[item_id]
 			# At the lord's mill or oven, the tenant baker keeps his fee in kind.
 			var fee := Services.tenant_fee(world, p, station, r.id, qty)
 			if not fee.is_empty():

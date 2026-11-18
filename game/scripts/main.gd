@@ -25,6 +25,8 @@ var overlays: DevOverlays
 var objects: ObjectsLayer
 var camera: FreeCamera
 var hud: DevHud
+## Darkens the map by the sky light (light sources come in step 6c).
+var sky_tint: CanvasModulate
 var village: Dictionary = {}
 var watched: Pawn = null
 var following := true
@@ -88,6 +90,10 @@ func _ready() -> void:
 	view.add_child(overlays)
 	overlays.setup(world.map, origin, streamer, camera)
 
+	sky_tint = CanvasModulate.new()
+	sky_tint.name = "SkyTint"
+	add_child(sky_tint)
+
 	hud = DevHud.new()
 	add_child(hud)
 	_screenshot_path = str(_args.get("screenshot", ""))
@@ -107,6 +113,7 @@ func _process(delta: float) -> void:
 		mouse_tile = _parse_vec2(str(_args["hover"]), mouse_tile)
 	_hover_tile = Vector2i(roundi(mouse_tile.x), roundi(mouse_tile.y))
 	overlays.hover_tile = _hover_tile
+	sky_tint.color = sky_color(world.weather.sky_light(world.clock.tick))
 	hud.set_status(_status_text())
 	_frames += 1
 	if _screenshot_path != "" and not _screenshot_taken and _frames >= SCREENSHOT_MIN_FRAMES and streamer.is_idle():
@@ -138,6 +145,7 @@ func _status_text() -> String:
 	var clock := world.clock
 	var lines := PackedStringArray()
 	lines.append("%s    %s    tick %d" % [clock.date_string(), clock.time_string(), clock.tick])
+	lines.append("Weather: %s" % world.weather.describe(clock.tick))
 	var speed_text := "PAUSED" if runner.paused else "%dx" % int(runner.speed())
 	lines.append("Speed %s    sim: %d ticks, %.2f ms this frame" % [speed_text, runner.last_frame_ticks, runner.last_frame_usec / 1000.0])
 	lines.append("Camera tile (%.1f, %.1f)    zoom %.2f" % [camera.focus_tile.x, camera.focus_tile.y, camera.zoom.x])
@@ -204,6 +212,8 @@ func _describe_tile(tile: Vector2i) -> String:
 	if world.fields.has(tile):
 		var crop: Dictionary = world.crops.get(tile, {})
 		var state := "ploughed" if crop.is_empty() else ("ripe wheat" if world.is_ripe(crop) else "growing wheat")
+		if not crop.is_empty() and FloraSystem.crop_yield(crop) < 1.0:
+			state += " (yield %.0f%% after the dry spell)" % (FloraSystem.crop_yield(crop) * 100.0)
 		out.append("Field of %s: %s" % [world.fields[tile], state])
 	var g := world.ground_at(tile)
 	if g != null:
@@ -385,6 +395,12 @@ func _take_screenshot() -> void:
 	else:
 		print("Screenshot saved: %s" % _screenshot_path)
 	get_tree().quit()
+
+
+## The tint for a sky light level: full colour by day, a dim blue at night.
+static func sky_color(light: float) -> Color:
+	var night := Color(0.22, 0.26, 0.42)
+	return night.lerp(Color.WHITE, clampf((light - Weather.SKY_MOONLESS) / (Weather.SKY_DAY - Weather.SKY_MOONLESS), 0.0, 1.0))
 
 
 static func _parse_vec2(text: String, fallback: Vector2) -> Vector2:

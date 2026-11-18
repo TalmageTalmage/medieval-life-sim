@@ -126,7 +126,23 @@ func _village_line(world: WorldState) -> String:
 		bread += h.stores.count("bread")
 	var line := "alive %d/%d  lowest hunger %.0f  lowest rest %.0f  hearths lit %d/%d  sown %d/780  trees %d  firewood at home %d  bread %d" % [
 		alive, world.people.size(), min_hunger, min_rest, lit, hearths.size(), world.crops.size(), world.trees.size(), firewood, bread]
-	return line + "\n      " + _market_line(world)
+	return line + "\n      " + _weather_line(world) + "\n      " + _market_line(world)
+
+
+## The day just ended: its weather, and the state of the wheat.
+func _weather_line(world: WorldState) -> String:
+	var w := world.weather
+	var noon := w.day * SimClock.TICKS_PER_DAY + 12 * SimClock.TICKS_PER_HOUR
+	var text := "weather: %s" % w.describe(noon).get_slice(", wind", 0)
+	var yields := 0.0
+	for tile in world.crops:
+		yields += FloraSystem.crop_yield(world.crops[tile])
+	if not world.crops.is_empty():
+		text += "  wheat yield %.0f%%" % (yields / world.crops.size() * 100.0)
+	for e in world.events:
+		if e["type"] == "frost" and int(e["tick"]) >= w.day * SimClock.TICKS_PER_DAY:
+			text += "  frost killed %d tiles" % int(e["tiles"])
+	return text
 
 
 ## The boards: deals so far, and reference prices of the staples (per kg or piece) in each settlement.
