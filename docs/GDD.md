@@ -794,7 +794,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Taste** (the stand-in for Mood): a tasty food is worth 0.5f more a meal to a household, times its head's comfort spending (Frugal 0.5, Spendthrift 2). So venison at up to 0.5f a meal more than bread is still bought.
   - **Can't cook**: a household with food it can't cook (under a day of fuel and less than a day of ready food) also bids for a day's bread.
 - **Short of coin**: a household that can't pay its urgent bid for a whole lot bids all it has for one lot, down to 0.75× the reference price.
-- **Alms**: a household with less than a day's food at home (its seed corn counted; food bought but not yet carried home doesn't count) and too little coin to buy a day's grain, or a lot of it if that's more (the least the board sells), asks the lord's officer (the reeve, or the steward at the manor) and is given a day's grain from the lord's barn in its settlement: 1 kg a member, once a day, while the lord has grain there. Not the lord's own household or his officers. Someone goes to the officer's home to ask, then fetches it from the barn.
+- **Alms**: a household with less than a day's food at home that it can eat or cook at its hearth (ready food, grain with its seed corn, raw meat; not flour or dough, which need the oven; food bought but not yet carried home doesn't count) and too little coin to buy a day's grain, or a lot of it if that's more (the least the board sells), asks the lord's officer (the reeve, or the steward at the manor) and is given a day's grain from the lord's barn in its settlement: 1 kg a member, once a day, while the lord has grain there. Not the lord's own household or his officers. Someone goes to the officer's home to ask, then fetches it from the barn.
 - **Where to buy**:
   1. The local board or shops.
   2. A carter order, if the other settlement's last known price × 1.1 plus freight is cheaper.
@@ -816,6 +816,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Bids**: up to 2.5× reference at full urgency, within the coin the household has free. Coin promised in unpaid deals isn't free.
   - **Asks**: normally 1.05× reference, 0.9× with a large surplus (4 lots or more), +15% if Greedy, ±5% for opinion.
   - **Sellers compete**: goods that didn't sell yesterday are asked for 10% less than yesterday's ask (25% less for goods that spoil), down to 0.25× base.
+  - **Prices follow sales**: a trade with some of a board good for sale that has sold none of it for 2 days, and had no ask for it on the board (less than a lot to offer), marks it down the same way: the board's reference price drops 10% a day (25% for goods that spoil), never below its cost or 0.25× base, and its counter price (1.25× the reference) follows.
   - **Never below cost**: a trade never asks (at the board or the counter) less than what its inputs cost at its board's prices plus 10%, through the steps it does itself (a baker's flour and dough). Its check that making something pays looks through the same chain, so bread follows grain and fuel.
   - **Asks by place**: each ask names where the goods are (the seller's stores, a station's pile or the barn).
 - **Deals**:

@@ -210,3 +210,44 @@ func _smith_buys(bread_f: float) -> Array:
 	for o in plan["orders"]["buy"]:
 		out.append(o["item"])
 	return out
+
+
+func test_a_good_that_does_not_sell_is_marked_down() -> void:
+	var w := WorldState.new(1)
+	var village := StartingVillage.build(w)
+	StartingPeople.populate(w, village)
+	var baker: Household = village["t_baker"]
+	var key := baker.owner_key()
+	w.create_items(baker.stores, "bread", 30, key, "test")
+	w.clock.tick = 3 * SimClock.TICKS_PER_DAY + 5 * SimClock.TICKS_PER_HOUR
+	var before := w.price_of("bread", baker.settlement)
+	baker.note_sold("bread", 8, 1, 0)
+	HouseholdPlanner.mark_down_unsold(w, baker)
+	assert_eq(w.price_of("bread", baker.settlement), before, "sold some in the last 2 days: no markdown")
+	baker.sold = {}
+	HouseholdPlanner.mark_down_unsold(w, baker)
+	assert_near(w.price_of("bread", baker.settlement), before * 0.75, 0.000001, "none sold for 2 days: a quarter off (bread spoils)")
+	for i in 20:
+		HouseholdPlanner.mark_down_unsold(w, baker)
+	assert_near(w.price_of("bread", baker.settlement), maxf(HouseholdPlanner.cost_floor(w, baker, "bread"), 1.1 * Market.MIN_MULT),
+		0.000001, "never below cost")
+
+
+func test_flour_is_not_food_for_alms() -> void:
+	var w := WorldState.new(1)
+	var village := StartingVillage.build(w)
+	StartingPeople.populate(w, village)
+	var baker: Household = village["t_baker"]
+	for stack in baker.stores.stacks.duplicate():
+		if stack.item_id in ["grain", "coin", "bread", "flour"]:
+			w.destroy_items(baker.stores, stack, stack.quantity, "test")
+	for pawn_id in baker.member_ids:
+		for stack in (w.people[pawn_id] as Pawn).inventory.stacks.duplicate():
+			if stack.item_id == "coin":
+				w.destroy_items((w.people[pawn_id] as Pawn).inventory, stack, stack.quantity, "test")
+	w.create_items(baker.stores, "flour", 2000, baker.owner_key(), "test")
+	w.create_items(HouseholdPlanner.settlement_barn(w, baker.settlement).pile, "grain", 20 * KG,
+		Ownership.faction(StartingVillage.BARONY), "test")
+	assert_eq(HouseholdPlanner.eatable_meals(w, baker), 0.0, "flour needs the oven and its firewood")
+	HouseholdPlanner.plan_all(w)
+	assert_eq(int(baker.plan["alms"]), 2000, "2 kg of flour and no coin: alms")

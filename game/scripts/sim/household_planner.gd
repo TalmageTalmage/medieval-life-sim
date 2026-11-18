@@ -94,6 +94,8 @@ static func plan_all(world: WorldState) -> void:
 	household_ids.sort()
 	var day := world.clock.day_index()
 	for household_id in household_ids:
+		mark_down_unsold(world, world.households[household_id])
+	for household_id in household_ids:
 		var h: Household = world.households[household_id]
 		if h.role == "manor":
 			_manor_keep(world, h)
@@ -496,7 +498,8 @@ static func venison_held(world: WorldState, h: Household) -> int:
 	return total
 
 
-## Alms (GDD §33): a household with less than a day's food at hand, its seed corn counted, and
+## Alms (GDD §33): a household with less than a day's food it can eat or cook now (eatable_meals,
+## its seed corn counted; not flour or dough), and
 ## too little coin to buy a day's grain (or a lot of it, the least the board sells) asks the lord's officer (the reeve, or the steward at the
 ## manor) and is given a day's grain from the lord's barn in its settlement: 1 kg a member.
 ## Not the lord's own household or his officers. Returns the grams to ask for (0: none).
@@ -505,7 +508,7 @@ static func alms_wanted(world: WorldState, h: Household, plan: Dictionary) -> in
 		return 0
 	var members := int(plan["members"])
 	var day_meals := members * MEALS_PER_DAY
-	if food_meals(world, h, 0) >= day_meals:
+	if eatable_meals(world, h) >= day_meals:
 		return 0  # food at hand (what's bought but not yet home may never come)
 	var day_grain_g := ceili(day_meals / GRAIN_MEALS_PER_KG) * 1000
 	var smallest_buy := maxi(day_grain_g, world.content.item("grain").bulk_lot)  # grain comes by the lot
@@ -557,6 +560,23 @@ static func next_harvest_day(world: WorldState, h: Household) -> int:
 	return next_year + grow + 1
 
 
+## Meals the household could eat now, or cook at its hearth: ready food, grain (with its seed)
+## as pottage, raw meat roasted; not flour or dough, which need the oven and its firewood.
+## For alms. Includes its grain in the barns.
+static func eatable_meals(world: WorldState, h: Household) -> float:
+	var key := h.owner_key()
+	var meals := 0.0
+	var grain := 0
+	for inv in _household_inventories(world, h):
+		for item_id in READY_FOOD:
+			meals += world.content.item(item_id).meals_in(inv.count(item_id, key))
+		grain += inv.count("grain", key)
+		meals += inv.count("venison_raw", key) / 1000.0 * RAW_MEAT_MEALS_PER_KG
+	for s in world.stations_of("barn"):
+		grain += s.pile.count("grain", key)
+	return meals + grain / 1000.0 * GRAIN_MEALS_PER_KG
+
+
 ## Meals the household could make from what it owns: ready food, grain (less seed)
 ## as pottage, flour as bread, dough, raw meat roasted. Includes its grain in the barns.
 static func food_meals(world: WorldState, h: Household, seed_g: int) -> float:
@@ -600,6 +620,35 @@ static func profitable(world: WorldState, r: RecipeDef, settlement: String = "",
 		var unit := unit_cost(world, h, item_id) if h != null else world.price_of(item_id, settlement)
 		value -= unit * r.inputs[item_id]
 	return value > 0.0
+
+
+## Prices follow sales (GDD §34): a trade that has sold none of a good it sells on the boards for
+## UNSOLD_DAYS days, has some for sale and had no ask for it standing on its board, marks it
+## down: the board's reference price drops as an unsold ask's would (a quarter a day for goods
+## that spoil, a tenth otherwise), never below the trade's cost or 0.25x base. Its counter
+## price, 1.25x the reference, follows.
+const UNSOLD_DAYS := 2
+
+
+static func mark_down_unsold(world: WorldState, h: Household) -> void:
+	var day := world.clock.day_index()
+	if day < UNSOLD_DAYS or not world.market.has_board(h.settlement) or not h.plan.has("fuel"):
+		return
+	var key := h.owner_key()
+	for item_id in STOCK_SPACE.get(h.role, {}):
+		var d := world.content.item(item_id)
+		if d.bulk_lot <= 0 or not Shops.sells(h, item_id) or h.sold_since(item_id, day - UNSOLD_DAYS) > 0:
+			continue
+		if h.stores.count(item_id, key) - own_use(h.plan, item_id) <= 0:
+			continue  # nothing for sale
+		if world.market.unsold_ask(h.settlement, key, item_id) > 0.0:
+			continue  # its ask was on the board: the ask's own markdown does it
+		var mult := UNSOLD_PERISHABLE_ASK_MULT if d.spoil_hours > 0.0 else UNSOLD_ASK_MULT
+		var ref: Dictionary = world.market.boards[h.settlement]["reference"]
+		var lowest := maxf(cost_floor(world, h, item_id), d.base_price_per_unit() * Market.MIN_MULT)
+		var now := world.price_of(item_id, h.settlement)
+		if now > lowest:
+			ref[item_id] = maxf(now * mult, lowest)
 
 
 ## The goods each trade makes itself, and the recipe that makes each one (for costing).
