@@ -436,7 +436,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 ## 22. The map
 - **West**: a **stream** runs north–south along the west edge.
   - **The hamlet** sits just east of it: market cross and well, cottages, the bakehouse, the lord's barn and threshing floor.
-  - **Its field**: about **260 tiles** of wheat in strips to the south, beside the hamlet pasture.
+  - **Its field**: about **350 tiles** (351) of wheat in strips to the south, beside the hamlet pasture.
 - **Middle**: the **road** runs east about 400 tiles (~600 m) to Hale Market.
   - **The hunter's cottage**, smokehouse and butchering block sit north of the road, at the forest's edge.
   - **The woodward's yard** (sawpit, chopping block, workbench, charcoal clamp) sits north of the hamlet.
@@ -444,7 +444,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 - **East**: **Hale Market**.
   - **Center**: the market square with the board and stall spaces, and the town well.
   - **Around the square**: the manor house and the lord's barn, the smithy, the general shop, the inn, the town bakehouse (the lord's oven and mill), the carter's yard, and farm cottages.
-  - **Its fields**: about **520 tiles** of wheat to the south-east, plus the town pasture.
+  - **Its fields**: about **700 tiles** (697, three strips of 232–233) of wheat to the south-east, plus the town pasture.
 - **Materials**: roofs are thatch everywhere except the manor (slate). Walls are timber, except the bakehouses, the smithy and the manor (stone).
 - **Buildings** (compact footprints; 1 tile = 1.5 m): cottage and shop 5×3 tiles (7.5×4.5 m), bakehouse 4×3, smithy 4×4, inn 7×5, barn 8×5, manor house 9×6, smokehouse 2×2.
   - **Walls** run along the edges of the footprint, so every footprint tile is floor. Each building has **one door**; people go in and out only through it.
@@ -546,12 +546,12 @@ Last year's harvest is in store, and the fields are ploughed but not yet sown.
 
 | Holder | Food grain | Seed grain | Other food | Fuel | Coin |
 |---|---|---|---|---|---|
-| Hamlet farmer | 90 kg | 65 kg | — | 20 firewood | 30d |
+| Hamlet farmer | 90 kg | 88 kg | — | 20 firewood | 30d |
 | Hamlet baker | 25 kg | — | 10 kg flour, 8 loaves | 12 | 30d |
 | Woodward | 25 kg | — | — | 40 firewood, 6 logs, 8 planks, 10 charcoal | 25d |
 | Hunter | 10 kg | — | 12 kg smoked venison | 12 | 15d |
 | Reeve (own / lord's) | 10 kg / 20 kg | — | — | 10 | 20d / 40d (lord's working fund) |
-| Town farmers (3 households) | 200 kg | 130 kg | — | 45 | 60d |
+| Town farmers (3 households) | 200 kg | 174 kg | — | 45 | 60d |
 | Manor | 60 kg | — | 20 kg smoked venison | 40 | 300d coffer |
 | Smith | 15 kg | — | — | 20 charcoal, 10 firewood | 40d |
 | General shop | 15 kg | — | — | 15 | 60d |
@@ -743,10 +743,12 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Meals needed | ~320 | ~864 |
 | From venison | ~80 | ~40 |
 | Grain needed for food | ~126 kg | ~434 kg |
-| Field / harvest | 260 tiles → ~260 kg | 520 tiles → ~520 kg |
-| Seed kept | 65 kg | 130 kg |
-| Lord's share | 26 kg (reeve keeps 20, sells the rest) | 52 kg (eaten by the manor, counted in its food) |
-| **Balance** | **about 45–50 kg surplus** | **about 45 kg short** |
+| Field / harvest | 351 tiles → ~350 kg | 697 tiles → ~700 kg |
+| Seed kept | 88 kg | 174 kg |
+| Lord's share | 35 kg (reeve keeps 20, sells the rest) | 70 kg (eaten by the manor, counted in its food) |
+| **Balance** | **about 100 kg surplus** | **about 90 kg surplus** |
+
+- **The food-margin pass** made the fields about a third bigger (from 260 and 520 tiles), so that a normal year leaves room for spoilage (about 60 kg a year) and much of a dry spell (a full 30% one takes about 315 kg).
 
 **Tuning target**:
 - **The hamlet sells grain to the town**, and the carter carries it.
@@ -784,7 +786,9 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Buyers**: it fills that space while it has seen bids for the good on a board it knows in the last 3 days, and otherwise keeps a single lot.
 - **What it buys**:
   - **Food**: households that don't farm or bake buy ready food for about half their meals and grain to cook for the rest; farm households and bakers buy grain; anyone rationing fuel buys ready food.
-  - **Ready food**: bread, or smoked venison when it's better value a meal at the household's board and some is to be had in the settlement (left unsold on its board the dawn before, or in a shop). The hunter doesn't buy his own.
+  - **Ready food**: bread, or smoked venison when it's better value a meal and the household can get it. The hunter doesn't buy his own.
+    - **Here**: some was left unsold on its board the dawn before, or a shop in the settlement has it, at the board's price.
+    - **Through the carter**: someone of the household saw it offered on the other board in the last 2 days. It's worth what the carter needs to bring it, the price seen there plus his freight over 0.9 (his margin), and the household bids that on its own board, where the carter sees the bid and brings it.
   - **Taste** (the stand-in for Mood): a tasty food is worth 0.5f more a meal to a household, times its head's comfort spending (Frugal 0.5, Spendthrift 2). So venison at up to 0.5f a meal more than bread is still bought.
   - **Can't cook**: a household with food it can't cook (under a day of fuel and less than a day of ready food) also bids for a day's bread.
 - **Short of coin**: a household that can't pay its urgent bid for a whole lot bids all it has for one lot, down to 0.75× the reference price.
@@ -962,7 +966,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Rest drain / sleep gain | −5 per h / +12.5 per h |
 | Skill XP to level n | 100 × n^1.5 |
 | Wheat growth / yield | 7 days / 4:1 |
-| Fields | hamlet 260 tiles, town 520 tiles |
+| Fields | hamlet 351 tiles, town 697 tiles |
 | Forest / deadwood | 250 trees / 1 bundle per 25 trees per day |
 | Tree maturity | 32 days |
 | Deer start / capacity / growth | 16 / 24 / +25% per year |

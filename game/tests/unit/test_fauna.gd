@@ -325,3 +325,23 @@ func test_ready_food_is_bread_or_venison_whichever_is_better_value_a_meal() -> v
 	head.traits = PackedStringArray(["frugal"])
 	assert_eq(HouseholdPlanner.taste_extra(w, smith, "venison_smoked"), 0.25, "a Frugal head pays half the extra")
 	assert_eq(HouseholdPlanner.ready_food_to_buy(w, smith), "bread", "not worth 0.3f more to the Frugal")
+
+
+func test_venison_seen_on_the_other_board_is_bid_for_at_home_for_the_carter_to_bring() -> void:
+	var w := WorldState.new(1)
+	var village := StartingVillage.build(w)
+	StartingPeople.populate(w, village)
+	var smith: Household = village["smith"]
+	(w.people[smith.member_ids[0]] as Pawn).traits = PackedStringArray()
+	w.market.boards["hamlet"]["reference"]["venison_smoked"] = 2.3 / 1000.0
+	(w.market.boards["hamlet"]["history"].back()["reference"] as Dictionary)["venison_smoked"] = 2.3 / 1000.0  # as of today
+	var day := w.clock.day_index()
+	smith.known_boards["hamlet"] = {"day": day, "offered": {}}
+	assert_eq(HouseholdPlanner.ready_food_to_buy(w, smith), "bread", "not seen on offer there")
+	smith.known_boards["hamlet"] = {"day": day, "offered": {"venison_smoked": true}}
+	var ready := HouseholdPlanner.ready_food(w, smith)
+	assert_eq(ready["item"], "venison_smoked", "seen at the hamlet, cheap enough with the carter's freight and margin")
+	var landed := (2.3 / 1000.0 + 0.001 / Cart.FREIGHT_KG_PER_F) / (1.0 - CarterTrade.MARGIN)
+	assert_near(float(ready["price"]), landed, 0.0000001, "bid at what the carter needs to bring it")
+	w.clock.tick += (Market.OFFER_MEMORY_DAYS + 1) * DAY
+	assert_eq(HouseholdPlanner.ready_food_to_buy(w, smith), "bread", "what was seen days ago isn't counted on")

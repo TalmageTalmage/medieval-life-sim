@@ -19,6 +19,8 @@ const TREE_SPREAD := 70.0
 const TREE_FLOOR := 0.03
 const START_FUEL_HOURS := 4.0
 const KG := 1000
+## Seed corn kept for each field tile (wheat: 0.25 kg).
+const SEED_PER_TILE_G := 250
 
 
 ## Returns the households by key: "h_farmer", "h_baker", "woodward", "hunter", "reeve",
@@ -109,8 +111,8 @@ static func build(world: WorldState) -> Dictionary:
 	_set_dues(h)
 
 	# Field strips (GDD §22): the hamlet's field is the farmer's; the town's is split three ways.
-	_fields(world, plan.hamlet_field, [[h["h_farmer"], 260]])
-	_fields(world, plan.town_field, [[h["t_farm_a"], 174], [h["t_farm_b"], 173], [h["t_farm_c"], 173]])
+	_fields(world, plan.hamlet_field, [[h["h_farmer"], 351]])
+	_fields(world, plan.town_field, [[h["t_farm_a"], 233], [h["t_farm_b"], 232], [h["t_farm_c"], 232]])
 	_plant_forest(world)
 	FaunaSystem.release_herd(world, "deer")  # the lord's deer (GDD §31)
 	_stock_everyone(world, h, hamlet_barn, town_barn, hamlet_well, town_well, forge, block)
@@ -222,7 +224,7 @@ static func _stock_everyone(world: WorldState, h: Dictionary, hamlet_barn: Stati
 		hamlet_well: Station, town_well: Station, forge: Station, block: Station) -> void:
 	var lord := Ownership.faction(BARONY)
 	var hamlet_farmer: Household = h["h_farmer"]
-	_stock(world, hamlet_barn.pile, hamlet_farmer.owner_key(), {"grain": 90 * KG + 65 * KG})
+	_stock(world, hamlet_barn.pile, hamlet_farmer.owner_key(), {"grain": 90 * KG + 351 * SEED_PER_TILE_G})
 	_stock(world, hamlet_farmer.stores, hamlet_farmer.owner_key(), {"firewood": 20, "coin": 30 * 4})
 	_stock(world, (h["h_baker"] as Household).stores, (h["h_baker"] as Household).owner_key(),
 		{"grain": 25 * KG, "flour": 10 * KG, "bread": 8, "firewood": 12, "coin": 30 * 4})
@@ -236,7 +238,8 @@ static func _stock_everyone(world: WorldState, h: Dictionary, hamlet_barn: Stati
 	_stock(world, reeve.stores, reeve.owner_key(), {"grain": 10 * KG, "firewood": 10, "coin": 20 * 4})
 	_stock(world, reeve.stores, lord, {"coin": 40 * 4})  # the lord's working fund, held by the reeve
 	_stock(world, hamlet_barn.pile, lord, {"grain": 20 * KG})  # the lord's reserve
-	var town_farms := [[h["t_farm_a"], 80, 43500], [h["t_farm_b"], 60, 43250], [h["t_farm_c"], 60, 43250]]
+	var town_farms := [[h["t_farm_a"], 80, 233 * SEED_PER_TILE_G], [h["t_farm_b"], 60, 232 * SEED_PER_TILE_G],
+		[h["t_farm_c"], 60, 232 * SEED_PER_TILE_G]]
 	for f in town_farms:
 		var farm: Household = f[0]
 		_stock(world, town_barn.pile, farm.owner_key(), {"grain": int(f[1]) * KG + int(f[2])})

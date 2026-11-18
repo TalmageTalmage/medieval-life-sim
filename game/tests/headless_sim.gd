@@ -30,6 +30,8 @@ func _initialize() -> void:
 	print("Headless sim: seed %d, %d days%s%s" % [seed_value, days, ", twin check" if twin else "", ", tile churn" if churn else ""])
 
 	var failures := PackedStringArray()
+	var deaths := PackedStringArray()
+	var dead := {}
 	var rows := PackedStringArray(["day,date,end_tick,hash,sim_ms,ticks_per_sec,modified_tiles,chunks_generated,ledger_problems"])
 	var started := Time.get_ticks_usec()
 	for d in days:
@@ -53,6 +55,13 @@ func _initialize() -> void:
 		print("  %-24s hash %s  %7.1f ms  (%.0f ticks/s)%s" % [SimClock.date_string_for_day(day), StateHash.short(day_hash), ms, per_sec, note])
 		if not world.people.is_empty():
 			print("      " + _village_line(world))
+			for pawn_id in world.people_ids():
+				var p: Pawn = world.people[pawn_id]
+				if not p.alive and not dead.has(pawn_id):
+					dead[pawn_id] = true
+					var h: Household = world.households.get(p.household_id)
+					deaths.append("day %d %s (%s, %s, household coin %d)" % [day + 1, p.full_name(), h.role if h != null else "-",
+						p.death_cause, Market.coin_held(world, h.owner_key()) if h != null else 0])
 		rows.append("%d,\"%s\",%d,%s,%.2f,%.0f,%d,%d,%d" % [day + 1, SimClock.date_string_for_day(day), world.clock.tick, day_hash, ms,
 			per_sec, world.map.modified_tile_count(), world.map.generated_count(), world.ledger_problems.size()])
 
@@ -68,6 +77,7 @@ func _initialize() -> void:
 		print("Spoiled in all: %s" % ("nothing" if spoiled == "" else spoiled))
 		print("Crimes: %s" % _crimes_text(worlds[0]))
 		print("Deer: %s" % _deer_summary(worlds[0]))
+		print("Died: %s" % ("nobody" if deaths.is_empty() else "; ".join(deaths)))
 
 	if csv_path != "":
 		var file := FileAccess.open(csv_path, FileAccess.WRITE)
@@ -164,8 +174,8 @@ func _village_line(world: WorldState) -> String:
 		var h: Household = world.households[household_id]
 		firewood += h.stores.count("firewood")
 		bread += h.stores.count("bread")
-	var line := "alive %d/%d  lowest hunger %.0f  lowest rest %.0f  hearths lit %d/%d  sown %d/780  trees %d  firewood at home %d  bread %d" % [
-		alive, world.people.size(), min_hunger, min_rest, lit, hearths.size(), world.crops.size(), world.trees.size(), firewood, bread]
+	var line := "alive %d/%d  lowest hunger %.0f  lowest rest %.0f  hearths lit %d/%d  sown %d/%d  trees %d  firewood at home %d  bread %d" % [
+		alive, world.people.size(), min_hunger, min_rest, lit, hearths.size(), world.crops.size(), world.fields.size(), world.trees.size(), firewood, bread]
 	return line + "\n      " + _weather_line(world) + "\n      " + _market_line(world) + "\n      " + _deer_line(world) \
 		+ _spoiled_line(world)
 

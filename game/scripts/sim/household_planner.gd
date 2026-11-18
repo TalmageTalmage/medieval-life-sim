@@ -775,9 +775,10 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 		var bread_meals := ceili(short_meals * bread_share)
 		var grain_meals := short_meals - bread_meals
 		if bread_meals > 0:
-			var ready := ready_food_to_buy(world, h)
-			var qty := bread_meals if ready == "bread" else ceili(bread_meals / VENISON_MEALS_PER_KG) * 1000
-			purse = _bid(world, h, buy, ready, qty, bid, purse)
+			var ready := ready_food(world, h)
+			var ready_id := str(ready["item"])
+			var qty := bread_meals if ready_id == "bread" else ceili(bread_meals / VENISON_MEALS_PER_KG) * 1000
+			purse = _bid(world, h, buy, ready_id, qty, bid, purse, float(ready["price"]))
 		if grain_meals > 0.0:
 			purse = _bid(world, h, buy, "grain", ceili(grain_meals / GRAIN_MEALS_PER_KG) * 1000, bid, purse)
 	elif float(fuel["days"]) < 1.0 and h.role != "baker":
@@ -815,19 +816,49 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 
 
 ## Ready food (the share of meals not cooked from grain) is bought as bread or as smoked
-## venison, whichever is better value a meal at the household's board, venison only while
-## some is to be had in its settlement: left unsold on the board yesterday, or in a shop.
+## venison, whichever is better value a meal, venison only where the household can get it:
+##   here: some was left unsold on its board yesterday, or a shop in its settlement has it,
+##     at its board's reference price;
+##   through the carter: someone of the household saw it offered on the other board in the
+##     last OFFER_MEMORY_DAYS days, at what the carter would need to bring it, the price seen
+##     there plus his freight, over (1 - his margin). It's bid for at that price on the
+##     household's own board, where the carter sees the bid and brings it (CarterTrade).
 ## Taste counts (the stand-in for Mood): a tasty food is worth TASTY_EXTRA_F more a meal,
 ## times the head's comfort spending (Frugal 0.5, Spendthrift 2). The hunter doesn't buy his own.
-static func ready_food_to_buy(world: WorldState, h: Household) -> String:
+## Returns {"item", "price"}: the price to bid from per base unit, or -1 for the board's own.
+static func ready_food(world: WorldState, h: Household) -> Dictionary:
+	var out := {"item": "bread", "price": -1.0}
 	if h.role == "hunter":
-		return "bread"
-	var bread := meal_price(world, "bread", h.settlement) - taste_extra(world, h, "bread")
-	var venison := meal_price(world, "venison_smoked", h.settlement) - taste_extra(world, h, "venison_smoked")
-	if venison < bread and (world.market.left_unsold(h.settlement, "venison_smoked")
-			or Shops.stock_in(world, h.settlement, "venison_smoked") > 0):
-		return "venison_smoked"
-	return "bread"
+		return out
+	var venison := "venison_smoked"
+	var d := world.content.item(venison)
+	var per_meal := d.units_per_display_unit() / d.meals
+	var extra := taste_extra(world, h, venison)
+	var best := meal_price(world, "bread", h.settlement) - taste_extra(world, h, "bread")
+	if world.market.left_unsold(h.settlement, venison) or Shops.stock_in(world, h.settlement, venison) > 0:
+		var here := world.price_of(venison, h.settlement) * per_meal - extra
+		if here < best:
+			best = here
+			out = {"item": venison, "price": -1.0}
+	var day := world.clock.day_index()
+	for other in world.market.settlements():
+		if other == h.settlement or h.role == "carter":  # the carter buys his own where it's sold
+			continue
+		var seen: Dictionary = h.known_boards.get(other, {})
+		var offered: Variant = seen.get("offered", null)
+		if offered == null or not (offered as Dictionary).has(venison) or day - int(seen["day"]) > Market.OFFER_MEMORY_DAYS:
+			continue
+		var landed := (world.market.known_price(h, other, venison) + d.weight_kg(1) / Cart.FREIGHT_KG_PER_F) \
+			/ (1.0 - CarterTrade.MARGIN)
+		if landed * per_meal - extra < best:
+			best = landed * per_meal - extra
+			out = {"item": venison, "price": landed}
+	return out
+
+
+## Which ready food the household buys (see ready_food).
+static func ready_food_to_buy(world: WorldState, h: Household) -> String:
+	return str(ready_food(world, h)["item"])
 
 
 ## What a household will pay above a plain food's price for a meal of this food: TASTY_EXTRA_F
@@ -894,11 +925,14 @@ static func _trade_inputs(world: WorldState, h: Household, plan: Dictionary) -> 
 
 
 ## Adds a bid for whole lots covering qty, as many as the purse allows. Returns what's left in the purse.
-static func _bid(world: WorldState, h: Household, buy: Array, item_id: String, qty: int, bid_mult: float, purse: float) -> float:
+## `reference` replaces the board's reference price when given (venison the carter would bring).
+static func _bid(world: WorldState, h: Household, buy: Array, item_id: String, qty: int, bid_mult: float, purse: float,
+		reference: float = -1.0) -> float:
 	var d := world.content.item(item_id)
 	if d.bulk_lot <= 0 or qty <= 0:
 		return purse
-	var reference := world.price_of(item_id, h.settlement)
+	if reference <= 0.0:
+		reference = world.price_of(item_id, h.settlement)
 	var price := reference * bid_mult
 	var lots := mini(ceili(float(qty) / d.bulk_lot), floori(purse / (price * d.bulk_lot) + 0.000001))
 	if lots <= 0:
