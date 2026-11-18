@@ -623,6 +623,19 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 
 *Mood tags on food and warmth values on clothing are kept in the data for later.*
 
+**Spoilage**
+- **How fast**: each perishable has a life at normal temperature (the table's "Spoils after"). Every hour it uses up 1/life of it.
+  - **Winter** halves the rate, and so does a **granary** (the lord's barns). Grain in a barn in winter keeps four times as long.
+  - **Everywhere**: things age wherever they are: carried, at home, in a station's pile (the oven, the barn, the threshing floor), on the ground or on the cart.
+- **Spoiled**: at the end of its life a batch is thrown away (the ledger records it as destroyed, "spoiled"). Hovering over a store shows how fresh each batch is.
+- **Batches**: goods of one kind and owner join into one batch only when their ages are within a tenth of their life, and then their ages average. Older batches stay apart and go first: people eat, cook, sell and hand over their oldest first.
+- **Starting stores** are last year's. The grain and smoked venison have aged through the winter (4 days at the winter rate, and the barn's), and the bakers' flour and bread were made the day before.
+- **What people do about it**:
+  - **Cooking**: pottage keeps 12 hours, so a cook cooks for the members who would eat now, not a pot kept ready.
+  - **Baking**: dough keeps 6 hours, so the bakers knead a whole baking's worth (4 dough) and only when it can go straight into the oven.
+  - **Stock for sale**: a trade keeps less of a good for sale when it has spoiled on it lately (§33).
+  - **Selling**: goods that spoil and didn't sell are asked for a quarter less the next day (§34).
+
 ## 29. Workstations
 
 | Station | Where / owner | Used for |
@@ -737,7 +750,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **The lord**: the steward hands the lord's household a quarter of the lord's coin beyond his 300d coffer target to spend the same way.
 - **Winter fuel**: through autumn, households also buy toward winter's fuel (twice the daily need for each autumn day so far), so the winter portion is in stock by its start. The woodward keeps up to 400 firewood for sale.
 - **The daily rhythm** (utility AI defaults): up at 05:00, work from 06:00 for about 11 hours (Industrious about 13, Lazy about 9), meals around 07:00 and 18:00 or whenever Hunger falls below 50, the hearth banked for the night in the evening, and bed at 21:00, two to a bed. Someone below 15 Hunger or 8 Rest drops their work for food or sleep.
-- **Who does what**: any adult cooks pottage, fetches water and grain from the barn, keeps the hearth going and gathers deadwood when the household runs low. Each trade works its chain: the woodward fells, splits, saws and burns charcoal; the bakers mill, knead and bake; the farmers sow in spring, then harvest and thresh. The hunter has his own well, being far from the hamlet's.
+- **Who does what**: any adult cooks pottage (for the members who would eat now: awake, and below their eating threshold or at a mealtime), fetches water and grain from the barn, keeps the hearth going and gathers deadwood when the household runs low. Each trade works its chain: the woodward fells, splits, saws and burns charcoal; the bakers mill, knead and bake (kneading a whole baking of 4 dough only when they have 2 firewood for the oven and 2 hours of the work day left); the farmers sow in spring, then harvest and thresh. The hunter has his own well, being far from the hamlet's.
 - **When it plans**: every day at 05:00 (before anyone wakes), and once when the world is created. The plan is kept on the household and shown when hovering over its home.
 - **Horizon**: a farming household plans its food until its next harvest (and keeps its seed corn until the fields are sown, then again from harvest for next year). Households that buy their food plan 2 days ahead.
 - **Urgency**: 0 with 4 or more days of supply, rising to 1 when there's none. Buy bids rise with it, up to 2.5×.
@@ -749,6 +762,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Agenda priority**: `shortfall × urgency`, adding up to +50% to job scores, but never above the chores (water, grain from the barn, fuel, cooking) or meals. Pressing work orders a household's trade; it never makes people go hungry for it.
 - **Producing for sale**: a specialist keeps working its trade while the expected profit (known price × output − input cost) is positive and there are buyers or stock space.
   - **Stock space**: the woodward keeps up to 400 firewood (so he cuts ahead for winter), 20 planks and 30 charcoal for sale, the smith 2 axes, 2 sickles and 4 knives, the bakers 24 loaves (on top of their own use).
+  - **Goods that spoil**: with no history yet, a single lot; after that, the stock space less what spoiled on the household in the last 3 days (never below a lot).
   - **Buyers**: it fills that space while it has seen bids for the good on a board it knows in the last 3 days, and otherwise keeps a single lot.
 - **What it buys**:
   - **Food**: households that don't farm or bake buy bread for about half their meals and grain to cook for the rest; farm households and bakers buy grain; anyone rationing fuel buys bread.
@@ -774,7 +788,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Bids and asks**:
   - **Bids**: up to 2.5× reference at full urgency, within the coin the household has free. Coin promised in unpaid deals isn't free.
   - **Asks**: normally 1.05× reference, 0.9× with a large surplus (4 lots or more), +15% if Greedy, ±5% for opinion.
-  - **Sellers compete**: goods that didn't sell yesterday are asked for 10% less than yesterday's ask, down to 0.25× base.
+  - **Sellers compete**: goods that didn't sell yesterday are asked for 10% less than yesterday's ask (25% less for goods that spoil), down to 0.25× base.
   - **Never below cost**: a trade never asks (at the board or the counter) less than what its inputs cost at its board's prices plus 10%, through the steps it does itself (a baker's flour and dough). Its check that making something pays looks through the same chain, so bread follows grain and fuel.
   - **Asks by place**: each ask names where the goods are (the seller's stores, a station's pile or the barn).
 - **Deals**:
@@ -793,7 +807,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Services**: milling and oven fees (§25), inn meals 2f and beds 2f, repairs 4f, rides 1f, freight 1f per 20 kg.
   - **Inn meals**:
     - **Who eats there**: someone hungry with nothing ready to eat at hand or at home eats at an open inn within 60 tiles, if they carry 2f or can fetch it from home in the same settlement.
-    - **The inn's stock**: it keeps 6 meals cooked for sale beyond its own.
+    - **The inn's stock**: it keeps up to 6 meals cooked for sale, fewer towards closing (one for every 2 hours left until 21:00), so little is left to spoil overnight. It cooks for its own people as they get hungry, and they eat from the same pot.
   - **Repairs**:
     - **When**: a tool below 20% durability goes to the smith while its maximum is at least half a new one's. After that it's replaced at the smith's shop.
     - **How**: the owner pays 4f at the smith's home, leaves the tool on his forge and collects it once repaired. The smith repairs before forging.

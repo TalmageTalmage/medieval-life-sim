@@ -16,12 +16,10 @@ class Cook extends JobGiver:
 	func offer(ctx: AIContext) -> Dictionary:
 		if not ctx.is_adult() or not ctx.has_home():
 			return {}
-		var wanted := float(ctx.members())
+		# For the members who would eat now, not a pot kept ready: pottage keeps 12 hours.
+		var wanted := float(ctx.eaters_now())
 		var meals := ctx.ready_meals()
-		if meals >= wanted:
-			return {}
-		var hungry := ctx.is_mealtime() or ctx.pawn.hunger < 60.0
-		if not hungry or not ctx.is_free("cook:%d" % ctx.household.id):
+		if meals >= wanted or not ctx.is_free("cook:%d" % ctx.household.id):
 			return {}
 		var hearth: Station = null
 		for s in ctx.home_stations("hearth"):
@@ -109,8 +107,8 @@ class Fuel extends JobGiver:
 				continue
 			if rationing:
 				# Nearly out of fuel: light the hearth only to cook a meal that's needed now.
-				var must_cook := ctx.ready_meals() < ctx.members() and ctx.home_count("grain") >= 1000 \
-					and ctx.home_count("water") >= 1 and (ctx.is_mealtime() or ctx.pawn.hunger < 50.0)
+				var must_cook := ctx.ready_meals() < ctx.eaters_now() and ctx.home_count("grain") >= 1000 \
+					and ctx.home_count("water") >= 1
 				if hearth.fuel_hours >= 0.5 or not must_cook:
 					continue
 				return job(70.0, "fuel:%d" % hearth.id, [JobScripts.go(hearth.tile),

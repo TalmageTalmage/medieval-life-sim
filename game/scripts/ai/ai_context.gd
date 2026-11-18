@@ -12,6 +12,12 @@ const MEALTIMES := [[6.5, 9.0], [17.5, 20.0]]
 const ADULT_AGE := 14
 ## Ready-to-eat food, in the order people prefer to eat it (fresh before keeping food).
 const FOOD_PREFERENCE := ["pottage", "venison_roast", "bread", "venison_smoked", "venison_salted"]
+## When people eat (GDD §33): below a hunger set by the household's ration (about 2
+## meals a day normally, 1.5 on a reduced ration, 1 on a minimal one), when starving, or
+## at mealtimes for a top-up on a normal ration. Hunger drains 4 an hour; a meal gives 50.
+const EAT_BELOW := {"normal": 50.0, "reduced": 38.0, "minimal": 25.0}
+const STARVING_BELOW := 20.0
+const TOP_UP_BELOW := 75.0
 
 var world: WorldState
 var db: ContentDB
@@ -43,7 +49,12 @@ func is_adult() -> bool:
 
 
 func is_work_time() -> bool:
-	return is_adult() and hour >= WORK_START and hour < WORK_START + WORK_HOURS * pawn.trait_multiplier(db, "work_day_mult")
+	return is_adult() and hour >= WORK_START and hour < work_end()
+
+
+## The hour this person's work day ends.
+func work_end() -> float:
+	return WORK_START + WORK_HOURS * pawn.trait_multiplier(db, "work_day_mult")
 
 
 func is_night() -> bool:
@@ -77,6 +88,26 @@ func members() -> int:
 ## How much of an item the household holds at home (its own stacks only).
 func home_count(item_id: String) -> int:
 	return household.stores.count(item_id, household.owner_key()) if household != null else 0
+
+
+## Whether someone with this hunger eats now, on the household's ration.
+func would_eat(hunger: float) -> bool:
+	var ration := ration()
+	return hunger < STARVING_BELOW or hunger < float(EAT_BELOW.get(ration, 50.0)) \
+		or (ration == "normal" and is_mealtime() and hunger < TOP_UP_BELOW)
+
+
+## Members awake who would eat now: who a cook cooks for. Pottage keeps only 12 hours,
+## so households cook for the meal at hand rather than keeping a pot ready (GDD §28).
+func eaters_now() -> int:
+	if household == null:
+		return 1 if would_eat(pawn.hunger) else 0
+	var n := 0
+	for member_id in household.member_ids:
+		var m: Pawn = world.people.get(member_id)
+		if m != null and m.alive and not m.asleep and would_eat(m.hunger):
+			n += 1
+	return n
 
 
 func ready_meals() -> float:

@@ -26,22 +26,19 @@ class Eat extends JobGiver:
 	func kind() -> String:
 		return "eat"
 
-	## When to eat, by the household's ration (GDD §33): about 2 meals a day normally,
-	## 1.5 on a reduced ration, 1 on a minimal one. Hunger drains 4 an hour; a meal gives 50.
-	const EAT_BELOW := {"normal": 50.0, "reduced": 38.0, "minimal": 25.0}
-
+	## When to eat: AIContext.would_eat (GDD §33).
 	func offer(ctx: AIContext) -> Dictionary:
 		var hunger := ctx.pawn.hunger
 		var ration := ctx.ration()
 		var score := 0.0
-		if hunger < 20.0:
+		if hunger < AIContext.STARVING_BELOW:
 			score = 95.0
-		elif hunger < float(EAT_BELOW.get(ration, 50.0)):
+		elif hunger < float(AIContext.EAT_BELOW.get(ration, 50.0)):
 			score = 80.0
-		elif ration == "normal" and ctx.is_mealtime() and hunger < 75.0:
+		elif ration == "normal" and ctx.is_mealtime() and hunger < AIContext.TOP_UP_BELOW:
 			score = 75.0
 		# A comfort on market day (GDD §33): a meal at the inn, while the plan's budget allows.
-		if int(ctx.plan().get("comforts", {}).get("inn_meals", 0)) > 0 and hunger < 75.0:
+		if int(ctx.plan().get("comforts", {}).get("inn_meals", 0)) > 0 and hunger < AIContext.TOP_UP_BELOW:
 			var treat := _eat_out(ctx, maxf(score, 76.0))
 			if not treat.is_empty():
 				return treat

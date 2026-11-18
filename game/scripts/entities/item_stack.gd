@@ -7,6 +7,9 @@ extends RefCounted
 ## Where a stack is (which inventory) says who holds it; `owner` says whose it is.
 
 const NO_QUALITY := -1
+## Perishable stacks merge only when their spoilage is this close (a tenth of the item's
+## life), so batches of different ages stay apart and the oldest can be used first.
+const MERGE_SPAN := 0.1
 enum Quality { POOR, PLAIN, GOOD, FINE, MASTERWORK }
 const QUALITY_NAMES := ["Poor", "Plain", "Good", "Fine", "Masterwork"]
 
@@ -19,7 +22,7 @@ var quality: int = NO_QUALITY
 ## Current durability and current maximum (repairs lower the maximum). 0 = none.
 var durability: int = 0
 var max_durability: int = 0
-## 0 = fresh, 1 = spoiled.
+## How much of its life a perishable has used up: 0 = fresh, 1 = spoiled (SpoilageSystem).
 var spoilage: float = 0.0
 
 
@@ -38,7 +41,7 @@ func is_stackable() -> bool:
 
 func can_merge_with(other: ItemStack) -> bool:
 	return other.item_id == item_id and other.owner == owner and other.quality == quality \
-		and is_stackable() and other.is_stackable()
+		and is_stackable() and other.is_stackable() and absf(other.spoilage - spoilage) <= MERGE_SPAN
 
 
 ## Adds another stack into this one; spoilage averages by quantity.

@@ -26,6 +26,9 @@ enum LitMode { NEVER, WHILE_FUELED, WHILE_WORKING }
 ## People who can sleep in it.
 @export var sleep_capacity: int = 0
 @export var is_storage: bool = false
+## How fast perishables kept in its pile spoil, relative to normal: granaries (the
+## lord's barns) 0.5 (GDD §28).
+@export var spoil_rate: float = 1.0
 @export var is_water_source: bool = false
 ## Holds a bulk board (market cross, market square).
 @export var has_board: bool = false

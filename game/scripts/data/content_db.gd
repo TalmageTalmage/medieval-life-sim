@@ -228,6 +228,8 @@ func _check_workstation(w: WorkstationDef, problems: PackedStringArray) -> void:
 			problems.append("%s: fuel_hours_per_unit must be positive" % where)
 	if (w.lit_mode == WorkstationDef.LitMode.NEVER) != (w.light_radius == 0.0):
 		problems.append("%s: a lit station needs a light radius, and only a lit one" % where)
+	if w.spoil_rate <= 0.0:
+		problems.append("%s: spoil_rate must be positive" % where)
 
 
 func _check_plant(p: PlantDef, problems: PackedStringArray) -> void:

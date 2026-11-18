@@ -89,6 +89,7 @@ func _init(seed_value: int) -> void:
 	add_system(NeedsSystem.new(), NeedsSystem.PERIOD_TICKS)
 	add_system(StationSystem.new(), StationSystem.PERIOD_TICKS)
 	add_system(FloraSystem.new(), SimClock.TICKS_PER_HOUR)
+	add_system(SpoilageSystem.new(), SimClock.TICKS_PER_HOUR)
 	add_system(SkillSystem.new(), SimClock.TICKS_PER_DAY)
 	add_system(OpinionSystem.new(), SimClock.TICKS_PER_DAY)
 	WeatherSystem.update(self)
@@ -375,7 +376,7 @@ func consume_items(inventory: Inventory, stack: ItemStack, qty: int, cause: Stri
 	ledger.consumed(stack.item_id, qty, cause)
 
 
-## Destroys part or all of a stack (fire, spoilage).
+## Destroys part or all of a stack (fire, spoilage, worn out).
 func destroy_items(inventory: Inventory, stack: ItemStack, qty: int, cause: String) -> void:
 	_remove_items(inventory, stack, qty)
 	ledger.destroyed(stack.item_id, qty, cause)
