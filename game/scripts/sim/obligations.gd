@@ -88,6 +88,44 @@ static func collector_of(world: WorldState, h: Household, to: String) -> Househo
 	return fallback
 
 
+## The lord's officer in a settlement: the reeve's household, or the manor (the steward), or null.
+static func officer_of(world: WorldState, settlement: String) -> Household:
+	var ids := world.households.keys()
+	ids.sort()
+	for household_id in ids:
+		var c: Household = world.households[household_id]
+		if c.settlement == settlement and c.role in ["reeve", "manor"]:
+			return c
+	return null
+
+
+## Alms (GDD §33): the pawn, at the lord's officer's, is given up to `qty` of the lord's grain
+## in the barn there for its household, as its plan asked (once a day). "" or why not.
+static func give_alms(world: WorldState, p: Pawn, barn_id: int, qty: int) -> String:
+	var h: Household = world.households.get(p.household_id)
+	if h == null:
+		return "has no household"
+	var alms: int = h.plan.get("alms", 0)
+	if alms <= 0 or h.plan.get("alms_given", false):
+		return "no alms due"
+	var officer := officer_of(world, h.settlement)
+	if officer == null or not Services.is_going(world, officer):
+		return "nobody to ask"
+	if not officer.is_at_home(p.tile) and not world.near(p.tile, officer.home_tile):
+		return "not at the %s's" % ("reeve" if officer.role == "reeve" else "manor")
+	var barn: Station = world.stations.get(barn_id)
+	if barn == null:
+		return "no such barn"
+	var lord := Ownership.faction(h.faction_id)
+	var n := mini(mini(qty, alms), barn.pile.count("grain", lord))
+	if n <= 0:
+		return "the lord has no grain to give"
+	Shops._hand_over(world, barn.pile, barn.pile, "grain", n, lord, h.owner_key())
+	h.plan["alms_given"] = true
+	world.record_event({"type": "alms", "household": h.id, "grain_g": n})
+	return ""
+
+
 ## The pawn, at the collector's, pays the oldest year still owed of one due. "" or why not.
 static func pay(world: WorldState, p: Pawn, h: Household, index: int) -> String:
 	if index < 0 or index >= h.dues.size():

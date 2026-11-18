@@ -4,7 +4,8 @@ extends RefCounted
 ##
 ## Repairs: the owner pays the smith 4f at his home and leaves the tool on his forge.
 ## The smith repairs it when he's free (+50% durability; the tool's maximum drops 20%),
-## and the owner collects it from the forge.
+## and the owner collects it from the forge. If the smith's household is gone (nobody of it
+## left alive), the owner takes the tool back unmended: it's still theirs.
 ##
 ## The lord's mills and ovens: anyone in the settlement may use them. When someone
 ## other than the tenant baker does, the baker keeps 1/16 of the flour milled and one
@@ -26,9 +27,24 @@ static func repairer(world: WorldState, settlement: String) -> Household:
 	ids.sort()
 	for household_id in ids:
 		var h: Household = world.households[household_id]
-		if h.settlement == settlement and h.role == "smith" and JobScripts.household_station(world, h.id, "forge") != null:
+		if h.settlement == settlement and h.role == "smith" and JobScripts.household_station(world, h.id, "forge") != null \
+				and is_going(world, h):
 			return h
 	return null
+
+
+## Whether anyone of a household is still alive to do its work.
+static func is_going(world: WorldState, h: Household) -> bool:
+	for pawn_id in h.member_ids:
+		if (world.people[pawn_id] as Pawn).alive:
+			return true
+	return false
+
+
+## Whether a repair order can still be done: its provider's household is going.
+static func can_be_done(world: WorldState, order: Dictionary) -> bool:
+	var provider: Household = world.households.get(int(order["provider"]))
+	return provider != null and is_going(world, provider)
 
 
 static func any_repairer(world: WorldState, prefer_settlement: String) -> Household:

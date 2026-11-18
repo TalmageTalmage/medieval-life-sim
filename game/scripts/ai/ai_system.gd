@@ -20,7 +20,7 @@ var givers: Array[JobGiver] = [
 	NeedsJobs.Sleep.new(), NeedsJobs.Eat.new(),
 	HouseholdJobs.Fuel.new(), HouseholdJobs.Cook.new(), HouseholdJobs.BarnGrain.new(), HouseholdJobs.Water.new(),
 	MarketJobs.Trip.new(), MarketJobs.Collect.new(), MarketJobs.Shopping.new(), MarketJobs.Dues.new(),
-	MarketJobs.Remit.new(), MarketJobs.Repair.new(), MarketJobs.Carter.new(), MarketJobs.Stall.new(),
+	MarketJobs.Remit.new(), MarketJobs.Repair.new(), MarketJobs.Carter.new(), MarketJobs.Stall.new(), MarketJobs.Alms.new(),
 	HouseholdJobs.Dress.new(),
 	TradeJobs.Farmer.new(), TradeJobs.Woodward.new(), TradeJobs.Baker.new(), TradeJobs.Smith.new(),
 	TradeJobs.Innkeeper.new(), TradeJobs.Hunter.new(),

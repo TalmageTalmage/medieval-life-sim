@@ -271,8 +271,9 @@ Utility AI decides what to do *right now*. The planner gives each household fore
      1. eat fewer meals
      2. buy food
      3. eat the seed corn
-     4. steal (§17)
-     5. *(later)* beg or leave
+     4. ask the lord's officer for alms (§33)
+     5. steal (§17)
+     6. *(later)* beg or leave
 - **Where to buy**:
   1. The local board and shops.
   2. Otherwise, place an order with the carter, or send a member to the neighboring settlement if the need is urgent.
@@ -788,10 +789,11 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Food**: households that don't farm or bake buy ready food for about half their meals and grain to cook for the rest; farm households and bakers buy grain; anyone rationing fuel buys ready food.
   - **Ready food**: bread, or smoked venison when it's better value a meal and the household can get it. The hunter doesn't buy his own.
     - **Here**: some was left unsold on its board the dawn before, or a shop in the settlement has it, at the board's price.
-    - **Through the carter**: someone of the household saw it offered on the other board in the last 2 days. It's worth what the carter needs to bring it, the price seen there plus his freight over 0.9 (his margin), and the household bids that on its own board, where the carter sees the bid and brings it.
+    - **Through the carter**: someone of the household saw it offered on the other board in the last 2 days. It's worth what the carter needs to bring it, the price seen there plus his freight over 0.9 (his margin), and the household bids that on its own board, where the carter sees the bid and brings it. Only while the household isn't short of food (urgency below 0.5): it takes a day or two to come.
   - **Taste** (the stand-in for Mood): a tasty food is worth 0.5f more a meal to a household, times its head's comfort spending (Frugal 0.5, Spendthrift 2). So venison at up to 0.5f a meal more than bread is still bought.
   - **Can't cook**: a household with food it can't cook (under a day of fuel and less than a day of ready food) also bids for a day's bread.
 - **Short of coin**: a household that can't pay its urgent bid for a whole lot bids all it has for one lot, down to 0.75× the reference price.
+- **Alms**: a household with less than a day's food at home (its seed corn counted; food bought but not yet carried home doesn't count) and too little coin to buy a day's grain, or a lot of it if that's more (the least the board sells), asks the lord's officer (the reeve, or the steward at the manor) and is given a day's grain from the lord's barn in its settlement: 1 kg a member, once a day, while the lord has grain there. Not the lord's own household or his officers. Someone goes to the officer's home to ask, then fetches it from the barn.
 - **Where to buy**:
   1. The local board or shops.
   2. A carter order, if the other settlement's last known price × 1.1 plus freight is cheaper.
@@ -835,6 +837,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Repairs**:
     - **When**: a tool below 20% durability goes to the smith while its maximum is at least half a new one's. After that it's replaced at the smith's shop.
     - **How**: the owner pays 4f at the smith's home, leaves the tool on his forge and collects it once repaired. The smith repairs before forging.
+    - **If the smith's household is gone** (nobody of it left alive): owners take their tools back from the forge, unmended, and nobody takes tools there.
 - **Trades buy their inputs** on the board (at 1.1× reference):
   - **Bakers**: grain for two bakings beyond what's needed to fill their stock, and the oven's firewood.
   - **The smith**: planks and charcoal for the tools he's short of. Tools are sold only at the counter, so he keeps his stock space full (2 axes, 2 sickles, 4 knives).
@@ -846,6 +849,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Price knowledge**:
   - **The player**: you know a board's prices after visiting it that day. The carter knows both boards.
   - **NPC households**: they see their own settlement's board every day. They know the other board's prices as of the last time one of them stood at it. At the start, everyone knows both boards' opening prices.
+  - **The carter brings news** (until rumors, Phase 2): whenever he stands at the other settlement's board, the households of his own settlement know it as he saw it: its prices, and what's offered there.
 
 ## 35. Opinions (Phase 1)
 - **Starting values, changes, drift and effects**: as in §7.

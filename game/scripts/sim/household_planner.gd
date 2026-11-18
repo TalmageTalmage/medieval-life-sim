@@ -463,6 +463,7 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	plan["agenda"] = agenda
 
 	plan["orders"] = _orders(world, h, plan, seed_g, need)
+	plan["alms"] = alms_wanted(world, h, plan)
 	return plan
 
 
@@ -493,6 +494,28 @@ static func venison_held(world: WorldState, h: Household) -> int:
 	for pawn_id in h.member_ids:
 		total += (world.people[pawn_id] as Pawn).inventory.count("deer_carcass", key) * CARCASS_VENISON_G
 	return total
+
+
+## Alms (GDD §33): a household with less than a day's food at hand, its seed corn counted, and
+## too little coin to buy a day's grain (or a lot of it, the least the board sells) asks the lord's officer (the reeve, or the steward at the
+## manor) and is given a day's grain from the lord's barn in its settlement: 1 kg a member.
+## Not the lord's own household or his officers. Returns the grams to ask for (0: none).
+static func alms_wanted(world: WorldState, h: Household, plan: Dictionary) -> int:
+	if h.role in ["manor", "reeve"]:
+		return 0
+	var members := int(plan["members"])
+	var day_meals := members * MEALS_PER_DAY
+	if food_meals(world, h, 0) >= day_meals:
+		return 0  # food at hand (what's bought but not yet home may never come)
+	var day_grain_g := ceili(day_meals / GRAIN_MEALS_PER_KG) * 1000
+	var smallest_buy := maxi(day_grain_g, world.content.item("grain").bulk_lot)  # grain comes by the lot
+	if float(plan["coin"]["have"]) - float(plan["coin"]["committed"]) >= world.price_of("grain", h.settlement) * smallest_buy:
+		return 0
+	var barn := settlement_barn(world, h.settlement)
+	var officer := Obligations.officer_of(world, h.settlement)
+	if barn == null or officer == null or not Services.is_going(world, officer):
+		return 0
+	return mini(day_grain_g, barn.pile.count("grain", Ownership.faction(h.faction_id)))
 
 
 ## How urgent a shortage is, from the days of supply left: 0 at 4 or more days, 1 at none.
@@ -775,7 +798,7 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 		var bread_meals := ceili(short_meals * bread_share)
 		var grain_meals := short_meals - bread_meals
 		if bread_meals > 0:
-			var ready := ready_food(world, h)
+			var ready := ready_food(world, h, float(food["urgency"]))
 			var ready_id := str(ready["item"])
 			var qty := bread_meals if ready_id == "bread" else ceili(bread_meals / VENISON_MEALS_PER_KG) * 1000
 			purse = _bid(world, h, buy, ready_id, qty, bid, purse, float(ready["price"]))
@@ -822,11 +845,12 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 ##   through the carter: someone of the household saw it offered on the other board in the
 ##     last OFFER_MEMORY_DAYS days, at what the carter would need to bring it, the price seen
 ##     there plus his freight, over (1 - his margin). It's bid for at that price on the
-##     household's own board, where the carter sees the bid and brings it (CarterTrade).
+##     household's own board, where the carter sees the bid and brings it (CarterTrade). Only
+##     while the household isn't short (urgency below TRIP_URGENCY): it takes a day or two.
 ## Taste counts (the stand-in for Mood): a tasty food is worth TASTY_EXTRA_F more a meal,
 ## times the head's comfort spending (Frugal 0.5, Spendthrift 2). The hunter doesn't buy his own.
 ## Returns {"item", "price"}: the price to bid from per base unit, or -1 for the board's own.
-static func ready_food(world: WorldState, h: Household) -> Dictionary:
+static func ready_food(world: WorldState, h: Household, urgency: float = -1.0) -> Dictionary:
 	var out := {"item": "bread", "price": -1.0}
 	if h.role == "hunter":
 		return out
@@ -841,8 +865,11 @@ static func ready_food(world: WorldState, h: Household) -> Dictionary:
 			best = here
 			out = {"item": venison, "price": -1.0}
 	var day := world.clock.day_index()
+	if urgency < 0.0:
+		urgency = float(h.plan.get("food", {}).get("urgency", 0.0))
+	var urgent := urgency >= TRIP_URGENCY
 	for other in world.market.settlements():
-		if other == h.settlement or h.role == "carter":  # the carter buys his own where it's sold
+		if other == h.settlement or h.role == "carter" or urgent:  # the carter buys his own where it's sold
 			continue
 		var seen: Dictionary = h.known_boards.get(other, {})
 		var offered: Variant = seen.get("offered", null)

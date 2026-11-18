@@ -16,6 +16,20 @@ const LEAVE_MARGIN_HOURS := 0.25
 const ROUND_OVERHEAD_TICKS := 40
 
 
+## The carter brings news (a stand-in for the rumors of Phase 2): what he sees on the other
+## settlement's board, the households of his own settlement know as he saw it.
+static func bring_news(world: WorldState, carter: Household, settlement: String) -> void:
+	if settlement == carter.settlement:
+		return
+	var seen: Dictionary = carter.known_boards.get(settlement, {})
+	var ids := world.households.keys()
+	ids.sort()
+	for household_id in ids:
+		var h: Household = world.households[household_id]
+		if h != carter and h.settlement == carter.settlement:
+			h.known_boards[settlement] = seen.duplicate(true)
+
+
 ## How much of a good the carter's household has to sell: its stores less its own use.
 static func for_sale(world: WorldState, h: Household, item_id: String, plan: Dictionary = {}) -> int:
 	if plan.is_empty():

@@ -35,6 +35,8 @@ extends SimSystem
 ##   {"type": "fuel", "station": id, "units": n}
 ##   {"type": "light_torch"}            light a torch at a lit hearth, oven or forge next to you (1 min)
 ##   {"type": "douse_torch"}            put out the torch in hand (what's left of it is lost)
+##   {"type": "alms", "barn": station id, "qty": g}   at the lord's officer's: the household is given
+##        that much of the lord's grain in the barn (see Obligations.give_alms)
 ##   {"type": "hunt", "animal": id, "until": tick}   stalk an animal with a bow and shoot it
 ##        until it's dead (see Hunting); gives up at "until", when the light goes or the arrows run out
 ##   {"type": "wait", "ticks": n}
@@ -184,6 +186,7 @@ func _step(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 			if not world.near(p.tile, world.market.board_tile(world, cart.at)):
 				return _fail(p, "not at the board")
 			h.known_boards[cart.at] = {"day": world.clock.day_index(), "offered": world.market.offered_items(cart.at)}
+			CarterTrade.bring_news(world, h, cart.at)
 			var departure := cart.next_departure()
 			if not departure.is_empty():
 				h.plan["carter_visit"] = "%d:%s" % [world.clock.day_index(), departure[1]]
@@ -208,6 +211,9 @@ func _step(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 			return DONE
 		"hunt":
 			return _hunt(world, p, a, tick)
+		"alms":
+			var problem := Obligations.give_alms(world, p, int(a["barn"]), int(a["qty"]))
+			return DONE if problem == "" else _fail(p, problem)
 		"wait":
 			if not a.has("end_tick"):
 				_hold(p, a, tick, int(a["ticks"]))

@@ -32,6 +32,7 @@ func _initialize() -> void:
 	var failures := PackedStringArray()
 	var deaths := PackedStringArray()
 	var dead := {}
+	var alms := {}  # household role -> grams given
 	var rows := PackedStringArray(["day,date,end_tick,hash,sim_ms,ticks_per_sec,modified_tiles,chunks_generated,ledger_problems"])
 	var started := Time.get_ticks_usec()
 	for d in days:
@@ -55,6 +56,10 @@ func _initialize() -> void:
 		print("  %-24s hash %s  %7.1f ms  (%.0f ticks/s)%s" % [SimClock.date_string_for_day(day), StateHash.short(day_hash), ms, per_sec, note])
 		if not world.people.is_empty():
 			print("      " + _village_line(world))
+			for e in world.events:
+				if e["type"] == "alms" and int(e["tick"]) >= (day * SimClock.TICKS_PER_DAY):
+					var role := (world.households[int(e["household"])] as Household).role
+					alms[role] = int(alms.get(role, 0)) + int(e["grain_g"])
 			for pawn_id in world.people_ids():
 				var p: Pawn = world.people[pawn_id]
 				if not p.alive and not dead.has(pawn_id):
@@ -78,6 +83,10 @@ func _initialize() -> void:
 		print("Crimes: %s" % _crimes_text(worlds[0]))
 		print("Deer: %s" % _deer_summary(worlds[0]))
 		print("Died: %s" % ("nobody" if deaths.is_empty() else "; ".join(deaths)))
+		var given := PackedStringArray()
+		for role in alms:
+			given.append("%s %.0f kg" % [role, int(alms[role]) / 1000.0])
+		print("Alms of the lord's grain: %s" % ("none" if given.is_empty() else ", ".join(given)))
 
 	if csv_path != "":
 		var file := FileAccess.open(csv_path, FileAccess.WRITE)
