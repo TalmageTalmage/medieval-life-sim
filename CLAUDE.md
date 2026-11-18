@@ -5,7 +5,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 
 ## Read only what the task needs
 - `docs/GDD.md`: the authoritative design. Part A is the full design; Part B (§21–§42) holds Phase 1's numbers; Part C holds the Phase 2 drafts. Grep it rather than reading it whole.
-- `docs/PLAN.md`: the phased build plan. The current phase is 1a: steps 1–5 are done; step 6 is under way in parts (6a, 6b and 6c done).
+- `docs/PLAN.md`: the phased build plan. The current phase is 1a: steps 1–5 are done; step 6 is under way in parts (6a to 6d done).
 - `README.md`: commands, game options and the rules the code keeps.
 
 ## Commands (Windows, Godot in `C:\Godot`)
@@ -28,7 +28,8 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 - **Cart and jobs**:
   - `sim/cart_system.gd` and `sim/carter_trade.gd`: the cart and the carter's trading.
   - `sim/job_system.gd`: every action type.
-- **Other systems**: flora, spoilage, station, needs, wear, skill and opinion.
+- **Other systems**: flora, fauna (`sim/fauna_system.gd`: the deer), spoilage, station, needs, wear, skill and opinion.
+- **Hunting**: `sim/hunting.gd` (the bow rules, the shot, the kill and the licence); the `hunt` action is in `job_system.gd`, the hunter's work in `TradeJobs.Hunter`.
 - **Light and sight**: `sim/light.gd` (light on a tile: the sky, lit stations, torches; walls) and `sim/sight.gd` (sight range, walls, witnesses). Both are worked out on demand, not run as systems.
 - `ai/`: `ai_system.gd` and the job givers (needs, chores, trades, market). Job scores:
   - sleep 90+
@@ -37,7 +38,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
   - trade work at most 62 (`WORK_CEILING`)
 - `worldgen/`: `starting_village.gd` (the map's objects, stores, dues and the cart) and `starting_people.gd` (the 36 villagers).
 - **Other folders**:
-  - `entities/`
+  - `entities/` (people, households, stacks, stations, the cart, animals)
   - `data/`: Resource classes; the content itself is in `game/data/**/*.tres`.
   - `dev/`: HUD, overlays, the firelight layer (`light_layer.gd`), ledger, hash.
   - `main.gd`: the game scene.
@@ -57,7 +58,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 
 ## Status (2026-11-18)
 - Phase 1a steps 1–5 are done, plus a balance pass: one clearing price at dawn, never selling below cost, forest regrowth, banked hearths, 5 bundles a log, comforts split 40/40/20, and non-farm households eat about half bread.
-- **Step 6** is split into parts: 6a weather, daylight, temperature and crops (done); 6b spoilage (done); 6c light and sight (done); 6d deer and hunting; 6e fire.
+- **Step 6** is split into parts: 6a weather, daylight, temperature and crops (done); 6b spoilage (done); 6c light and sight (done); 6d deer and hunting (done); 6e fire.
   - **6a**: `sim/weather.gd` (state and questions: sky light, temperature, rain, dry spells, wind, moon) and `sim/weather_system.gd` (draws each day at midnight). `FloraSystem` is now hourly: frost kills unharvested wheat, summer dry-spell days cut the yield (7.5% a day, to 70%). Rain slows walking on dirt. The rain chances (35/20/40/30% by season) are starting values not yet confirmed by the user.
   - **6b**: `sim/spoilage_system.gd` (hourly) ages every perishable stack wherever it is; winter and the barn (`WorkstationDef.spoil_rate` 0.5) each halve the rate; spoiled batches are destroyed through the ledger ("spoiled"). Batches merge only within 10% of their life (`ItemStack.MERGE_SPAN`) and inventories keep them oldest first, so everything uses the oldest first. Starting food has aged through the winter.
     - **AI changes for it**: cooks cook for the members who'd eat now (`AIContext.eaters_now`), not a standing pot; the inn tapers its meals for sale towards closing and has no reserve of its own; bakers knead only a whole bakeable batch; a perishable's stock for sale starts at one lot and drops by what spoiled on the household in the last 3 days (`Household.spoiled`); unsold perishable asks drop 25% a day (not 10%).
@@ -70,7 +71,15 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
     - **Dev view**: the night map glows where fires and torches add light (`dev/light_layer.gd`, additive, on its own canvas layer); hover starts with the tile's light and sight range; people with a lit torch hold a flame.
     - **Starting values not yet confirmed**: indoors gets half the sky's light; light fades evenly to 0 at the radius; a banked hearth gives full light.
     - Behaviour is unchanged: the 16-day run's daily lines match 6b exactly (hashes differ only by the new pawn field).
-- 195 tests pass. Twin runs are clean.
+  - **6d**: deer and hunting.
+    - **Deer** (`entities/animal.gd`, `sim/fauna_system.gd`): 16 on the map in 4 groups, only on forest floor. They graze, wander a few tiles about every half hour, and run 20 tiles (8 tiles/s) from anyone awake outdoors within `(8 − Stealth) × light`, or when shot at; then stay alert half an hour. Wounds heal in a day. Spring births at 05:00: +25% a year spread over the 4 spring days, cap 24, none below 4. Arrows in a deer are its inventory (the ledger counts them).
+    - **Hunting** (`sim/hunting.gd`, the `hunt` action): close in to 10 tiles, draw (1.2 s × (1 − 0.025 × Archery)), shoot by GDD §36 (C2 damage factors; half damage at 40 tiles). Half the arrows break; the rest land by the deer or stay in it. The kill leaves a carcass where it fell: the hunter's with the licence, else the lord's plus a poaching crime with witnesses (`Ownership.check_right`).
+    - **The hunter** (`TradeJobs.Hunter`): hunts while the plan's agenda says so (herd > 10 and venison held below target, `HouseholdPlanner.venison_held`), in daylight with 3 h of work left, no meat waiting and 9 firewood at home; carries the carcass to the block, butchers, smokes 3 loads at once (the smokehouse now takes up to 4 loads: `WorkstationDef.batch_loads`), takes the 3 kg left home where the cook roasts it at once (`Cook` roasts raw venison first); picks up arrows; buys arrows at the woodward's counter below 12. His Strength is at least 6 (a carcass with his bow).
+    - **Also**: the woodward makes arrows (stock space 16, at the workbench, puts the knife back after). Ready food is bread or smoked venison, whichever is cheaper a meal on the household's board, venison only if some was left unsold there yesterday or a shop has it (`HouseholdPlanner.ready_food_to_buy`).
+    - **Results** (60 days, dry spells on): 14, 24, 12, 15 of 36 alive (before 6d: 13, 9, 9, 9). The herd ends at 21–24; 6–7 deer killed in 60 days (about 1.7 a year, against the GDD's ~4); 220–260 meals of venison eaten; the hunter is alive at day 60 on all four seeds. The 16-day run: 36/36 alive, 1 deer killed.
+    - **Venison barely sells in a normal year**: bread is cheaper a meal than smoked venison at its cost floor (about 2.26f/kg, 1.13f a meal), and the carter never brings any to town because town households only bid for it once it's on their board. The hunter feeds himself, but his coin runs down (to 1–25f by day 60).
+    - **Starting values not yet confirmed**: the smokehouse's 4 loads; wander chance and radius, the 20-tile run and the half-hour alert; wounds healing in a day; NPCs shooting from 10 tiles and not below sky light 0.5; half damage at 40 tiles; the hunter's firewood rule; the woodward's 16 arrows and the hunter's 12/20.
+- 209 tests pass. Twin runs are clean.
 - **Open**: the food margin. Before 6b:
   - Without dry-spell losses, the 60-day run (seed 1) still ends with 30 of 36 alive, as before 6a: the hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
   - With them, the region has no spare grain: 60 days end with 7 (seed 1, a 30% year), 26 (seed 2, 6–8% losses), 12 (seed 3) and 15 (seed 4) of 36 alive. The market works (grain bids reach 3–4f/kg); there is simply no grain left before harvest.
@@ -80,4 +89,5 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
   - Town bread runs dearer (2–2.7f around days 8–14, before 1.6–1.8f) because it can't pile up.
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 - **Pending questions from 6c**: what darkness should do to work (in winter about a third of outdoor time is in the dark, mostly walking: about 14 h of actual work in the dark over the 4 winter days, seed 1); whether NPCs should light torches out after dark; the light starting values above.
+- **Pending question from 6d**: who buys venison. The GDD's tables have the manor, the inn, the hamlet farmer and the woodward buying it and §32 counts ~120 meals a year from it, but the planner buys food as the cheapest meal, so venison only sells when bread is dear. Options offered: a regular meat share for the households that buy it (recommended), venison as a comfort, or keep it as the dear-year substitute (and let the carter carry it on known prices).
 - **Pending question to the user**: how to give the region room for bad years (park the dry-spell loss until a food-margin pass after hunting, a normal-year surplus now, or milder dry spells), and whether the rain chances are right. From 6b: whether bread should keep longer than 3 days or bakers should bake closer to sales, and whether pottage should keep overnight (or come in 1-meal batches).

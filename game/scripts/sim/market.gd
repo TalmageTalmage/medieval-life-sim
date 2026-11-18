@@ -190,6 +190,15 @@ func unsold_ask(settlement: String, owner: String, item_id: String) -> float:
 
 
 ## Items with sell offers on a board right now.
+## Whether anyone's ask for an item went unsold on the board at the last dawn.
+func left_unsold(settlement: String, item_id: String) -> bool:
+	var unsold: Dictionary = boards.get(settlement, {}).get("unsold", {})
+	for k: String in unsold:
+		if k.get_slice("|", 1) == item_id:
+			return true
+	return false
+
+
 func offered_items(settlement: String) -> Dictionary:
 	var out := {}
 	for order in orders(settlement):

@@ -1,5 +1,5 @@
 extends RefCounted
-## Household chores any adult can do: cooking pottage, fetching water, bringing
+## Household chores any adult can do: cooking pottage (and roasting raw venison), fetching water, bringing
 ## grain home from the lord's barn, keeping the hearth going, gathering deadwood,
 ## and resting when there's nothing to do.
 
@@ -14,12 +14,7 @@ class Cook extends JobGiver:
 		return "cook"
 
 	func offer(ctx: AIContext) -> Dictionary:
-		if not ctx.is_adult() or not ctx.has_home():
-			return {}
-		# For the members who would eat now, not a pot kept ready: pottage keeps 12 hours.
-		var wanted := float(ctx.eaters_now())
-		var meals := ctx.ready_meals()
-		if meals >= wanted or not ctx.is_free("cook:%d" % ctx.household.id):
+		if not ctx.is_adult() or not ctx.has_home() or not ctx.is_free("cook:%d" % ctx.household.id):
 			return {}
 		var hearth: Station = null
 		for s in ctx.home_stations("hearth"):
@@ -27,6 +22,16 @@ class Cook extends JobGiver:
 				hearth = s
 				break
 		if hearth == null:
+			return {}
+		# Raw venison keeps a day and roast venison two: it's roasted as soon as it's home.
+		var raw_kg := ctx.home_count("venison_raw") / 1000
+		if raw_kg > 0:
+			return job(72.0, "cook:%d" % ctx.household.id, [JobScripts.go(hearth.tile),
+				{"type": "work", "recipe": "roast_venison", "station": hearth.id, "count": raw_kg}])
+		# For the members who would eat now, not a pot kept ready: pottage keeps 12 hours.
+		var wanted := float(ctx.eaters_now())
+		var meals := ctx.ready_meals()
+		if meals >= wanted:
 			return {}
 		var batches := mini(ceili((wanted - meals) / 2.0), mini(ctx.home_count("grain") / 1000, ctx.home_count("water")))
 		if batches <= 0:

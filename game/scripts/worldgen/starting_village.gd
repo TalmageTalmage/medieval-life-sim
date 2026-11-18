@@ -3,7 +3,7 @@ extends RefCounted
 ## Builds the Phase 1 starting state on a new world (GDD §22-26): the Barony of
 ## Hale, its households in their cottages, the lord's barns and bakehouses, the
 ## smithy, inn and manor, the commons, the woodward's and hunter's yards, field
-## strips, the lord's forest (250 mature trees), rights and licences, and every
+## strips, the lord's forest (250 mature trees) and its 16 deer, rights and licences, and every
 ## household's starting stores. It is day 1 of spring: last year's harvest is in
 ## store and the fields are ploughed but not yet sown. People are added in step 4b.
 ##
@@ -112,6 +112,7 @@ static func build(world: WorldState) -> Dictionary:
 	_fields(world, plan.hamlet_field, [[h["h_farmer"], 260]])
 	_fields(world, plan.town_field, [[h["t_farm_a"], 174], [h["t_farm_b"], 173], [h["t_farm_c"], 173]])
 	_plant_forest(world)
+	FaunaSystem.release_herd(world, "deer")  # the lord's deer (GDD §31)
 	_stock_everyone(world, h, hamlet_barn, town_barn, hamlet_well, town_well, forge, block)
 	return h
 

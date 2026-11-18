@@ -648,7 +648,7 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 | Threshing floor | each settlement's commons | threshing |
 | Lord's barn | hamlet (reeve) and manor (steward) | grain storage, separate stacks per owner |
 | Sawpit, workbench, chopping block, charcoal clamp | woodward's yard | planks, small wooden goods, firewood, charcoal |
-| Smokehouse, butchering block | hunter | venison |
+| Smokehouse, butchering block | hunter | venison; the smokehouse takes up to 4 loads at once (a deer's worth) |
 | Forge + anvil | smithy | tools, repairs; light (3) |
 | Inn kitchen + beds | inn | meals, lodging |
 | Well | each settlement's commons | water |
@@ -680,11 +680,11 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Bake bread | oven | 4 dough + 2 firewood | — | Cooking | 45 min | 8 loaves |
 | Cook pottage | lit hearth | 1 kg grain + 1 water | — | Cooking | 30 min | 2 pottage |
 | Roast venison | lit hearth | 1 kg raw venison | — | Cooking | 20 min | 2 roast venison |
-| Smoke venison | smokehouse | 4 kg venison + 2 firewood | — | Cooking | 6 h (unattended) | 4 kg smoked |
+| Smoke venison | smokehouse | 4 kg venison + 2 firewood per load, up to 4 loads at once | — | Cooking | 20 min a load, then 6 h (unattended) after the last | 4 kg smoked a load |
 | Salt venison | any table | 4 kg venison + 1 kg salt | knife | Cooking | 30 min | 4 kg salted |
 | Butcher deer | butchering block | 1 carcass | knife | Hunting | 40 min | 15 kg venison + 1 hide + 2 bone |
 | Draw water | well, stream | — | bucket | — | 2 min | 1 water |
-| Hunt deer | lord's forest (licence) | arrows | bow | Hunting, Archery | — | 1 carcass |
+| Hunt deer | lord's forest (licence) | arrows | bow | Hunting, Archery | stalk, then a shot every draw (§36) | 1 carcass where it falls |
 | Bandage | anywhere | 1 linen strips | — | Medicine | 5 min | stops bleeding |
 
 **Hearth fuel**: 1 firewood every 8 hours, or every 4 hours in winter; from 21:00 to 05:00 the fire is banked and burns half as fast, so a hearth uses 2.5 bundles a day (5 in winter).
@@ -710,8 +710,22 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 
 **Deer**
 - **Population**: 16, with a capacity of 24 and +25% net growth a year. Below 4, there are no births.
+  - **At the start**: 4 groups of 4, at random spots in the forest between the hamlet and the town.
+  - **Births**: on each spring day at 05:00 the herd grows by a quarter of its size a year spread over the season's 4 days (16 deer: 1 a day), never above 24. A fawn is born beside a deer of the herd and counts as a deer at once (Phase 1 doesn't age animals).
+- **Where**: deer only ever stand on forest floor.
+- **Grazing**: a deer mostly stands; about every half hour it walks up to 6 tiles to another spot, at 2 tiles a second.
 - **Behavior**: deer flee people within `(8 − Stealth)` tiles × light, at 8 tiles per second.
-- **The hunter's planner**: hunts while the herd is above 10.
+  - **Who**: anyone awake outdoors. The light is where the person stands, so a torch makes them easy to notice.
+  - **Running**: 20 tiles straight away from them, turning if the forest ends that way. Being shot at, hit or not, does the same.
+  - **Afterwards**: the deer stays alert for half an hour and doesn't wander off grazing.
+- **Wounds**: a wounded deer gets its health back over a day.
+- **Ownership**: the deer are the lord's, as the forest is. A deer killed with the hunting licence is the hunter's; without it, the carcass stays the lord's and it's poaching (§37).
+- **The hunter's planner**: hunts while the herd is above 10, and only while his venison (smoked, salted, raw, in the smokehouse, and any carcass) is below its target.
+- **The hunter's day**:
+  - **Hunting**: in daylight, with at least 3 hours of his work day left, no meat still waiting, and the firewood to smoke a deer at home (6 beyond the 3 kept for his hearth; otherwise he gathers deadwood first). He goes after the nearest deer and gives up after 4 hours or at the end of his work day.
+  - **After the kill**: he carries the carcass (40 kg) to his butchering block, butchers it, and smokes the venison in 3 loads at once, bringing the firewood from home. The 3 kg left over, less than a load, goes home and is roasted at once (raw venison keeps a day, roast two). The smoked venison goes home to his shop.
+  - **Arrows**: he picks up those that can be found again, and buys arrows at the woodward's counter when he's down to 12 (up to 20). The woodward keeps up to 16 arrows, made at his workbench.
+  - **His Strength**: at least 6, so he can carry a carcass with his bow and arrows.
 
 **The mule**: grazes from spring to autumn and eats 3 straw a day in winter.
 
@@ -768,7 +782,8 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Goods that spoil**: with no history yet, a single lot; after that, the stock space less what spoiled on the household in the last 3 days (never below a lot).
   - **Buyers**: it fills that space while it has seen bids for the good on a board it knows in the last 3 days, and otherwise keeps a single lot.
 - **What it buys**:
-  - **Food**: households that don't farm or bake buy bread for about half their meals and grain to cook for the rest; farm households and bakers buy grain; anyone rationing fuel buys bread.
+  - **Food**: households that don't farm or bake buy ready food for about half their meals and grain to cook for the rest; farm households and bakers buy grain; anyone rationing fuel buys ready food.
+  - **Ready food**: bread, or smoked venison when it's cheaper a meal at the household's board and some is to be had in the settlement (left unsold on its board the dawn before, or in a shop). The hunter doesn't buy his own.
   - **Can't cook**: a household with food it can't cook (under a day of fuel and less than a day of ready food) also bids for a day's bread.
 - **Short of coin**: a household that can't pay its urgent bid for a whole lot bids all it has for one lot, down to 0.75× the reference price.
 - **Where to buy**:
@@ -837,11 +852,15 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Buying**: buy retail at shop counters, and buy or sell bulk lots on either board.
   - **Market day**: rent a stall to sell retail.
   - **Services**: buy them (milling, oven use, meals, a bed, a ride, freight, repairs).
-- **Hunt**: with a bow, hold to draw and release.
-  - **Hit chance**: `50% + 3% × Archery` within 10 tiles, −2% per tile beyond 10, ×0.5 when light is below 0.3, and −15% against a moving target.
+- **Hunt**: with a bow, hold to draw and release. NPCs use the same rules (§31).
+  - **Drawing**: 1.2 s × (1 − 0.025 × Archery).
+  - **Hit chance**: `50% + 3% × Archery` within 10 tiles, −2% per tile beyond 10, ×0.5 when light is below 0.3, and −15% against a moving target (5% to 95%).
   - **Vital hits**: chance `20% + 2% × Archery`, ×1.5 damage.
-  - **Damage**: 22 × skill and strength factors.
-  - **Deer**: 50 HP.
+  - **Damage**: 22 × skill and strength factors (§C2: `(0.7 + 0.03 × Archery) × (0.8 + 0.04 × Strength)`). Full damage to 20 tiles, falling to half at the bow's 40-tile reach.
+  - **Deer**: 50 HP. Every shot startles the deer and it runs.
+  - **Arrows**: half of those shot break or are lost. The rest can be picked up: by the deer for a miss, or with the carcass for a hit. Arrows in a deer that gets away stay in it.
+  - **NPC hunters**: close in to 10 tiles and shoot while the deer isn't running; when it runs, they follow to where it stops. They don't hunt when the sky light is below 0.5 and stop when it falls below 0.3.
+  - **Skill**: Archery grows with each shot, Hunting with the hours of a hunt that ends in a kill.
   - **Licence**: hunting without the licence is poaching.
 - **Ways for the lodger to earn**:
   - **Small-scale trading** between the hamlet and the town, on foot or by cart.

@@ -49,6 +49,8 @@ var trees: Dictionary = {}  # tile -> {"stage": "mature" | "sapling", "since": d
 var deadwood: Dictionary = {}  # tile -> bundles lying there
 var crops: Dictionary = {}  # tile -> {"plant": id, "sown_day": int, "owner": String, "yield": 0-1 (if hurt)}
 var fields: Dictionary = {}  # tile -> owner key of the field strip
+## Wild animals on the map (the lord's deer): animal id -> Animal (see FaunaSystem).
+var animals: Dictionary = {}
 ## Recent happenings other systems react to (crimes, with their witnesses, now; fires and deaths
 ## later). Newest last.
 var events: Array[Dictionary] = []
@@ -57,6 +59,9 @@ const MAX_EVENTS := 500
 var _systems: Array[Dictionary] = []  # {"system": SimSystem, "period": int, "offset": int}
 var _people_ids_cache: Array[int] = []
 var _people_ids_dirty := true
+var _animal_ids_cache: Array[int] = []
+var _animal_list_cache: Array[Animal] = []
+var _animal_ids_dirty := true
 ## The utility AI, kept for its dev statistics.
 var ai: AISystem
 var _station_at: Dictionary = {}  # tile -> station id
@@ -87,6 +92,7 @@ func _init(seed_value: int) -> void:
 	add_system(ai, AISystem.PERIOD_TICKS)
 	add_system(JobSystem.new(), 1)
 	add_system(CartSystem.new(), 1)
+	add_system(FaunaSystem.new(), 1)
 	add_system(NeedsSystem.new(), NeedsSystem.PERIOD_TICKS)
 	add_system(StationSystem.new(), StationSystem.PERIOD_TICKS)
 	add_system(FloraSystem.new(), SimClock.TICKS_PER_HOUR)
@@ -352,6 +358,54 @@ func people_ids() -> Array[int]:
 	return _people_ids_cache
 
 
+## Puts an animal of a kind on a tile, at full health.
+func add_animal(def_id: String, tile: Vector2i) -> Animal:
+	var a := Animal.new()
+	a.id = ids.next("animal")
+	a.def_id = def_id
+	a.tile = tile
+	a.move_next = tile
+	a.hp = float(content.animal(def_id).hp)
+	animals[a.id] = a
+	_animal_ids_dirty = true
+	return a
+
+
+## Takes an animal off the map (killed). Anything lodged in it must be moved off first.
+func remove_animal(a: Animal) -> void:
+	animals.erase(a.id)
+	_animal_ids_dirty = true
+
+
+## Animal ids in ascending order (don't modify the returned array).
+func animal_ids() -> Array[int]:
+	if _animal_ids_dirty:
+		_animal_ids_cache = []
+		for animal_id in animals:
+			_animal_ids_cache.append(animal_id)
+		_animal_ids_cache.sort()
+		_animal_list_cache = []
+		for animal_id in _animal_ids_cache:
+			_animal_list_cache.append(animals[animal_id])
+		_animal_ids_dirty = false
+	return _animal_ids_cache
+
+
+## The animals in id order (don't modify the returned array).
+func animal_list() -> Array[Animal]:
+	animal_ids()
+	return _animal_list_cache
+
+
+## The living animals of one kind, in id order.
+func herd(def_id: String) -> Array[Animal]:
+	var out: Array[Animal] = []
+	for a in animal_list():
+		if a.def_id == def_id:
+			out.append(a)
+	return out
+
+
 func kill(pawn: Pawn, cause: String) -> void:
 	pawn.alive = false
 	pawn.asleep = false
@@ -433,6 +487,8 @@ func _count_items() -> Dictionary:
 		g.totals(totals)
 	for cart_id in carts:
 		(carts[cart_id] as Cart).inventory.totals(totals)
+	for animal_id in animal_ids():
+		(animals[animal_id] as Animal).inventory.totals(totals)
 	return totals
 
 
@@ -502,6 +558,9 @@ func get_hash_state() -> Dictionary:
 	var ground_state := {}
 	for tile in ground:
 		ground_state[tile] = (ground[tile] as Inventory).get_state()
+	var animals_state := {}
+	for animal_id in animals:
+		animals_state[animal_id] = (animals[animal_id] as Animal).get_state()
 	return {
 		"seed": world_seed,
 		"clock": clock.get_state(),
@@ -526,6 +585,7 @@ func get_hash_state() -> Dictionary:
 		"deadwood": deadwood,
 		"crops": crops,
 		"fields": fields,
+		"animals": animals_state,
 		"events": events,
 	}
 

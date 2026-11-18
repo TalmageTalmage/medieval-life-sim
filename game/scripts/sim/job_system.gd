@@ -35,6 +35,8 @@ extends SimSystem
 ##   {"type": "fuel", "station": id, "units": n}
 ##   {"type": "light_torch"}            light a torch at a lit hearth, oven or forge next to you (1 min)
 ##   {"type": "douse_torch"}            put out the torch in hand (what's left of it is lost)
+##   {"type": "hunt", "animal": id, "until": tick}   stalk an animal with a bow and shoot it
+##        until it's dead (see Hunting); gives up at "until", when the light goes or the arrows run out
 ##   {"type": "wait", "ticks": n}
 ## If an action can't be done, the rest of the queue is dropped and pawn.last_failure says why,
 ## unless the action is marked "optional": true, when it's just skipped.
@@ -204,6 +206,8 @@ func _step(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 		"douse_torch":
 			p.torch_until = 0
 			return DONE
+		"hunt":
+			return _hunt(world, p, a, tick)
 		"wait":
 			if not a.has("end_tick"):
 				_hold(p, a, tick, int(a["ticks"]))
@@ -321,7 +325,7 @@ static func check_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef) 
 			return "not at the %s" % def.display_name
 		if station.user_id != 0 and station.user_id != p.id:
 			return "the %s is in use" % def.display_name
-		if not station.batch.is_empty():
+		if not station.batch.is_empty() and not _adds_a_load(station, def, a, r):
 			return "the %s is still busy" % def.display_name
 		if r.needs_lit_station and not station.is_lit(def):
 			return "the %s isn't lit" % def.display_name
@@ -344,6 +348,13 @@ static func check_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef) 
 		if target == null or target.max_durability <= 0:
 			return "nothing to repair"
 	return ""
+
+
+## Whether a round of work adds a load to the batch the same action began at a station that
+## takes several (WorkstationDef.batch_loads).
+static func _adds_a_load(station: Station, def: WorkstationDef, a: Dictionary, r: RecipeDef) -> bool:
+	return a.get("loading", false) and str(station.batch.get("recipe", "")) == r.id \
+		and int(station.batch.get("loads", 1)) < def.batch_loads
 
 
 static func _check_site(world: WorldState, p: Pawn, r: RecipeDef, site: Vector2i) -> String:
@@ -480,7 +491,12 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 		p.gain_skill_xp(world.content.skill(r.skill), WorkRules.xp_for(r), r.difficulty, day,
 			p.trait_multiplier(world.content, "xp_mult"))
 	if r.wait_hours > 0.0 and station != null:
-		station.batch = {"recipe": r.id, "done_tick": tick + SimClock.hours_to_ticks(r.wait_hours), "owner": owner, "quality": quality}
+		# Another load into the batch this action began (the smokehouse takes several):
+		# the batch finishes wait_hours after the last one.
+		var loads := 1 if station.batch.is_empty() else int(station.batch.get("loads", 1)) + 1
+		station.batch = {"recipe": r.id, "done_tick": tick + SimClock.hours_to_ticks(r.wait_hours), "owner": owner,
+			"quality": quality, "loads": loads}
+		a["loading"] = true
 	else:
 		for item_id in outputs:
 			var q := quality if world.content.item(item_id).has_quality else ItemStack.NO_QUALITY
@@ -918,3 +934,67 @@ static func lit_fire_near(world: WorldState, tile: Vector2i) -> Station:
 			if def.light_radius > 0.0 and s.is_lit(def):
 				return s
 	return null
+
+
+# --- Hunting -----------------------------------------------------------------------------
+
+## The hunter closes in on the animal while it isn't running, to within Hunting.SHOT_RANGE
+## with a clear line, draws, and shoots (Hunting.shoot); a shot animal runs, and he follows
+## to where it stops. Done when it's dead (the carcass lies where it fell). Gives up at the
+## action's "until" tick, when the sky grows too dark to shoot, or with no arrows left.
+const HUNT_REPATH_TILES := 4.0
+
+
+func _hunt(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
+	var deer: Animal = world.animals.get(int(a["animal"]))
+	if deer == null:
+		return _fail(p, "the deer is gone")
+	var bow := _tool(p, "hunting_bow")
+	if bow == null:
+		return _fail(p, "needs a working hunting bow")
+	if not a.has("started"):
+		a["started"] = tick
+	if a.has("draw_end"):
+		if tick < int(a["draw_end"]):
+			return CONTINUE
+		a.erase("draw_end")
+		var shot := Hunting.shoot(world, p, deer, tick)
+		if shot.is_empty():
+			return _fail(p, "no arrows left")
+		bow.durability -= 1
+		a["shots"] = int(a.get("shots", 0)) + 1
+		if shot["killed"]:
+			var hours := float(tick - int(a["started"])) / SimClock.TICKS_PER_HOUR
+			p.gain_skill_xp(world.content.skill("hunting"), Hunting.HUNTING_XP_PER_HOUR * hours, 1.0,
+				world.clock.day_index(), p.trait_multiplier(world.content, "xp_mult"))
+			return DONE
+		return CONTINUE
+	if Hunting.arrow(world, p) == null:
+		return _fail(p, "no arrows left")
+	if tick >= int(a["until"]):
+		return _fail(p, "the deer got away")
+	if world.weather.sky_light(tick) < Hunting.DARK_BELOW:
+		return _fail(p, "too dark to hunt")
+	var d := Vector2(p.tile).distance_to(Vector2(deer.tile))
+	if deer.state != "flee" and d <= Hunting.SHOT_RANGE and Sight.clear_line(world, p.tile, deer.tile):
+		a.erase("walk")
+		p.move_progress = 0.0
+		var ticks := Hunting.draw_ticks(p.skill_level("archery"))
+		a["draw_end"] = tick + ticks
+		p.busy_until = tick + ticks
+		return CONTINUE
+	# Close in: on the deer, or on where it's running to.
+	var target := deer.tile
+	if deer.state == "flee" and not deer.path.is_empty():
+		target = deer.path[deer.path.size() - 1]
+	var walk: Dictionary = a.get("walk", {})
+	if walk.is_empty() or Vector2(walk["to"] as Vector2i).distance_to(Vector2(target)) > HUNT_REPATH_TILES:
+		walk = JobScripts.go(target)
+		a["walk"] = walk
+		p.move_progress = 0.0
+	var moved := _move(world, p, walk)
+	if moved == FAILED:
+		return FAILED
+	if moved == DONE:
+		a.erase("walk")
+	return CONTINUE

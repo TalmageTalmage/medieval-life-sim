@@ -54,6 +54,9 @@ class Woodward extends JobGiver:
 			return job(58.0, "ww:%d:charcoal_home" % hid, haul_home(ctx, clamp, "charcoal", 20))
 		if sawpit != null and sawpit.pile.count("plank", key) > 0 and ctx.is_free("ww:%d:planks_home" % hid):
 			return job(57.0, "ww:%d:planks_home" % hid, haul_home(ctx, sawpit, "plank", 6))
+		var workbench := ctx.home_station("workbench")
+		if workbench != null and workbench.pile.count("arrow", key) > 0 and ctx.is_free("ww:%d:arrows_home" % hid):
+			return job(57.0, "ww:%d:arrows_home" % hid, haul_home(ctx, workbench, "arrow", workbench.pile.count("arrow", key)))
 		if block_firewood > 0 and ctx.is_free("ww:%d:firewood_home" % hid):
 			var n := mini(block_firewood, floori(ctx.room_kg() / 5.0))
 			if n > 0:
@@ -86,6 +89,21 @@ class Woodward extends JobGiver:
 			return job(ctx.boosted(52.0, "make", "plank"), "ww:%d:saw" % hid, [JobScripts.go(block.tile),
 				JobScripts.take("station:%d" % block.id, "log", 1),
 				JobScripts.go(sawpit.tile), {"type": "work", "recipe": "saw_planks", "station": sawpit.id}])
+		var arrows := HouseholdPlanner.trade_stock(ctx.world, ctx.household, "arrow")
+		var bench := ctx.home_station("workbench")
+		if bench != null and arrows < ctx.target("arrow", 0) and ctx.home_count("plank") >= 1 and ctx.is_free("ww:%d:arrows" % hid):
+			var knife: Variant = ctx.fetch_tool("knife")
+			if knife != null:
+				var actions: Array = []
+				actions.append_array(knife)
+				actions.append(JobScripts.go(ctx.household.home_tile))
+				actions.append(JobScripts.take(home_ref(ctx), "plank", 1, key))
+				actions.append(JobScripts.go(bench.tile))
+				actions.append({"type": "work", "recipe": "make_arrows", "station": bench.id})
+				if not (knife as Array).is_empty():  # put the knife back: hands free for logs
+					actions.append(JobScripts.go(ctx.household.home_tile))
+					actions.append(JobScripts.drop(home_ref(ctx), "knife"))
+				return job(ctx.boosted(51.0, "make", "arrow"), "ww:%d:arrows" % hid, actions)
 		var charcoal := HouseholdPlanner.trade_stock(ctx.world, ctx.household, "charcoal")
 		if clamp != null and clamp.batch.is_empty() and logs >= 4 and charcoal < ctx.target("charcoal", CHARCOAL_TARGET) \
 				and ctx.is_free("ww:%d:charcoal" % hid):
@@ -331,3 +349,175 @@ class Innkeeper extends JobGiver:
 			return {}
 		return job(ctx.boosted(56.0, "make", "pottage"), "inn:%d:cook" % ctx.household.id, [JobScripts.go(hearth.tile),
 			{"type": "work", "recipe": "cook_pottage", "station": hearth.id, "count": batches}])
+
+
+## The hunter (GDD §23, §30-31). With the lord's licence he hunts the deer while his plan
+## says so (the herd above 10 and his venison below its target), carries the carcass from
+## where it fell to his butchering block, butchers it, and smokes the venison: the smokehouse
+## takes a whole deer's worth at once (4 loads of 4 kg, 2 firewood each, from home). The rest,
+## less than a load, goes home to be roasted, and the smoked venison goes home to his shop.
+## He picks up arrows that can be found again. A hunt starts only in daylight with a few hours
+## of the work day left, with no meat still waiting, and with the firewood to smoke a deer at
+## home (otherwise he gathers deadwood first); he gives it up after HUNT_HOURS or at the day's end.
+class Hunter extends JobGiver:
+	const CARCASS_KG := 40.0
+	const VENISON_LOAD_G := 4000
+	const SMOKE_FIREWOOD_PER_LOAD := 2
+	## Firewood left at home for the hearth when stocking the smokehouse.
+	const FIREWOOD_KEPT_HOME := 3
+	## A deer's venison is 3 loads for the smokehouse.
+	const FIREWOOD_TO_SMOKE_A_DEER := 6
+	const ARROWS_CARRIED := 20
+	const HUNT_HOURS := 4.0
+	const HUNT_MIN_HOURS_LEFT := 3.0
+	const HUNT_MIN_SKY := 0.5
+
+	func kind() -> String:
+		return "hunter"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_work_time() or not ctx.has_home() or ctx.household.role != "hunter":
+			return {}
+		var block := ctx.home_station("butchering_block")
+		var smokehouse := ctx.home_station("smokehouse")
+		if block == null:
+			return {}
+		var hid := ctx.household.id
+		var key := ctx.household.owner_key()
+		var home := home_ref(ctx)
+		var block_pile := "station:%d" % block.id
+		# A carcass at the block (or in his arms): butcher it, before it spoils (a day).
+		var carrying := ctx.pawn.inventory.count("deer_carcass", key)
+		if (block.pile.count("deer_carcass", key) > 0 or carrying > 0) and ctx.is_free("hunter:%d:butcher" % hid):
+			var knife: Variant = ctx.fetch_tool("knife")
+			if knife != null:
+				var actions: Array = []
+				actions.append(JobScripts.go(block.tile))
+				if carrying > 0:
+					actions.append(JobScripts.drop(block_pile, "deer_carcass"))
+				actions.append_array(knife)
+				if not (knife as Array).is_empty():
+					actions.append(JobScripts.go(block.tile))
+				actions.append({"type": "work", "recipe": "butcher_deer", "station": block.id})
+				return job(58.0, "hunter:%d:butcher" % hid, actions)
+		# A carcass where it fell: carry it to the block (with his hands free of anything else).
+		var fallen := _nearest_on_ground(ctx, "deer_carcass")
+		if fallen.x >= 0 and ctx.is_free("hunter:%d:carcass" % hid):
+			var actions: Array = []
+			if ctx.room_kg() < CARCASS_KG:
+				actions.append(JobScripts.go(ctx.household.home_tile))
+				actions.append(JobScripts.stash(home))
+			var there := WorldState.ground_ref(fallen)
+			actions.append(JobScripts.go(fallen))
+			actions.append(JobScripts.take(there, "deer_carcass", 1, key))
+			var arrows := JobScripts.take(there, "arrow", 999, key)
+			arrows["optional"] = true
+			actions.append(arrows)
+			actions.append(JobScripts.go(block.tile))
+			actions.append(JobScripts.drop(block_pile, "deer_carcass"))
+			return job(58.0, "hunter:%d:carcass" % hid, actions)
+		# Smoked venison ready: home to the shop.
+		if smokehouse != null and smokehouse.pile.count("venison_smoked", key) > 0 and ctx.is_free("hunter:%d:smoked" % hid):
+			var n := mini(smokehouse.pile.count("venison_smoked", key), floori(ctx.room_kg() * 1000.0))
+			if n > 0:
+				return job(57.0, "hunter:%d:smoked" % hid, haul_home(ctx, smokehouse, "venison_smoked", n))
+		# Venison at the block: into the smokehouse, a load at a time, or home to roast.
+		var raw := block.pile.count("venison_raw", key)
+		if raw > 0 and ctx.is_free("hunter:%d:venison" % hid):
+			var smoke: Variant = _smoke(ctx, block, smokehouse, raw)
+			if smoke != null:
+				return job(57.0, "hunter:%d:venison" % hid, smoke)
+			var n := mini(raw, floori(ctx.room_kg() * 1000.0))
+			if n > 0:
+				return job(56.0, "hunter:%d:venison" % hid, haul_home(ctx, block, "venison_raw", n))
+		# Arrows that can be found again.
+		var arrows_at := _nearest_on_ground(ctx, "arrow")
+		if arrows_at.x >= 0 and ctx.is_free("hunter:%d:arrows" % hid):
+			return job(54.0, "hunter:%d:arrows" % hid, [JobScripts.go(arrows_at),
+				JobScripts.take(WorldState.ground_ref(arrows_at), "arrow", 999, key)])
+		# The hunt itself: while the morning's plan wants venison and none has come in since,
+		# with no meat still waiting to be dealt with, and firewood to smoke a deer.
+		if ctx.priority("hunt") <= 0.0 or not ctx.is_free("hunter:%d:hunt" % hid):
+			return {}
+		if HouseholdPlanner.trade_stock(ctx.world, ctx.household, "venison_raw") > 0 or fallen.x >= 0 \
+				or HouseholdPlanner.trade_stock(ctx.world, ctx.household, "deer_carcass") > 0:
+			return {}
+		var wanted: Dictionary = ctx.plan().get("hunt", {})
+		if HouseholdPlanner.venison_held(ctx.world, ctx.household) >= int(wanted.get("target_g", 0)):
+			return {}
+		var wood := ctx.home_count("firewood") + (smokehouse.pile.count("firewood", key) if smokehouse != null else 0)
+		if wood < FIREWOOD_KEPT_HOME + FIREWOOD_TO_SMOKE_A_DEER:
+			return {}  # firewood first (gathering deadwood), or the meat would spoil
+		var hours_left := minf(HUNT_HOURS, ctx.work_end() - ctx.hour)
+		if hours_left < HUNT_MIN_HOURS_LEFT or ctx.world.weather.sky_light(ctx.tick) < HUNT_MIN_SKY:
+			return {}
+		var deer := _nearest_deer(ctx)
+		if deer == null:
+			return {}
+		var bow: Variant = ctx.fetch_tool("hunting_bow")
+		if bow == null:
+			return {}
+		var actions: Array = []
+		actions.append_array(bow)
+		var carried := ctx.pawn.inventory.count("arrow", key)
+		if carried < ARROWS_CARRIED and ctx.home_count("arrow") > 0:
+			if (bow as Array).is_empty():
+				actions.append(JobScripts.go(ctx.household.home_tile))
+			actions.append(JobScripts.take(home, "arrow", ARROWS_CARRIED - carried, key))
+		elif carried <= 0:
+			return {}
+		actions.append({"type": "hunt", "animal": deer.id, "until": ctx.tick + SimClock.hours_to_ticks(hours_left)})
+		return job(ctx.boosted(52.0, "hunt"), "hunter:%d:hunt" % hid, actions)
+
+	## Actions to smoke the venison at the block (stocking the smokehouse with firewood from
+	## home first), or null if the smokehouse can't take a load now.
+	static func _smoke(ctx: AIContext, block: Station, smokehouse: Station, raw: int) -> Variant:
+		if smokehouse == null or not smokehouse.batch.is_empty() or smokehouse.user_id != 0:
+			return null
+		var key := ctx.household.owner_key()
+		var def := ctx.db.workstation(smokehouse.def_id)
+		var loads := mini(raw / VENISON_LOAD_G, def.batch_loads)
+		var wood_there := smokehouse.pile.count("firewood", key) + ctx.pawn.inventory.count("firewood", key)
+		var wood_home := maxi(ctx.home_count("firewood") - FIREWOOD_KEPT_HOME, 0)
+		var room := floori(ctx.room_kg() / ctx.db.item("firewood").weight_kg(1))
+		var fetch := clampi(loads * SMOKE_FIREWOOD_PER_LOAD - wood_there, 0, mini(wood_home, room))
+		loads = mini(loads, (wood_there + fetch) / SMOKE_FIREWOOD_PER_LOAD)
+		if loads <= 0:
+			return null
+		var pile := "station:%d" % smokehouse.id
+		var actions: Array = []
+		if fetch > 0:
+			actions.append(JobScripts.go(ctx.household.home_tile))
+			actions.append(JobScripts.take(home_ref(ctx), "firewood", fetch, key))
+			actions.append(JobScripts.go(smokehouse.tile))
+			actions.append(JobScripts.drop(pile, "firewood"))
+		actions.append(JobScripts.go(block.tile))
+		actions.append(JobScripts.take("station:%d" % block.id, "venison_raw", loads * VENISON_LOAD_G, key))
+		actions.append(JobScripts.go(smokehouse.tile))
+		actions.append({"type": "work", "recipe": "smoke_venison", "station": smokehouse.id, "count": loads})
+		return actions
+
+	## The nearest tile where the household's goods of a kind lie on the ground, or (-1, -1).
+	static func _nearest_on_ground(ctx: AIContext, item_id: String) -> Vector2i:
+		var key := ctx.household.owner_key()
+		var best := Vector2i(-1, -1)
+		var best_d := INF
+		for tile: Vector2i in ctx.world.ground:
+			if (ctx.world.ground[tile] as Inventory).count(item_id, key) <= 0:
+				continue
+			var d := Vector2(ctx.pawn.tile).distance_squared_to(Vector2(tile))
+			if d < best_d or (d == best_d and (tile.y < best.y or (tile.y == best.y and tile.x < best.x))):
+				best_d = d
+				best = tile
+		return best
+
+	## The nearest deer to the hunter (ties: the lower id), or null.
+	static func _nearest_deer(ctx: AIContext) -> Animal:
+		var best: Animal = null
+		var best_d := INF
+		for a in ctx.world.herd("deer"):
+			var d := Vector2(ctx.pawn.tile).distance_squared_to(Vector2(a.tile))
+			if d < best_d:
+				best_d = d
+				best = a
+		return best

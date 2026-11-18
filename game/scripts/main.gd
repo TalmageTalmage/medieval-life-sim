@@ -220,6 +220,8 @@ func _describe_tile(tile: Vector2i) -> String:
 			out.append_array(_plan_text(h))
 	if world.trees.has(tile):
 		out.append("Tree (%s)" % world.trees[tile]["stage"])
+	if world.space_at(tile) == 0 and world.map.get_terrain(tile) == Terrain.FOREST:
+		out.append("The lord's forest: %d deer" % world.herd("deer").size())
 	if world.deadwood.has(tile):
 		out.append("Deadwood: %d bundles" % world.deadwood[tile])
 	if world.fields.has(tile):
@@ -239,7 +241,25 @@ func _describe_tile(tile: Vector2i) -> String:
 		var p: Pawn = world.people[pawn_id]
 		if p.tile == tile:
 			out.append(_describe_pawn(p))
+	for a in world.animal_list():
+		if absi(a.tile.x - tile.x) <= 1 and absi(a.tile.y - tile.y) <= 1:
+			out.append(_describe_animal(a))
 	return "\n".join(out)
+
+
+## A wild animal: what it's doing, its health, the herd, and how close an average person can come.
+func _describe_animal(a: Animal) -> String:
+	var def := world.content.animal(a.def_id)
+	var doing: String = {"graze": "grazing", "walk": "wandering", "flee": "running"}.get(a.state, a.state)
+	if a.state == "graze" and a.alert_until > world.clock.tick:
+		doing = "alert"
+	var line := "%s (%s's, one of %d): %s, %.0f/%d HP" % [def.display_name, world.ownership.owner_of(Hunting.FOREST),
+		world.herd(a.def_id).size(), doing, a.hp, def.hp]
+	if not a.inventory.stacks.is_empty():
+		line += ", with %s in it" % _stacks_text(a.inventory)
+	var light := Light.at(world, a.tile, world.clock.tick)
+	return line + "; runs from someone %.1f tiles away (Stealth 0), %.1f (Stealth 5)" % [
+		maxf(def.flee_distance, 0.0) * light, maxf(def.flee_distance - 5.0, 0.0) * light]
 
 
 ## The cart: where it is or is going, its next departure, who rides it and its load.
@@ -273,6 +293,10 @@ func _plan_text(h: Household) -> PackedStringArray:
 	out.append("  Plan (day %d): food %.1f days (%s ration, until day %d)   fuel %.1f days%s   coin %df, saving for %.0ff" % [
 		int(plan["day"]) + 1, food["days"], food["ration"], int(plan["day"]) + int(food["horizon_days"]) + 1,
 		fuel["days"], " (rationing)" if fuel["ration"] else "", coin["have"], coin["savings_target"]])
+	var hunt: Dictionary = plan.get("hunt", {})
+	if not hunt.is_empty():
+		out.append("  Hunting: the lord's herd %d (hunts above %d), venison %.1f of %.1f kg wanted" % [int(hunt["herd"]),
+			HouseholdPlanner.HUNT_ABOVE, int(hunt["venison_g"]) / 1000.0, int(hunt["target_g"]) / 1000.0])
 	var agenda := PackedStringArray()
 	for entry in plan["agenda"]:
 		agenda.append("%s %s %.0f%%" % [entry["task"], entry.get("item", ""), float(entry["priority"]) * 100.0])

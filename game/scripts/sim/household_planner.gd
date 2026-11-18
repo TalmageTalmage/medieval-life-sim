@@ -50,7 +50,7 @@ const RAW_MEAT_MEALS_PER_KG := 2.0
 ## Most of each good a trade keeps for sale (its stock space), in base units. Half of
 ## it is the guess at demand before the boards have any history.
 const STOCK_SPACE := {
-	"woodward": {"firewood": 400, "plank": 20, "charcoal": 30},
+	"woodward": {"firewood": 400, "plank": 20, "charcoal": 30, "arrow": 16},
 	"baker": {"bread": 24},
 	"hunter": {"venison_smoked": 10000},
 	"smith": {"axe": 2, "sickle": 2, "knife": 4},
@@ -64,9 +64,14 @@ const TRIP_MARKUP := 1.1
 const TRIP_GOODS := ["grain", "bread", "firewood"]
 ## The recipe that makes each good for sale.
 const MADE_BY := {"firewood": "split_firewood", "plank": "saw_planks", "charcoal": "burn_charcoal",
-	"bread": "bake_bread", "venison_smoked": "smoke_venison", "axe": "forge_axe", "sickle": "forge_sickle",
+	"bread": "bake_bread", "venison_smoked": "smoke_venison", "axe": "forge_axe", "sickle": "forge_sickle", "arrow": "make_arrows",
 	"knife": "forge_knives"}
 const READY_FOOD := ["pottage", "venison_roast", "bread", "venison_smoked", "venison_salted"]
+## The hunter hunts while the herd is above this (GDD §31).
+const HUNT_ABOVE := 10
+## Venison in a carcass, once butchered (butcher_deer), for the hunter's planning.
+const CARCASS_VENISON_G := 15000
+const VENISON_MEALS_PER_KG := 2.0
 
 
 func get_id() -> StringName:
@@ -263,7 +268,12 @@ static func settlement_barn(world: WorldState, settlement: String) -> Station:
 	return best
 
 
-## After the morning's matching, what to buy at shops: tools worn past repair, and
+## The hunter buys arrows at the woodward's counter when he's down to ARROWS_LOW.
+const ARROWS_LOW := 12
+const ARROWS_WANTED := 20
+
+
+## After the morning's matching, what to buy at shops: tools worn past repair, arrows, and
 ## food still wanted urgently that a shop in the settlement sells (at up to the bid
 ## x1.25), before anyone sets off for the other settlement. Worn tools still worth
 ## mending go to the smith instead.
@@ -289,6 +299,13 @@ static func plan_shopping(world: WorldState, h: Household) -> void:
 		if u < TRIP_URGENCY or open <= 0 or Shops.stock_in(world, h.settlement, item_id) <= 0:
 			continue
 		shopping.append({"item": item_id, "qty": open, "max": float(o["price"]) * Shops.RETAIL_MARKUP, "urgency": u})
+	if h.role == "hunter":
+		var arrows := 0
+		for inv in _household_inventories(world, h):
+			arrows += inv.count("arrow", key)
+		if arrows < ARROWS_LOW:
+			shopping.append({"item": "arrow", "qty": ARROWS_WANTED - arrows,
+				"max": world.price_of("arrow", h.settlement) * Shops.RETAIL_MARKUP * 1.2, "urgency": 0.0})
 	plan["shopping"] = shopping
 	plan["repairs"] = repairs
 
@@ -436,10 +453,40 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	var fuel_u: float = plan["fuel"]["urgency"]
 	if fuel_u > 0.0:
 		agenda.append({"task": "gather", "item": "firewood", "priority": fuel_u})
+	if h.role == "hunter":
+		_hunt_agenda(world, h, plan, agenda)
 	plan["agenda"] = agenda
 
 	plan["orders"] = _orders(world, h, plan, seed_g, need)
 	return plan
+
+
+## The hunter (GDD §31): he hunts while the lord's herd is above HUNT_ABOVE and his venison
+## (smoked, salted and raw, and any carcass waiting at his block) is below its target.
+static func _hunt_agenda(world: WorldState, h: Household, plan: Dictionary, agenda: Array) -> void:
+	var herd := world.herd("deer").size()
+	var target := int(plan["targets"].get("venison_smoked", 0))
+	var venison := venison_held(world, h)
+	plan["hunt"] = {"herd": herd, "venison_g": venison, "target_g": target}
+	if herd > HUNT_ABOVE and venison < target:
+		agenda.append({"task": "hunt", "priority": float(target - venison) / target})
+
+
+## The hunter's venison, in grams: smoked, salted and raw at home and on his stations, in
+## the smokehouse, and in any carcass at his block or lying where it fell.
+static func venison_held(world: WorldState, h: Household) -> int:
+	var key := h.owner_key()
+	var total := trade_stock(world, h, "venison_smoked") + trade_stock(world, h, "venison_salted") \
+		+ trade_stock(world, h, "venison_raw") + trade_stock(world, h, "deer_carcass") * CARCASS_VENISON_G
+	for s in world.stations_of("smokehouse"):
+		if s.household_id == h.id and not s.batch.is_empty():
+			var r := world.content.recipe(str(s.batch["recipe"]))
+			total += int(r.outputs.get("venison_smoked", 0)) * int(s.batch.get("loads", 1))
+	for tile: Vector2i in world.ground:
+		total += (world.ground[tile] as Inventory).count("deer_carcass", key) * CARCASS_VENISON_G
+	for pawn_id in h.member_ids:
+		total += (world.people[pawn_id] as Pawn).inventory.count("deer_carcass", key) * CARCASS_VENISON_G
+	return total
 
 
 ## How urgent a shortage is, from the days of supply left: 0 at 4 or more days, 1 at none.
@@ -581,6 +628,8 @@ static func own_use(plan: Dictionary, item_id: String) -> int:
 			return ceili(float(plan["fuel"]["daily"]) * FUEL_BUY_DAYS)
 		"bread":
 			return ceili(int(plan["members"]) * MEALS_PER_DAY * BUYER_FOOD_DAYS)
+		"venison_smoked":  # the hunter's own table: 2 days of meals, 2 meals to the kg
+			return ceili(int(plan["members"]) * MEALS_PER_DAY * BUYER_FOOD_DAYS / VENISON_MEALS_PER_KG * 1000.0)
 	return 0
 
 
@@ -705,7 +754,9 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 		var bread_meals := ceili(short_meals * bread_share)
 		var grain_meals := short_meals - bread_meals
 		if bread_meals > 0:
-			purse = _bid(world, h, buy, "bread", bread_meals, bid, purse)
+			var ready := ready_food_to_buy(world, h)
+			var qty := bread_meals if ready == "bread" else ceili(bread_meals / VENISON_MEALS_PER_KG) * 1000
+			purse = _bid(world, h, buy, ready, qty, bid, purse)
 		if grain_meals > 0.0:
 			purse = _bid(world, h, buy, "grain", ceili(grain_meals / GRAIN_MEALS_PER_KG) * 1000, bid, purse)
 	elif float(fuel["days"]) < 1.0 and h.role != "baker":
@@ -740,6 +791,27 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 		for item_id in CarterTrade.GOODS:
 			_ask(world, h, sell, item_id, CarterTrade.for_sale(world, h, item_id, plan))
 	return {"buy": buy, "sell": sell}
+
+
+## Ready food (the share of meals not cooked from grain) is bought as bread or as smoked
+## venison, whichever is cheaper a meal at the household's board, venison only while some
+## is to be had in its settlement: left unsold on the board yesterday, or in a shop. The
+## hunter doesn't buy his own.
+static func ready_food_to_buy(world: WorldState, h: Household) -> String:
+	if h.role == "hunter":
+		return "bread"
+	var bread := meal_price(world, "bread", h.settlement)
+	var venison := meal_price(world, "venison_smoked", h.settlement)
+	if venison < bread and (world.market.left_unsold(h.settlement, "venison_smoked")
+			or Shops.stock_in(world, h.settlement, "venison_smoked") > 0):
+		return "venison_smoked"
+	return "bread"
+
+
+## A meal's worth of a food at a board's reference price, in farthings.
+static func meal_price(world: WorldState, item_id: String, settlement: String) -> float:
+	var d := world.content.item(item_id)
+	return world.price_of(item_id, settlement) * d.units_per_display_unit() / d.meals
 
 
 ## What a trade buys to keep working toward its targets, beyond its own food and fuel:
