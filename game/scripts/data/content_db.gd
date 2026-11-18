@@ -20,6 +20,8 @@ var traits: Dictionary = {}  # id -> TraitDef
 var buildings: Dictionary = {}  # id -> BuildingDef
 ## Problems found while loading (bad files, duplicate ids, ids not matching file names).
 var load_errors := PackedStringArray()
+var _light_stations: Array[String] = []
+var _light_stations_known := false
 
 static var _shared: ContentDB = null
 
@@ -56,6 +58,7 @@ func add(def: Resource) -> void:
 		load_errors.append("duplicate %s id '%s'" % [def.get_script().get_global_name(), def_id])
 	else:
 		table[def_id] = def
+		_light_stations_known = false
 
 
 func item(item_id: String) -> ItemDef:
@@ -68,6 +71,17 @@ func recipe(recipe_id: String) -> RecipeDef:
 
 func workstation(station_id: String) -> WorkstationDef:
 	return workstations.get(station_id)
+
+
+## Workstations that give light while lit (hearth, oven, forge), sorted by id.
+func light_stations() -> Array[String]:
+	if not _light_stations_known:
+		_light_stations.clear()
+		for station_id in _sorted_keys(workstations):
+			if (workstations[station_id] as WorkstationDef).light_radius > 0.0:
+				_light_stations.append(station_id)
+		_light_stations_known = true
+	return _light_stations
 
 
 func plant(plant_id: String) -> PlantDef:

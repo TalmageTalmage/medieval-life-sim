@@ -49,7 +49,8 @@ var trees: Dictionary = {}  # tile -> {"stage": "mature" | "sapling", "since": d
 var deadwood: Dictionary = {}  # tile -> bundles lying there
 var crops: Dictionary = {}  # tile -> {"plant": id, "sown_day": int, "owner": String, "yield": 0-1 (if hurt)}
 var fields: Dictionary = {}  # tile -> owner key of the field strip
-## Recent happenings other systems react to (crimes now; fires, deaths later). Newest last.
+## Recent happenings other systems react to (crimes, with their witnesses, now; fires and deaths
+## later). Newest last.
 var events: Array[Dictionary] = []
 const MAX_EVENTS := 500
 
@@ -132,6 +133,11 @@ func add_building(def_id: String, position: Vector2i, rotated: bool, door_side: 
 
 func building_at(tile: Vector2i) -> Building:
 	return buildings.get(_building_at.get(tile, 0))
+
+
+## Which space a tile is in, for light and sight: the building's id, or 0 outdoors.
+func space_at(tile: Vector2i) -> int:
+	return _building_at.get(tile, 0)
 
 
 ## A walk from one tile to another, indoors or out: inside a building straight
@@ -280,6 +286,13 @@ func price_of(item_id: String, settlement: String = "") -> float:
 	if settlement != "" and market.has_board(settlement):
 		return market.ref_price(settlement, item_id)
 	return content.item(item_id).base_price_per_unit()
+
+
+## A crime, recorded with everyone who saw it happen (GDD §37: crimes are known only if
+## witnessed). Witnesses report it in Phase 1c.
+func record_crime(pawn: Pawn, crime: String, subject: String) -> void:
+	record_event({"type": "crime", "crime": crime, "pawn": pawn.id, "tile": pawn.tile, "subject": subject,
+		"witnesses": Sight.witnesses(self, pawn, pawn.tile)})
 
 
 func record_event(event: Dictionary) -> void:

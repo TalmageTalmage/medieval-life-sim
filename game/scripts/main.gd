@@ -25,8 +25,9 @@ var overlays: DevOverlays
 var objects: ObjectsLayer
 var camera: FreeCamera
 var hud: DevHud
-## Darkens the map by the sky light (light sources come in step 6c).
+## Darkens the map by the sky light; the firelight layer brightens what fires and torches light.
 var sky_tint: CanvasModulate
+var firelight: LightLayer
 var village: Dictionary = {}
 var watched: Pawn = null
 var following := true
@@ -93,6 +94,16 @@ func _ready() -> void:
 	sky_tint = CanvasModulate.new()
 	sky_tint.name = "SkyTint"
 	add_child(sky_tint)
+	# Firelight goes on its own layer (following the camera), so the sky's tint doesn't dim it.
+	var glow := CanvasLayer.new()
+	glow.name = "Firelight"
+	glow.layer = 1
+	glow.follow_viewport_enabled = true
+	add_child(glow)
+	firelight = LightLayer.new()
+	firelight.name = "LightLayer"
+	glow.add_child(firelight)
+	firelight.setup(world, origin, camera)
 
 	hud = DevHud.new()
 	add_child(hud)
@@ -178,6 +189,8 @@ func _status_text() -> String:
 ## What's on a tile, for the hover readout.
 func _describe_tile(tile: Vector2i) -> String:
 	var out := PackedStringArray()
+	if world.map.tile_in_bounds(tile):
+		out.append(Light.describe(world, tile, world.clock.tick))
 	var b := world.building_at(tile)
 	if b != null:
 		var bdef := world.content.building(b.def_id)
@@ -368,6 +381,8 @@ func _describe_pawn(p: Pawn) -> String:
 			doing += " (%d min left)" % roundi((int(a["end_tick"]) - world.clock.tick) * SimClock.GAME_SECONDS_PER_TICK / 60.0)
 		doing += ", %d more queued" % (p.actions.size() - 1)
 	var text := "%s: %s   hunger %.0f  rest %.0f   carrying %s" % [p.full_name(), doing, p.hunger, p.rest, _stacks_text(p.inventory)]
+	if p.has_lit_torch(world.clock.tick):
+		text += "   with a lit torch (%d min left)" % roundi((p.torch_until - world.clock.tick) * SimClock.GAME_SECONDS_PER_TICK / 60.0)
 	if p.last_failure != "":
 		text += "\n  last problem: " + p.last_failure
 	return text

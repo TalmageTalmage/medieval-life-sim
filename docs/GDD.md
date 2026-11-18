@@ -62,9 +62,12 @@ Roughly 1300–1450, Europe-inspired, low-fantasy, with no magic. The technology
 ## 4. Day, night and light
 - **Daylight**: spring 12 h, summer 15 h, autumn 12 h, winter 9 h. Dawn and dusk each last an hour.
 - **Light level** (0–1) is computed per tile:
-  - **Sky**: day 1.0, overcast 0.7, dusk 0.5, moonlit night 0.25, moonless 0.1.
-  - **Light sources**: hearths, ovens, forges, torches and fires add light that fades with distance.
-- **Sight**: `(8 + Perception) × light at the target` tiles, minimum 2. Anyone carrying a torch can be seen from twice as far.
+  - **Sky**: day 1.0, overcast 0.7, dusk 0.5, moonlit night 0.25, moonless 0.1. Indoors gets half the sky's light, through the door and small windows.
+  - **Light sources**: hearths, ovens, forges, torches and fires add light that fades evenly, from full at the source to nothing at its radius. Light adds up, to at most 1.
+  - **Walls stop light**: a fire indoors lights only its own building, and outdoors a building casts a shadow.
+- **Sight**: `(8 + Perception) × light at the target` tiles, minimum 2, in a straight line. Anyone carrying a torch can be seen from twice as far.
+  - **Who sees**: only the living and awake.
+  - **Walls block sight** as they block light: someone indoors is seen only by those in the same building, and outdoors a building between two people hides them from each other.
 - **Darkness**: stealth works better in the dark, while work and aiming get harder. NPCs sleep at night, so there are few witnesses.
 
 ## 5. World
@@ -445,7 +448,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 - **Materials**: roofs are thatch everywhere except the manor (slate). Walls are timber, except the bakehouses, the smithy and the manor (stone).
 - **Buildings** (compact footprints; 1 tile = 1.5 m): cottage and shop 5×3 tiles (7.5×4.5 m), bakehouse 4×3, smithy 4×4, inn 7×5, barn 8×5, manor house 9×6, smokehouse 2×2.
   - **Walls** run along the edges of the footprint, so every footprint tile is floor. Each building has **one door**; people go in and out only through it.
-  - **Walls block movement**, and from step 6 also sight: a theft indoors is seen only by those inside.
+  - **Walls block movement, light and sight**: a theft indoors is seen only by those inside (§4).
   - **Homes** hold the household's hearth (two in the manor), its stores, a table and beds (each sleeps two). The barns, bakehouses (oven and quern), smithy (forge) and smokehouse hold their workstations. Threshing floors, wells, the market cross and square, and the woodward's sawpit, workbench, chopping block and charcoal clamp are in the open.
 - **Scale**: a person is about 0.5 m across and 1.7 m tall: a third of a tile wide.
 
@@ -849,7 +852,8 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 ## 37. Theft and witnesses (Phase 1)
 - **Theft**: taking something whose owner isn't you, when you hold no use right to it. Felling the lord's trees or hunting his deer without a licence counts.
 - **Witnesses**:
-  - **Who**: any awake person who can see you under the light rules and can infer the owner.
+  - **Who**: any awake person who can see you under the light rules (§4) and can infer the owner. In Phase 1 every resident can infer the owner.
+  - **When**: who saw it is settled the moment the deed is done, and kept with the record of the crime.
   - **Reporting**: a witness **reports to the reeve or the steward** the next time they meet. Full rumor spread comes in Phase 2.
 - **Consequences**:
   - **Opinion**: the victim's opinion of you −40, each witness's −15.
@@ -880,6 +884,12 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Wind**: each day a direction (one of 8) and a strength (0–1), which bias how fire spreads.
 - **Moon**: each night is moonlit or moonless, at even odds (seeded). The night lasts until sunrise.
 - **Light sources** (radius in tiles): torch 5, hearth 4, burning tile 4, oven and forge 3.
+  - **When**: a hearth gives light whenever it burns, banked or not; an oven or a forge only while it's in use; a torch while it's lit.
+  - **How much**: full at the source, fading evenly to nothing at the radius, so a hearth adds 0.5 two tiles away (§4).
+- **Torches**:
+  - **Lighting one**: at a lit hearth, oven or forge, with a torch you carry or one lying by the fire (or at home, in the stores). It takes a minute.
+  - **Burning**: lighting a torch uses it up. It burns in the hand for 2 hours. Putting it out early wastes the rest.
+  - **Who uses them**: the player, from Phase 1b. NPCs don't light torches for now.
 
 ## 39. Fire
 

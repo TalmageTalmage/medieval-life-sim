@@ -66,6 +66,7 @@ func _initialize() -> void:
 			all_days.append(entry["flows"])
 		var spoiled := _spoiled_text(worlds[0], all_days)
 		print("Spoiled in all: %s" % ("nothing" if spoiled == "" else spoiled))
+		print("Crimes: %s" % _crimes_text(worlds[0]))
 
 	if csv_path != "":
 		var file := FileAccess.open(csv_path, FileAccess.WRITE)
@@ -93,6 +94,22 @@ func _make_world(seed_value: int, churn: bool, empty: bool) -> WorldState:
 	if churn:
 		world.add_system(TileChurnSystem.new(), SimClock.TICKS_PER_HOUR)
 	return world
+
+
+## Crimes so far (the last 500 events) and how many anyone saw.
+func _crimes_text(world: WorldState) -> String:
+	var counts := {}
+	var seen := 0
+	var total := 0
+	for event in world.events:
+		if event["type"] == "crime":
+			total += 1
+			counts[event["crime"]] = int(counts.get(event["crime"], 0)) + 1
+			if not (event.get("witnesses", []) as Array).is_empty():
+				seen += 1
+	if total == 0:
+		return "none"
+	return "%s; %d of %d witnessed" % [_top(counts, 5), seen, total]
 
 
 ## "name x count" for the largest entries of a count table.
