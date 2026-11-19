@@ -36,6 +36,7 @@ const HELP := {
 	"kill": "kill <who>: they die (cause: dev)",
 	"heal": "heal <who>: hunger, rest and health back to 100",
 	"set": "set <who> hunger|rest|health <0-100>",
+	"overlay": "overlay <fertility|ownership|fire|light|paths|reputation|off>: show a map overlay (F4 steps through them)",
 	"hash": "hash: the world's state hash now",
 }
 
@@ -81,6 +82,10 @@ static func run(world: WorldState, line: String, context: Dictionary = {}) -> Di
 			return _heal(world, args, context, line)
 		"set":
 			return _set_need(world, args, context, line)
+		"overlay":
+			if args.size() != 1 or not MapOverlay.MODES.has(args[0].to_lower()):
+				return _usage("overlay")
+			return {"ok": true, "text": "Overlay: %s" % args[0].to_lower(), "ui": {"overlay": args[0].to_lower()}}
 		"hash":
 			return _ok("State hash %s at %s %s" % [StateHash.short(world.compute_hash()), world.clock.date_string(), world.clock.time_string()])
 	return _fail("No command '%s'. Type help for the list." % command)
@@ -349,7 +354,7 @@ static func _spawn(world: WorldState, args: PackedStringArray, context: Dictiona
 	world.create_items(inv, d.id, qty, str(target["owner"]), SPAWN_CAUSE)
 	_record(world, line)
 	return _ok("Spawned %s %s, owned by %s, in %s (ledger: %s)" % [d.format_quantity(qty), d.display_name.to_lower(),
-		_owner_name(world, str(target["owner"])), target["label"], SPAWN_CAUSE])
+		Inspector.owner_name(world, str(target["owner"])), target["label"], SPAWN_CAUSE])
 
 
 ## Where spawned goods go, and whose they are: {"inventory", "owner", "label"} or {"error"}.
@@ -473,11 +478,6 @@ static func _help(args: PackedStringArray) -> Dictionary:
 
 static func _usage(command: String) -> Dictionary:
 	return _fail("Usage: " + str(HELP[command]))
-
-
-static func _owner_name(world: WorldState, key: String) -> String:
-	var title := Inspector.title(world, Ownership.kind_of(key).replace("person", "pawn") + ":" + Ownership.id_of(key))
-	return key if title.contains(":") else title
 
 
 static func _item_ids(world: WorldState) -> PackedStringArray:

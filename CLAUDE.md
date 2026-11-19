@@ -45,7 +45,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 - **Other folders**:
   - `entities/` (people, households, stacks, stations, the cart, animals)
   - `data/`: Resource classes; the content itself is in `game/data/**/*.tres`.
-  - `dev/`: HUD, overlays, the firelight layer (`light_layer.gd`), ledger, hash; the inspector (`inspector.gd` builds the text with links, `inspector_panel.gd` shows it; `describe.gd` holds the hover text both use); the console (`console.gd`: the commands, testable headless; `console_panel.gd`: the panel).
+  - `dev/`: HUD, the firelight layer (`light_layer.gd`), ledger, hash; the map overlays (`map_overlay.gd`: each tile's colour per mode, testable headless; `overlays.gd` paints them); the inspector (`inspector.gd` builds the text with links, `inspector_panel.gd` shows it; `describe.gd` holds the hover text both use); the console (`console.gd`: the commands, testable headless; `console_panel.gd`: the panel).
   - `main.gd`: the game scene.
 - **Tests**: `game/tests/unit/*.gd` and `game/tests/headless_sim.gd`.
 
@@ -65,8 +65,8 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 
 ## Status (2026-11-19)
 - Phase 1a steps 1–7 are done: 6a weather and crops, 6b spoilage, 6c light and sight, 6d deer and hunting, the food-margin follow-ups (parts 1–3), 6e fire, and 7 saving and the starting state.
-- **Step 8 (dev tools)** is under way in four parts: **8a the inspector and 8b the console are done**; 8c the overlays and 8d the economy dashboard are next.
-- 269 tests pass. Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload.
+- **Step 8 (dev tools)** is under way in four parts: **8a the inspector, 8b the console and 8c the overlays are done**; 8d the economy dashboard is next.
+- 274 tests pass. Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload.
 - **Balance**: 60-day runs, seeds 1–8, end with 240 of 288 alive (248 with fires off). The first deaths are broke producers (smiths, bakers, town farm households); that and town firewood at its cap wait for the 1c balance pass. The winter check: seed kept in 30 of 32 farm-winters, but town households mostly lack their winter fuel (D22: left for 1c). Details in `docs/STATUS.md`.
 - **No open decisions**: D1–D23 are answered (`docs/DECISIONS.md`).
 - **Before starting a part**, read its section of `docs/STATUS.md` and any open decision it touches.

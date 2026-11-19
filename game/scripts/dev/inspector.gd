@@ -210,6 +210,16 @@ static func find_stack(world: WorldState, stack_id: int) -> Dictionary:
 	return {}
 
 
+## An owner key's name in plain words ("the Baxter household", "Barony of Hale", "commons of
+## Hamlet"), or the key itself.
+static func owner_name(world: WorldState, key: String) -> String:
+	var kind := Ownership.kind_of(key)
+	if kind == "commons" or kind == "residents":
+		return "%s of %s" % [kind, _settlement_name(Ownership.id_of(key))]
+	var found := title(world, kind.replace("person", "pawn") + ":" + Ownership.id_of(key))
+	return key if found.contains(":") else found
+
+
 ## Text with BBCode's brackets made literal.
 static func esc(text: String) -> String:
 	return text.replace("[", "[lb]")

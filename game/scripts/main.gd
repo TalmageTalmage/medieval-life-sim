@@ -13,6 +13,7 @@ extends Node
 ##   --watch=Name         follow one person (by given name) and show what they're doing; F3 toggles following
 ##   --hover=x,y          describe this tile as if the mouse were over it (for screenshots)
 ##   --inspect=what       open the inspector on a tile ("x,y") or a reference ("pawn:12", "item:grain"...)
+##   --overlay=mode       start with a map overlay: fertility, ownership, fire, light, paths, reputation
 ##   --console=a;b        run console commands at the start (e.g. "advance 2h;fire 40,110"), in order
 ##   --continue           go on with the seed's saved world instead of starting a new one
 ##                        (--advance-hours then runs it on from there)
@@ -144,8 +145,15 @@ func _ready() -> void:
 
 	overlays = DevOverlays.new()
 	overlays.name = "DevOverlays"
-	view.add_child(overlays)
-	overlays.setup(world.map, origin, streamer, camera)
+	# On a layer of its own that follows the camera, above the night's tint (sky_tint).
+	var overlay_layer := CanvasLayer.new()
+	overlay_layer.name = "DevOverlayLayer"
+	overlay_layer.layer = 2
+	overlay_layer.follow_viewport_enabled = true
+	add_child(overlay_layer)
+	overlay_layer.add_child(overlays)
+	overlays.setup(world, origin, streamer, camera)
+	overlays.set_mode(str(_args.get("overlay", "off")))
 
 	sky_tint = CanvasModulate.new()
 	sky_tint.name = "SkyTint"
@@ -203,6 +211,7 @@ func _process(delta: float) -> void:
 	overlays.hover_tile = _hover_tile
 	overlays.selected_area = inspector.selected_area()
 	camera.keys_enabled = not console.is_open()
+	hud.set_legend(MapOverlay.legend(world, overlays.mode, overlays.owners_on_view))
 	sky_tint.color = sky_color(world.weather.sky_light(world.clock.tick))
 	hud.set_status(_status_text())
 	_frames += 1
@@ -225,6 +234,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"sim_step", true):
 		runner.paused = true
 		runner.step_once()
+	elif event.is_action_pressed(&"overlay_next"):
+		overlays.set_mode(MapOverlay.next_mode(overlays.mode))
 	elif event.is_action_pressed(&"toggle_chunk_borders"):
 		overlays.show_chunk_borders = not overlays.show_chunk_borders
 	elif event.is_action_pressed(&"toggle_help"):
@@ -272,6 +283,8 @@ func _run_command(line: String) -> void:
 	if ui.has("speed"):
 		runner.set_speed_index(int(ui["speed"]))
 		runner.paused = false
+	if ui.has("overlay"):
+		overlays.set_mode(str(ui["overlay"]))
 	if ui.has("pause"):
 		runner.paused = not runner.paused
 		console.say("Paused" if runner.paused else "Running")

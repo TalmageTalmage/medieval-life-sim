@@ -3,8 +3,8 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-19)
-- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is done: 7a (saving and loading), 7b (the save in the game, dev snapshots) and 7c (the starting state checked; the winter check). Step 8 (dev tools) is under way in four parts: 8a the inspector and 8b the console are done; 8c the overlays and 8d the economy dashboard are next.
-- **Tests**: 269 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
+- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is done: 7a (saving and loading), 7b (the save in the game, dev snapshots) and 7c (the starting state checked; the winter check). Step 8 (dev tools) is under way in four parts: 8a the inspector, 8b the console and 8c the overlays are done; 8d the economy dashboard is next.
+- **Tests**: 274 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
 - **Balance** (60 days, seeds 1–8, `tests/headless_sim.gd`): 240 of 288 alive with fires, 248 with fires off. How it got there: 6d 116 → part 1 142 → part 2 144 → 2b 181 → 2c 210 → 2d 194 → 2e 212 → 2f 239 → part 3 248 → 6e1 (fire, no firefighting) 132 → 6e2 240. Runs swing by ±30 between builds, so compare totals over 8 seeds.
 - **Left for the 1c balance pass**: town households without their winter fuel at the start of winter (D22; the winter check in the survey is the measure); the first deaths are broke producers (smiths, bakers, town farm households, around days 33–45) while coin pools at the inn and the carter; town firewood sits at its 1.00f cap on every seed; the woodward's cottage burns most often and takes 190–350 firewood with it.
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage and coin in one report. Run it before and after any change that touches food, prices or work.
@@ -19,6 +19,19 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 8c: the map overlays
+- **Code**: `dev/map_overlay.gd` (`MapOverlay.colors`: each tile's colour in a mode over an area, from the world, changing nothing; the legends); `dev/overlays.gd` paints them: each chunk on view into a 32x32 image (a pixel a tile) drawn skewed onto the diamond grid, repainted in turn within 8 ms a frame and again every half second; routes and reputation markers drawn over the top. The overlays moved to a canvas layer of their own above the night's tint. F4 steps through them, the console has `overlay <mode>`, `--overlay=mode` starts with one; the HUD shows a legend.
+- **The modes**:
+  - **Fertility**: Phase 1 has no soil fertility of its own (the GDD names "fertile plains" only), so this shows what the land gives: fields ploughed, growing (deeper as they grow), ripe, and red as a dry spell takes yield; the forest's trees, saplings and deadwood.
+  - **Ownership**: buildings, stations, fields (their holders) and the forest (the lord's), a colour per owner; the legend names the owners on view.
+  - **Fire**: burning (by intensity), burned out, soaked, and how readily everything else would burn.
+  - **Light**: light added by hearths, ovens, forges, fires and torches; the blue where it's too dark to work well (below 0.3).
+  - **Paths**: what can't be walked (water, walls), roads, rough ground (fields, forest), and the rest of every walk and the cart's route.
+  - **Reputation**: a marker on each person, red to green by their standing with their own faction.
+  - Provinces and the level of detail come with the phases that bring them.
+- **Cost**: 1-5 ms a chunk (fire is the dearest); a round over the 14 chunks on view at zoom 0.25 is about 70 ms, spread over frames.
+- **Tests** (`test_overlays.gd`, 5): every mode paints only its area, shows something round the hamlet, has a legend and changes nothing; ownership (homes, fields, the forest, colours stable and distinct); fertility through a crop's life and a dry spell; fire, light (lit hearths at night, the dark outside) and paths (water, walls, road); the console's `overlay`.
 
 ### 8b: the console, and D23
 - **Code**: `dev/console.gd` (`DevConsole.run`: one typed line in, `{"ok", "text", "ui"}` out, so every command is tested headless); `dev/console_panel.gd` (the panel: ` opens and closes it, Enter runs, Up and Down for earlier commands, Esc closes; the camera's keys are off while it's open). `--console="a;b"` runs commands at the start (and opens the panel).
