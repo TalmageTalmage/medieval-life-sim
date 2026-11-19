@@ -66,6 +66,8 @@ var events: Array[Dictionary] = []
 const MAX_EVENTS := 500
 ## Dev counters (work done in the dark, torches lit...), not part of the world's state.
 var stats: Dictionary = {}
+## What didn't fit when this world was loaded from a save (from_save_state); empty otherwise.
+var load_warnings := PackedStringArray()
 
 var _systems: Array[Dictionary] = []  # {"system": SimSystem, "period": int, "offset": int}
 var _people_ids_cache: Array[int] = []
@@ -136,17 +138,22 @@ func add_building(def_id: String, position: Vector2i, rotated: bool, door_side: 
 	b.rect = Rect2i(position, Vector2i(def.size.y, def.size.x) if rotated else def.size)
 	b.place_door(door_side)
 	b.household_id = household_id
+	_place_building(b)
+	ownership.set_owner(b.subject(), owner_key)
+	return b
+
+
+## Puts a building on its tiles (blocking them for the pathfinder).
+func _place_building(b: Building) -> void:
 	buildings[b.id] = b
 	for y in range(b.rect.position.y, b.rect.end.y):
 		for x in range(b.rect.position.x, b.rect.end.x):
 			var tile := Vector2i(x, y)
 			if _building_at.has(tile):
-				push_error("add_building: %s overlaps another building at %s" % [def_id, tile])
+				push_error("add_building: %s overlaps another building at %s" % [b.def_id, tile])
 			_building_at[tile] = b.id
 			if _pathfinder != null:
 				_pathfinder.set_blocked(tile, true)
-	ownership.set_owner(b.subject(), owner_key)
-	return b
 
 
 func building_at(tile: Vector2i) -> Building:
@@ -210,14 +217,18 @@ func add_station(def_id: String, tile: Vector2i, owner_key: String, household_id
 	s.def_id = def_id
 	s.tile = tile
 	s.household_id = household_id
-	stations[s.id] = s
-	_station_at[tile] = s.id
-	if not _stations_by_def.has(def_id):
-		var list: Array[Station] = []
-		_stations_by_def[def_id] = list
-	(_stations_by_def[def_id] as Array[Station]).append(s)
+	_place_station(s)
 	ownership.set_owner(s.subject(), owner_key)
 	return s
+
+
+func _place_station(s: Station) -> void:
+	stations[s.id] = s
+	_station_at[s.tile] = s.id
+	if not _stations_by_def.has(s.def_id):
+		var list: Array[Station] = []
+		_stations_by_def[s.def_id] = list
+	(_stations_by_def[s.def_id] as Array[Station]).append(s)
 
 
 func station_at(tile: Vector2i) -> Station:
@@ -612,6 +623,138 @@ func _carts_state() -> Dictionary:
 	var out := {}
 	for cart_id in carts:
 		out[cart_id] = (carts[cart_id] as Cart).get_state()
+	return out
+
+
+# --- Saving (see SaveManager) -----------------------------------------------------------
+
+## Everything a save holds: the hashed state, plus the dev records that aren't hashed
+## (the ledger's daily flows, the daily hashes, dev counters and AI statistics).
+func get_save_state() -> Dictionary:
+	var state := get_hash_state()
+	state["dev"] = {"ledger_history": ledger.history, "ledger_problems": ledger_problems,
+		"daily_hashes": daily_hashes, "stats": stats, "job_counts": ai.job_counts, "failure_counts": ai.failure_counts}
+	return state
+
+
+## A world rebuilt from get_save_state(). The world keeps the state's dictionaries and
+## arrays as its own, so pass a fresh copy (as bytes_to_var gives), never a live world's.
+## The map is generated again from the seed and only the changed tiles are put back.
+## `setup` (optional) is called with the new world before the state goes in: it adds any
+## systems the saved world ran beyond the game's own (a test's), in the same order.
+## Anything that didn't fit is listed in the world's load_warnings.
+static func from_save_state(state: Dictionary, setup: Callable = Callable()) -> WorldState:
+	var w := WorldState.new(int(state["seed"]))
+	if setup.is_valid():
+		setup.call(w)
+	w._load_state(state)
+	return w
+
+
+func _load_state(s: Dictionary) -> void:
+	clock.set_state(s["clock"])
+	rng.set_state(s["rng"])
+	weather.set_state(s["weather"])
+	map.set_modified_state(s["map"])
+	ledger.set_state(s["ledger"])
+	var systems: Dictionary = s["systems"]
+	var running := {}
+	for entry in _systems:
+		var system: SimSystem = entry["system"]
+		var system_id := String(system.get_id())
+		running[system_id] = true
+		if systems.has(system_id):
+			system.set_state(systems[system_id])
+		else:
+			load_warnings.append("the save has nothing for the %s system: it starts afresh" % system_id)
+	for system_id in systems:
+		if not running.has(system_id):
+			load_warnings.append("the save's %s system isn't run by this world: its state is dropped" % system_id)
+	ids.set_state(s["ids"])
+	# Every registry is filled in the saved order, so anything that walks one in insertion
+	# order goes on exactly as before the save.
+	var saved: Dictionary = s["factions"]
+	for faction_id in saved:
+		factions[faction_id] = Faction.from_state(saved[faction_id])
+	saved = s["households"]
+	for household_id in saved:
+		households[household_id] = Household.from_state(saved[household_id])
+	saved = s["people"]
+	for pawn_id in saved:
+		people[pawn_id] = Pawn.from_state(saved[pawn_id])
+	ownership.set_state(s["ownership"])
+	market.set_state(s["market"])
+	services.set_state(s["services"])
+	saved = s["carts"]
+	for cart_id in saved:
+		carts[cart_id] = Cart.from_state(saved[cart_id])
+	stalls = s["stalls"]
+	saved = s["buildings"]
+	for building_id in saved:
+		_place_building(Building.from_state(saved[building_id]))
+	saved = s["stations"]
+	for station_id in saved:
+		_place_station(Station.from_state(saved[station_id]))
+	saved = s["ground"]
+	for tile in saved:
+		ground[tile] = Inventory.from_state(saved[tile])
+	trees = s["trees"]
+	deadwood = s["deadwood"]
+	crops = s["crops"]
+	fields = s["fields"]
+	# A household's field tiles are a cache of the field records, in the same order.
+	var by_key := {}
+	for household_id in households:
+		by_key[(households[household_id] as Household).owner_key()] = households[household_id]
+	for tile in fields:
+		var holder: Household = by_key.get(fields[tile])
+		if holder != null:
+			holder.field_tiles.append(tile)
+	saved = s["animals"]
+	for animal_id in saved:
+		animals[animal_id] = Animal.from_state(saved[animal_id])
+	fires = s["fires"]
+	burnt = s["burnt"]
+	dropped_torches = s["dropped_torches"]
+	alarms.assign(s["alarms"])
+	soaked = s["soaked"]
+	events.assign(s["events"])
+	var dev: Dictionary = s.get("dev", {})
+	if not dev.is_empty():
+		ledger.set_history(dev["ledger_history"])
+		ledger_problems = PackedStringArray(dev["ledger_problems"])
+		daily_hashes = PackedStringArray(dev["daily_hashes"])
+		stats = dev["stats"]
+		ai.job_counts = dev["job_counts"]
+		ai.failure_counts = dev["failure_counts"]
+	_people_ids_dirty = true
+	_animal_ids_dirty = true
+
+
+## What the world holds that the content doesn't define, as "item x", "workstation y",
+## "building z", "animal w" or "recipe v", sorted: a save made before something was removed
+## or renamed. Such a world can't run (every use of the id fails), so it doesn't load.
+func missing_content() -> PackedStringArray:
+	var missing := {}
+	for item_id in _count_items():
+		if content.item(str(item_id)) == null:
+			missing["item " + str(item_id)] = true
+	for building_id in buildings:
+		var b: Building = buildings[building_id]
+		if content.building(b.def_id) == null:
+			missing["building " + b.def_id] = true
+	for station_id in stations:
+		var st: Station = stations[station_id]
+		if content.workstation(st.def_id) == null:
+			missing["workstation " + st.def_id] = true
+		if not st.batch.is_empty() and content.recipe(str(st.batch["recipe"])) == null:
+			missing["recipe " + str(st.batch["recipe"])] = true
+	for animal_id in animals:
+		var a: Animal = animals[animal_id]
+		if content.animal(a.def_id) == null:
+			missing["animal " + a.def_id] = true
+	var out := PackedStringArray(missing.keys())
+	out.sort()
 	return out
 
 

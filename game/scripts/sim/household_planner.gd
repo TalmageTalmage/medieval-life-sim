@@ -810,6 +810,62 @@ static func _next_day_of_year(day: int, day_of_year: int) -> int:
 	return due if due >= day else due + SimClock.DAYS_PER_YEAR
 
 
+## The planner's check (GDD §42): has each household kept its seed and got its winter's fuel in
+## stock? Meant for the start of winter. One row per household with anyone alive, in id order:
+## {"name", "role", "settlement", "seed_g" (grain it owns), "seed_need_g", "fuel" (firewood in its
+## stores, bought and waiting to be fetched, and burning in its hearths; as the plan counts it),
+## "fuel_need" (its hearths' burning to the end of winter, without the planner's 10% margin)}.
+static func winter_readiness(world: WorldState) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var per_unit := world.content.workstation("hearth").fuel_hours_per_unit
+	var ids := world.households.keys()
+	ids.sort()
+	for household_id in ids:
+		var h: Household = world.households[household_id]
+		var living := false
+		for pawn_id in h.member_ids:
+			living = living or (world.people[pawn_id] as Pawn).alive
+		if not living:
+			continue
+		var key := h.owner_key()
+		var grain := 0
+		for inv in _household_inventories(world, h):
+			grain += inv.count("grain", key)
+		for barn in world.stations_of("barn"):
+			grain += barn.pile.count("grain", key)
+		var hearths := 0
+		var fuel := float(h.stores.count("firewood", key) + int(world.market.incoming(key).get("firewood", 0)))
+		for hearth in world.stations_of("hearth"):
+			if hearth.household_id == h.id:
+				hearths += 1
+				fuel += hearth.fuel_hours / per_unit
+		rows.append({"name": h.name, "role": h.role, "settlement": h.settlement, "seed_g": grain,
+			"seed_need_g": seed_reserve(world, h), "fuel": fuel,
+			"fuel_need": _fuel_until_end_of_winter(world, hearths * StationSystem.HEARTH_HOURS_PER_DAY / per_unit)})
+	return rows
+
+
+## One line for winter_readiness(): how many kept their seed and have their fuel, and who's short.
+static func winter_readiness_text(rows: Array[Dictionary]) -> String:
+	var farms := 0
+	var seeded := 0
+	var fueled := 0
+	var short := PackedStringArray()
+	for row in rows:
+		if int(row["seed_need_g"]) > 0:
+			farms += 1
+			if int(row["seed_g"]) >= int(row["seed_need_g"]):
+				seeded += 1
+			else:
+				short.append("%s seed %.0f of %.0f kg" % [row["name"], int(row["seed_g"]) / 1000.0, int(row["seed_need_g"]) / 1000.0])
+		if float(row["fuel"]) >= float(row["fuel_need"]):
+			fueled += 1
+		else:
+			short.append("%s fuel %.0f of %.0f" % [row["name"], row["fuel"], row["fuel_need"]])
+	return "seed kept %d of %d farms, winter fuel in %d of %d households%s" % [seeded, farms, fueled, rows.size(),
+		("; short: " + ", ".join(short)) if not short.is_empty() else ""]
+
+
 ## Hearth fuel from today to the end of the year (the end of winter), winter days double.
 static func _fuel_until_end_of_winter(world: WorldState, per_day: float) -> float:
 	var day := world.clock.day_index()

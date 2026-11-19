@@ -12,6 +12,15 @@ extends Node
 ##   --empty              don't build the starting village and its people
 ##   --watch=Name         follow one person (by given name) and show what they're doing; F3 toggles following
 ##   --hover=x,y          describe this tile as if the mouse were over it (for screenshots)
+##   --continue           go on with the seed's saved world instead of starting a new one
+##                        (--advance-hours then runs it on from there)
+##   --no-save            don't write the autosave (screenshot runs and --empty never do)
+##
+## Saving (D20): the world is autosaved to its seed's one slot on quit and every 10 real
+## minutes. A plain start makes a new world, which replaces the slot at its first autosave.
+## If --continue finds a save it can't load, the game starts a new world with the autosave
+## off, so the save is kept. F5 takes a dev snapshot in memory and F9 goes back to it (the
+## scene reloads around it).
 
 const DEFAULT_SEED := 1
 const DEFAULT_ZOOM := 0.35
@@ -37,6 +46,26 @@ var _hover_tile := Vector2i(-1, -1)
 var _frames := 0
 var _screenshot_path := ""
 var _screenshot_taken := false
+var _saving := true
+var _since_save := 0.0
+## The tick at which the world was last saved, or started (nothing to save until it runs);
+## -1 when the slot holds some other world (after F9).
+var _saved_tick := -1
+## What the last save, snapshot or load did (on the HUD's Save line).
+var _save_note := ""
+## A load that failed or warned, kept on the HUD's Loading line.
+var _load_problem := ""
+
+## The dev snapshot (F5), and while F9 reloads the scene, the world loaded from it and how
+## the view stood.
+static var _snapshot := PackedByteArray()
+static var _snapshot_label := ""
+static var _restoring := false
+static var _restored: Dictionary = {}
+static var _restore_view: Dictionary = {}
+## Set when --continue found a save it couldn't load: the autosave stays off (F9 too), so
+## that save isn't written over.
+static var _keep_slot := false
 
 
 func _ready() -> void:
@@ -45,20 +74,40 @@ func _ready() -> void:
 	get_window().title = "Medieval life sim - Phase 1a (dev)"
 	RenderingServer.set_default_clear_color(Color(0.07, 0.08, 0.09))
 
-	world = WorldState.new(str(_args.get("seed", DEFAULT_SEED)).to_int())
-	if not _args.has("empty"):
-		village = StartingVillage.build(world)
-		StartingPeople.populate(world, village)
-		var watch_name := str(_args.get("watch", ""))
-		for pawn_id in world.people_ids():
-			var p: Pawn = world.people[pawn_id]
-			if watch_name != "" and p.given_name.to_lower() == watch_name.to_lower():
-				watched = p
-				break
-	if _args.has("advance-hours"):
-		world.run_ticks(SimClock.hours_to_ticks(str(_args["advance-hours"]).to_float()))
+	_saving = not (_args.has("no-save") or _args.has("screenshot") or _args.has("empty"))
+	var seed_value := str(_args.get("seed", DEFAULT_SEED)).to_int()
+	if _restoring:
+		# F9 loaded the snapshot before reloading the scene; the slot holds another world.
+		_restoring = false
+		world = _open_save(_restored, "snapshot")
+		_restored = {}
+	else:
+		if _args.has("continue"):
+			var slot := SaveManager.slot_path(seed_value)
+			world = _open_save(SaveManager.load_world(slot), "save")
+			if world != null:
+				_saved_tick = world.clock.tick
+			elif SaveManager.exists(slot):
+				_keep_slot = true
+				_load_problem += " The autosave is off, so the save is kept."
+		if world == null:
+			world = WorldState.new(seed_value)
+			if not _args.has("empty"):
+				village = StartingVillage.build(world)
+				StartingPeople.populate(world, village)
+			_saved_tick = world.clock.tick
+		if _args.has("advance-hours"):
+			world.run_ticks(SimClock.hours_to_ticks(str(_args["advance-hours"]).to_float()))
+	if _keep_slot:
+		_saving = false
+	var watch_name := str(_args.get("watch", ""))
+	for pawn_id in world.people_ids():
+		var p: Pawn = world.people[pawn_id]
+		if watch_name != "" and p.given_name.to_lower() == watch_name.to_lower():
+			watched = p
+			break
 	runner = SimRunner.new(world)
-	runner.paused = _args.has("paused")
+	runner.paused = bool(_restore_view["paused"]) if _restore_view.has("paused") else _args.has("paused")
 
 	origin = FloatingOrigin.new()
 	var view := Node2D.new()
@@ -78,12 +127,15 @@ func _ready() -> void:
 	if watched != null:
 		default_focus = Vector2(watched.tile)
 	camera.focus_tile = _parse_vec2(str(_args.get("focus", "")), default_focus)
+	if _restore_view.has("focus"):
+		camera.focus_tile = _restore_view["focus"]
 
 	objects = ObjectsLayer.new()
 	objects.name = "Objects"
 	view.add_child(objects)
 	objects.setup(world, origin, camera)
-	camera.set_zoom_level(str(_args.get("zoom", DEFAULT_ZOOM)).to_float())
+	camera.set_zoom_level(float(_restore_view.get("zoom", str(_args.get("zoom", DEFAULT_ZOOM)).to_float())))
+	_restore_view = {}
 	camera.make_current()
 
 	overlays = DevOverlays.new()
@@ -112,6 +164,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	runner.advance(delta)
+	_since_save += delta
+	if _since_save >= SaveManager.AUTOSAVE_SECONDS:
+		_autosave()
 	if watched != null and following:
 		var at := Vector2(watched.tile)
 		if watched.move_progress > 0.0:
@@ -142,6 +197,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		overlays.show_chunk_borders = not overlays.show_chunk_borders
 	elif event.is_action_pressed(&"toggle_help"):
 		hud.toggle_help()
+	elif event.is_action_pressed(&"snapshot_take"):
+		_snapshot = SaveManager.to_bytes(world)
+		_snapshot_label = "%s %s" % [world.clock.date_string(), world.clock.time_string()]
+		_save_note = "Snapshot taken: %s (%.0f KB)" % [_snapshot_label, _snapshot.size() / 1024.0]
+	elif event.is_action_pressed(&"snapshot_back"):
+		if _snapshot.is_empty():
+			_save_note = "No snapshot yet (F5 takes one)"
+		else:
+			# Loaded before the scene goes, so a snapshot that won't load leaves this world running.
+			var result := SaveManager.from_bytes(_snapshot)
+			if result["world"] == null:
+				_save_note = "Could not go back to the snapshot: %s" % result["error"]
+				push_warning(_save_note)
+			else:
+				_restored = result
+				_restoring = true
+				_restore_view = {"focus": camera.focus_tile, "zoom": camera.zoom.x, "paused": runner.paused}
+				get_tree().reload_current_scene()
 	elif event is InputEventKey:
 		var key_event := event as InputEventKey
 		if key_event.pressed and not key_event.echo:
@@ -150,6 +223,47 @@ func _unhandled_input(event: InputEvent) -> void:
 				runner.set_speed_index(key - KEY_1)
 			elif key == KEY_F3:
 				following = not following
+
+
+## Quitting, however it happens, saves (but not the scene reload that F9 does).
+func _exit_tree() -> void:
+	if world != null and not _restoring:
+		_autosave()
+
+
+## Writes the world's save slot, unless saving is off or nothing has happened since the last save.
+func _autosave() -> void:
+	_since_save = 0.0
+	if not _saving or world.clock.tick == _saved_tick:
+		return
+	var path := SaveManager.slot_path(world.world_seed)
+	var error := SaveManager.save_world(world, path)
+	if error == OK:
+		_saved_tick = world.clock.tick
+		_save_note = "Saved %s %s" % [world.clock.date_string(), world.clock.time_string()]
+	else:
+		_save_note = "SAVING FAILED (error %d): %s" % [error, ProjectSettings.globalize_path(path)]
+		push_error(_save_note)
+
+
+## The world from a load result ("save" or "snapshot"), or null if it failed. What happened
+## goes in the save note; a failure or any warnings also go on the Loading line and the console.
+func _open_save(result: Dictionary, what: String) -> WorldState:
+	if result["world"] == null:
+		_load_problem = "Could not load the %s: %s. Started a new world." % [what, result["error"]]
+		push_warning(_load_problem)
+		return null
+	var loaded: WorldState = result["world"]
+	if what == "snapshot":
+		_save_note = "Back to the snapshot of %s" % _snapshot_label
+	else:
+		_save_note = "Continued the save of %s %s" % [loaded.clock.date_string(), loaded.clock.time_string()]
+	var warnings := PackedStringArray()
+	for warning in result["warnings"]:
+		push_warning("Loading the %s: %s" % [what, warning])
+		warnings.append("WARNING: %s" % warning)
+	_load_problem = "; ".join(warnings)
+	return loaded
 
 
 func _status_text() -> String:
@@ -169,6 +283,14 @@ func _status_text() -> String:
 		last_hash = StateHash.short(world.daily_hashes[world.daily_hashes.size() - 1])
 	var ledger_text := "clean" if world.ledger_problems.is_empty() else "%d problems" % world.ledger_problems.size()
 	lines.append("Last daily hash: %s    Ledger: %s" % [last_hash, ledger_text])
+	var save_text := "autosave every %d min and on quit" % int(SaveManager.AUTOSAVE_SECONDS / 60.0) if _saving else "autosave off"
+	if not _snapshot_label.is_empty():
+		save_text += "    snapshot: %s" % _snapshot_label
+	if not _save_note.is_empty():
+		save_text += "    " + _save_note
+	lines.append("Save: %s" % save_text)
+	if not _load_problem.is_empty():
+		lines.append("Loading: %s" % _load_problem)
 	lines.append("Content: %s" % world.content.summary())
 	lines.append("FPS %d" % Engine.get_frames_per_second())
 	var alive := 0

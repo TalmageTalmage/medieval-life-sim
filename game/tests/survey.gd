@@ -36,13 +36,15 @@ func _initialize() -> void:
 
 	print("")
 	print("Summary (%d days)" % days)
-	print("  seed  alive  first death  hamlet grain  town grain  town bread  ledger")
+	# The winter marks go last: their width grows with the number of winters run.
+	print("  seed  alive  first death  hamlet grain  town grain  town bread  ledger    ready each winter")
 	var failed := false
 	for r in results:
 		var first: String = "-" if (r["deaths"] as Array).is_empty() else "day %d" % int(r["deaths"][0]["day"])
-		print("  %4d  %2d/%2d  %-11s  %-12s  %-10s  %-10s  %s" % [r["seed"], r["alive"], r["people"], first,
+		print("  %4d  %2d/%2d  %-11s  %-12s  %-10s  %-10s  %-8s  %s" % [r["seed"], r["alive"], r["people"], first,
 			_range_text(r["prices"], "hamlet", "grain"), _range_text(r["prices"], "hale_market", "grain"),
-			_range_text(r["prices"], "hale_market", "bread"), "clean" if (r["ledger"] as Array).is_empty() else "PROBLEMS"])
+			_range_text(r["prices"], "hale_market", "bread"), "clean" if (r["ledger"] as Array).is_empty() else "PROBLEMS",
+			" ".join(r["winter_marks"])])
 		if not (r["ledger"] as Array).is_empty():
 			failed = true
 	var alive_total := 0
@@ -62,6 +64,8 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 	var deaths: Array[Dictionary] = []
 	var known_dead := {}
 	var prices := {}  # "settlement|item" -> [min, max] per display unit
+	var winters := PackedStringArray()  # the planner's check at the start of each winter
+	var winter_marks := PackedStringArray()  # households ready, each winter
 	for d in days:
 		world.run_ticks(world.ticks_until_next_day())
 		var alive := 0
@@ -74,6 +78,14 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 				var h: Household = world.households.get(p.household_id)
 				deaths.append({"day": d + 1, "name": p.full_name(), "cause": p.death_cause,
 					"role": h.role if h != null else "?", "settlement": h.settlement if h != null else "?"})
+		if world.clock.season() == SimClock.Season.WINTER and world.clock.day_of_season() == 1:
+			var rows := HouseholdPlanner.winter_readiness(world)
+			winters.append("year %d: %s" % [world.clock.year(), HouseholdPlanner.winter_readiness_text(rows)])
+			var ready := 0
+			for row in rows:
+				if int(row["seed_g"]) >= int(row["seed_need_g"]) and float(row["fuel"]) >= float(row["fuel_need"]):
+					ready += 1
+			winter_marks.append("%d/%d" % [ready, rows.size()])
 		if (d + 1) % every == 0 or d == days - 1:
 			alive_by_day.append(alive)
 		for settlement in world.market.settlements():
@@ -96,7 +108,7 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 		if (world.people[pawn_id] as Pawn).alive:
 			alive_now += 1
 	return {"seed": seed_value, "days": days, "every": every, "people": world.people.size(), "alive": alive_now,
-		"alive_by_day": alive_by_day, "deaths": deaths, "prices": prices, "coin": coin,
+		"alive_by_day": alive_by_day, "deaths": deaths, "winters": winters, "winter_marks": winter_marks, "prices": prices, "coin": coin,
 		"spoiled": _spoiled_text(world, all_days), "ledger": world.ledger_problems.duplicate(),
 		"seconds": (Time.get_ticks_usec() - t0) / 1000000.0}
 
@@ -124,6 +136,8 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 		var parts := str(key).split("|")
 		price_parts.append("%s %s %s" % [parts[0], parts[1], _range_text(r["prices"], parts[0], parts[1])])
 	print("  prices: " + ", ".join(price_parts))
+	for line in r["winters"]:
+		print("  winter " + str(line))
 	print("  spoiled: " + ("nothing" if str(r["spoiled"]) == "" else str(r["spoiled"])))
 	var coin_parts := PackedStringArray()
 	var coin: Array = r["coin"]

@@ -103,3 +103,26 @@ func get_state() -> Dictionary:
 		"members": member_ids, "stores": stores.get_state(), "home": home_tile, "home_rect": home_rect, "role": role,
 		"dues": dues, "wage_taken": wage_taken, "tool_fund": tool_fund, "plan": plan, "known_boards": known_boards,
 		"spoiled": spoiled, "sold": sold}
+
+
+## A household rebuilt from get_state() (loading a save). Its field tiles come from the
+## world's field records (WorldState.load_state).
+static func from_state(s: Dictionary) -> Household:
+	var h := Household.new()
+	h.id = int(s["id"])
+	h.name = str(s["name"])
+	h.settlement = str(s["settlement"])
+	h.faction_id = str(s["faction"])
+	h.member_ids = PackedInt64Array(s["members"])
+	h.stores = Inventory.from_state(s["stores"])
+	h.home_tile = s["home"]
+	h.home_rect = s["home_rect"]
+	h.role = str(s["role"])
+	h.dues = s["dues"]
+	h.wage_taken = s["wage_taken"]
+	h.tool_fund = float(s["tool_fund"])
+	h.plan = s["plan"]
+	h.known_boards = s["known_boards"]
+	h.spoiled = s["spoiled"]
+	h.sold = s["sold"]
+	return h

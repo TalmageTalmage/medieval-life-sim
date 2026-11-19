@@ -10,9 +10,16 @@ extends SceneTree
 ##   --churn      add a test system that changes random tiles every in-game hour
 ##   --empty      skip the starting village (households, stations, trees, stores)
 ##   --csv=path   write one row of stats per day
-## Exit code 1 if the ledger finds unexplained changes or the twin worlds diverge.
+##   --reload     save the world to a file and load it back halfway through every day, then go on
+##                with the loaded world (with --twin, the twin runs on unsaved: a saving check)
+## Exit code 1 if the ledger finds unexplained changes, the twin worlds diverge or a reload
+## doesn't give back the same state.
 
 const TileChurnSystem := preload("res://tests/support/tile_churn_system.gd")
+
+## The --reload save file: one per run (seed and process), removed at the end, so runs side
+## by side don't load each other's worlds.
+var _reload_path := ""
 
 
 func _initialize() -> void:
@@ -23,11 +30,14 @@ func _initialize() -> void:
 	var churn := args.has("churn")
 	var empty := args.has("empty")
 	var csv_path := str(args.get("csv", ""))
+	var reload := args.has("reload")
+	_reload_path = "user://headless_reload-%d-%d%s" % [seed_value, OS.get_process_id(), SaveManager.EXTENSION]
 
 	var worlds: Array[WorldState] = [_make_world(seed_value, churn, empty)]
 	if twin:
 		worlds.append(_make_world(seed_value, churn, empty))
-	print("Headless sim: seed %d, %d days%s%s" % [seed_value, days, ", twin check" if twin else "", ", tile churn" if churn else ""])
+	print("Headless sim: seed %d, %d days%s%s%s" % [seed_value, days, ", twin check" if twin else "",
+		", tile churn" if churn else "", ", saved and reloaded every day" if reload else ""])
 
 	var failures := PackedStringArray()
 	var deaths := PackedStringArray()
@@ -35,12 +45,21 @@ func _initialize() -> void:
 	var alms := {}  # household role -> grams given
 	var fire_starts := {}  # cause -> count
 	var burned_buildings := PackedStringArray()
+	var winters := PackedStringArray()
 	var rows := PackedStringArray(["day,date,end_tick,hash,sim_ms,ticks_per_sec,modified_tiles,chunks_generated,ledger_problems"])
 	var started := Time.get_ticks_usec()
 	for d in days:
 		var ticks := worlds[0].ticks_until_next_day()
 		var t0 := Time.get_ticks_usec()
-		worlds[0].run_ticks(ticks)
+		var reload_note := ""
+		if reload:
+			worlds[0].run_ticks(ticks / 2)
+			var reloaded := _reload(worlds[0], churn, failures)
+			reload_note = "  " + str(reloaded["note"])
+			worlds[0] = reloaded["world"]
+			worlds[0].run_ticks(ticks - ticks / 2)
+		else:
+			worlds[0].run_ticks(ticks)
 		var ms := (Time.get_ticks_usec() - t0) / 1000.0
 		var world := worlds[0]
 		var day := world.clock.day_index() - 1
@@ -55,9 +74,15 @@ func _initialize() -> void:
 			else:
 				note = "  twin ok"
 		var per_sec := ticks / maxf(ms / 1000.0, 0.000001)
-		print("  %-24s hash %s  %7.1f ms  (%.0f ticks/s)%s" % [SimClock.date_string_for_day(day), StateHash.short(day_hash), ms, per_sec, note])
+		print("  %-24s hash %s  %7.1f ms  (%.0f ticks/s)%s%s" % [SimClock.date_string_for_day(day), StateHash.short(day_hash), ms, per_sec,
+			note, reload_note])
 		if not world.people.is_empty():
 			print("      " + _village_line(world))
+			if world.clock.season() == SimClock.Season.WINTER and world.clock.day_of_season() == 1:
+				var ready := "Winter readiness, year %d: %s" % [world.clock.year(),
+					HouseholdPlanner.winter_readiness_text(HouseholdPlanner.winter_readiness(world))]
+				winters.append(ready)
+				print("      " + ready)
 			for e in world.events:
 				if int(e["tick"]) < day * SimClock.TICKS_PER_DAY:
 					continue
@@ -101,6 +126,8 @@ func _initialize() -> void:
 		print("Dark: %d rounds of work begun in the dark, %d torches lit" % [int(worlds[0].stats.get("dark_work_rounds", 0)),
 			int(worlds[0].stats.get("torches_lit", 0))])
 		print("Fire: %s" % _fire_summary(worlds[0], fire_starts, burned_buildings))
+		for line in winters:
+			print(line)
 
 	if csv_path != "":
 		var file := FileAccess.open(csv_path, FileAccess.WRITE)
@@ -111,6 +138,9 @@ func _initialize() -> void:
 			file.close()
 			print("CSV written: %s" % csv_path)
 
+	if reload:
+		DirAccess.remove_absolute(_reload_path)
+		DirAccess.remove_absolute(_reload_path + SaveManager.TEMP_SUFFIX)
 	var seconds := (Time.get_ticks_usec() - started) / 1000000.0
 	if failures.is_empty():
 		print("PASS: %d days in %.1f s. Ledger clean%s." % [days, seconds, ", twin hashes identical" if twin else ""])
@@ -121,13 +151,50 @@ func _initialize() -> void:
 		quit(1)
 
 
+## Saves the world to a file and loads it back: {"world": the loaded world (or the same one if
+## loading failed), "note": the save's size and time}. A loaded world must hash the same, save
+## to the same bytes and load without warnings. With --churn the loaded world gets the churn
+## system back before its state goes in.
+func _reload(world: WorldState, churn: bool, failures: PackedStringArray) -> Dictionary:
+	var when := "%s %s" % [world.clock.date_string(), world.clock.time_string()]
+	var t0 := Time.get_ticks_usec()
+	var error := SaveManager.save_world(world, _reload_path)
+	var save_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	if error != OK:
+		failures.append("%s: saving failed (error %d)" % [when, error])
+		return {"world": world, "note": "SAVE FAILED"}
+	var size_kb := FileAccess.get_file_as_bytes(_reload_path).size() / 1024.0
+	t0 = Time.get_ticks_usec()
+	var result := SaveManager.load_world(_reload_path, _add_churn if churn else Callable())
+	var load_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	if result["world"] == null:
+		failures.append("%s: loading failed: %s" % [when, result["error"]])
+		return {"world": world, "note": "LOAD FAILED"}
+	var loaded: WorldState = result["world"]
+	var note := "save %.0f KB, %.0f ms, load %.0f ms" % [size_kb, save_ms, load_ms]
+	for warning in result["warnings"]:
+		failures.append("%s: loading warned: %s" % [when, warning])
+		note += "  LOAD WARNING"
+	if loaded.compute_hash() != world.compute_hash():
+		failures.append("%s: the loaded world hashes differently" % when)
+		note += "  RELOAD MISMATCH"
+	elif SaveManager.to_bytes(loaded) != SaveManager.to_bytes(world):
+		failures.append("%s: the loaded world saves to different bytes" % when)
+		note += "  RELOAD BYTES DIFFER"
+	return {"world": loaded, "note": note}
+
+
 func _make_world(seed_value: int, churn: bool, empty: bool) -> WorldState:
 	var world := WorldState.new(seed_value)
 	if not empty:
 		StartingPeople.populate(world, StartingVillage.build(world))
 	if churn:
-		world.add_system(TileChurnSystem.new(), SimClock.TICKS_PER_HOUR)
+		_add_churn(world)
 	return world
+
+
+func _add_churn(world: WorldState) -> void:
+	world.add_system(TileChurnSystem.new(), SimClock.TICKS_PER_HOUR)
 
 
 ## Fires started (by cause), tiles that caught and burned out, the alarms and bucket lines,

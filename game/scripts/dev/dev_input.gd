@@ -13,6 +13,8 @@ static func register() -> void:
 	_add(&"sim_step", [KEY_PERIOD])
 	_add(&"toggle_help", [KEY_F1])
 	_add(&"toggle_chunk_borders", [KEY_F2])
+	_add(&"snapshot_take", [KEY_F5])
+	_add(&"snapshot_back", [KEY_F9])
 
 
 static func _add(action: StringName, keys: Array) -> void:

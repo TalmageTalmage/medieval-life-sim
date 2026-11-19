@@ -12,6 +12,11 @@ func run(_world: WorldState, _tick: int) -> void:
 	pass
 
 
-## State that belongs in the daily hash (and, from step 7, the save).
+## State that belongs in the daily hash and the save.
 func get_state() -> Dictionary:
 	return {}
+
+
+## Restores what get_state() gave (loading a save).
+func set_state(_state: Dictionary) -> void:
+	pass

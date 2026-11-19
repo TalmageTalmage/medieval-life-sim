@@ -12,8 +12,8 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 
 ## Commands (Windows, Godot in `C:\Godot`)
 - `tools\test.cmd [--filter=test_x]`: all unit tests, run by the custom runner `game/tests/run_tests.gd` (not GUT). They must stay green.
-- `tools\sim.cmd --seed=1 --days=16 --twin`: the headless sim. `--twin` checks determinism. It prints a daily village and market line, so run it before reporting.
-- `tools\run.cmd`: the game. Useful options: `--focus=x,y --hover=x,y --zoom=0.5 --advance-hours=N --paused --screenshot=path.png`. The screenshots let you check the HUD.
+- `tools\sim.cmd --seed=1 --days=16 --twin`: the headless sim. `--twin` checks determinism; `--reload` saves and loads the world back every day (with `--twin`, a check that saving loses nothing). It prints a daily village and market line, so run it before reporting.
+- `tools\run.cmd`: the game. Useful options: `--focus=x,y --hover=x,y --zoom=0.5 --advance-hours=N --paused --screenshot=path.png --continue --no-save`. The screenshots let you check the HUD.
 - `tools\survey.cmd [--seeds=1-4] [--days=60] [--no-dry-loss]`: the balance survey. It runs each seed and prints the alive counts every 10 days, who died when and why, price ranges, spoilage and who holds the coin, then a summary table. Run it before and after any change that touches food, prices or work, and quote it in reports. 60 days x 4 seeds takes about 5 minutes.
 - `tools\budget.cmd`: writes `docs/economy-budget.md`. That file is stale since the balance pass (4 bundles a log, unbanked hearths).
 - **Running one script**: `C:\Godot\Godot_v4.7.2-stable_win64_console.exe --headless --path game -s <script.gd>`.
@@ -31,6 +31,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 - **Cart and jobs**:
   - `sim/cart_system.gd` and `sim/carter_trade.gd`: the cart and the carter's trading.
   - `sim/job_system.gd`: every action type.
+- **Saving**: `save/save_manager.gd` (`SaveManager`: the save file, its header and checks); `WorldState.get_save_state` / `from_save_state`. Every piece of world state needs a `get_state()` and a matching `from_state()` or `set_state()`, and holds ids, never object references. A test's own systems come back through `from_save_state`'s `setup`.
 - **Other systems**: flora, fauna (`sim/fauna_system.gd`: the deer), spoilage, station, needs, wear, skill and opinion.
 - **Hunting**: `sim/hunting.gd` (the bow rules, the shot, the kill and the licence); the `hunt` action is in `job_system.gd`, the hunter's work in `TradeJobs.Hunter`.
 - **Fire**: `sim/fire_system.gd` (what burns, spread, burn-out, how fires start, the alarm and the bucket line); keeping clear and firefighting in `ai/job_givers/fire_jobs.gd`.
@@ -63,8 +64,9 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 - **Reports**: give honest results (tests, twin sim, the alive count, prices), in plain language.
 
 ## Status (2026-11-19)
-- Phase 1a steps 1–6 are done: 6a weather and crops, 6b spoilage, 6c light and sight, 6d deer and hunting, the food-margin follow-ups (parts 1–3: food changes, fields and alms, darkness and NPC torches), and 6e fire (6e1 fire, 6e2 the alarm and bucket lines). **Step 7 (saving and the starting state) is next.**
-- 241 tests pass. Twin runs are clean (16 days: 36/36).
-- **Balance**: 60-day runs, seeds 1–8, end with 240 of 288 alive (248 with fires off). The first deaths are broke producers (smiths, bakers, town farm households); that and town firewood at its cap wait for the 1c balance pass. Details in `docs/STATUS.md`.
-- **No open decisions**: D1–D18 are answered (`docs/DECISIONS.md`).
+- Phase 1a steps 1–6 are done: 6a weather and crops, 6b spoilage, 6c light and sight, 6d deer and hunting, the food-margin follow-ups (parts 1–3: food changes, fields and alms, darkness and NPC torches), and 6e fire (6e1 fire, 6e2 the alarm and bucket lines).
+- **Step 7 (saving and the starting state)**: 7a saving and loading is done (a 60-day run reloaded every day matches its twin). 7b (autosave on quit and every 10 minutes, `--continue`, F5/F9 dev snapshots) and 7c (the starting state checked against GDD §26; the winter check of seed and fuel) are done. Step 7 is done; **step 8 (the inspector, console, overlays and economy dashboard) is next.**
+- 255 tests pass. Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload.
+- **Balance**: 60-day runs, seeds 1–8, end with 240 of 288 alive (248 with fires off). The first deaths are broke producers (smiths, bakers, town farm households); that and town firewood at its cap wait for the 1c balance pass. The winter check: seed kept in 30 of 32 farm-winters, but town households mostly lack their winter fuel (D22: left for 1c). Details in `docs/STATUS.md`.
+- **No open decisions**: D1–D22 are answered (`docs/DECISIONS.md`).
 - **Before starting a part**, read its section of `docs/STATUS.md` and any open decision it touches.

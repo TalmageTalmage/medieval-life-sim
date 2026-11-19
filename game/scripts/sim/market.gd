@@ -625,3 +625,10 @@ static func _history_entry(day: int, reference: Dictionary) -> Dictionary:
 
 func get_state() -> Dictionary:
 	return {"boards": boards, "deals": deals, "completed": completed, "lapsed": lapsed}
+
+
+func set_state(state: Dictionary) -> void:
+	boards = state["boards"]
+	deals = state["deals"]
+	completed = int(state["completed"])
+	lapsed = int(state["lapsed"])

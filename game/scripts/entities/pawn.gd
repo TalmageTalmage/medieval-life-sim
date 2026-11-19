@@ -298,3 +298,46 @@ func get_state() -> Dictionary:
 		"ai_enabled": ai_enabled, "job_kind": job_kind, "job": job, "job_failed": job_failed, "ai_cooldowns": ai_cooldowns,
 		"job_sites": job_sites, "busy_until": busy_until,
 	}
+
+
+## A pawn rebuilt from get_state() (loading a save).
+static func from_state(s: Dictionary) -> Pawn:
+	var p := Pawn.new()
+	p.id = int(s["id"])
+	p.given_name = str(s["given_name"])
+	p.family_name = str(s["family_name"])
+	p.sex = int(s["sex"]) as Sex
+	p.birth_day = int(s["birth_day"])
+	p.household_id = int(s["household"])
+	p.faction_id = str(s["faction"])
+	p.rank = str(s["rank"])
+	p.status = int(s["status"]) as Status
+	p.attributes = PackedInt32Array(s["attributes"])
+	p.skills = s["skills"]
+	p.traits = PackedStringArray(s["traits"])
+	p.hunger = float(s["hunger"])
+	p.rest = float(s["rest"])
+	p.health = float(s["health"])
+	p.asleep = bool(s["asleep"])
+	p.alive = bool(s["alive"])
+	p.death_cause = str(s["death_cause"])
+	p.tile = s["tile"]
+	p.family = s["family"]
+	p.opinion_deltas = s["opinion_deltas"]
+	p.trade_gains = s["trade_gains"]
+	p.faction_rep = s["faction_rep"]
+	p.inventory = Inventory.from_state(s["inventory"])
+	p.equipment = s["equipment"]
+	p.torch_until = int(s["torch_until"])
+	p.actions = s["actions"]
+	p.move_next = s["move_next"]
+	p.move_progress = float(s["move_progress"])
+	p.last_failure = str(s["last_failure"])
+	p.ai_enabled = bool(s["ai_enabled"])
+	p.job_kind = str(s["job_kind"])
+	p.job = str(s["job"])
+	p.job_failed = bool(s["job_failed"])
+	p.ai_cooldowns = s["ai_cooldowns"]
+	p.job_sites = s["job_sites"]
+	p.busy_until = int(s["busy_until"])
+	return p

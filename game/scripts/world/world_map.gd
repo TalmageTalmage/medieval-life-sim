@@ -126,6 +126,17 @@ func get_modified_state() -> Dictionary:
 	return out
 
 
+## Puts back the changes get_modified_state() gave, over freshly generated chunks (loading a save).
+func set_modified_state(state: Dictionary) -> void:
+	for c in state:
+		var chunk := get_chunk(c)
+		var changes: Dictionary = state[c]
+		_mutex.lock()
+		for index in changes:
+			chunk.set_local(int(index), int(changes[index]))
+		_mutex.unlock()
+
+
 func modified_tile_count() -> int:
 	var count := 0
 	_mutex.lock()

@@ -129,26 +129,132 @@ func test_fields_trees_and_rights() -> void:
 	assert_true(w.ownership.check_recipe(w, farmer_member, w.content.recipe("gather_deadwood"), "lords_forest", day)["allowed"])
 
 
+## GDD §26, row by row: what each holder owns at the start, wherever it lies (its stores,
+## the barns, its own stations' piles, its people's hands). Coin in farthings (1d = 4f).
+const STARTING := {
+	"h_farmer": {"grain": 90 * KG + 75 * KG, "firewood": 20, "coin": 30 * 4},
+	"h_baker": {"grain": 25 * KG, "flour": 10 * KG, "bread": 8, "firewood": 12, "coin": 30 * 4},
+	"woodward": {"grain": 25 * KG, "firewood": 40, "log": 6, "plank": 8, "charcoal": 10, "coin": 25 * 4},
+	"hunter": {"grain": 10 * KG, "venison_smoked": 12 * KG, "firewood": 12, "coin": 15 * 4},
+	"reeve": {"grain": 10 * KG, "firewood": 10, "coin": 20 * 4},
+	"manor": {"grain": 60 * KG, "venison_smoked": 20 * KG, "firewood": 40},
+	"smith": {"grain": 15 * KG, "charcoal": 20, "firewood": 10, "coin": 40 * 4, "iron_bar": 30},
+	"shop": {"grain": 15 * KG, "firewood": 15, "coin": 60 * 4, "salt": 80 * KG, "linen_strips": 40, "tunic": 10,
+		"hood": 10, "cloak": 4, "shoes": 10, "pack": 2},
+	"inn": {"grain": 25 * KG, "venison_smoked": 10 * KG, "firewood": 30, "coin": 40 * 4},
+	"t_baker": {"grain": 30 * KG, "flour": 15 * KG, "firewood": 20, "coin": 30 * 4},
+	"carter": {"grain": 10 * KG, "firewood": 10, "straw": 20, "coin": 20 * 4},
+}
+## The three town farm households together: 200 kg of food grain and 150 kg of seed, 45 firewood, 60d.
+const TOWN_FARMS := {"grain": 350 * KG, "firewood": 45, "coin": 60 * 4}
+const LORD := "faction:barony_of_hale"
+
+
+## How much of an item an owner holds anywhere in the world.
+static func _held(w: WorldState, owner: String, item_id: String) -> int:
+	var total := 0
+	for household_id in w.households:
+		total += (w.households[household_id] as Household).stores.count(item_id, owner)
+	for station_id in w.stations:
+		total += (w.stations[station_id] as Station).pile.count(item_id, owner)
+	for pawn_id in w.people:
+		total += (w.people[pawn_id] as Pawn).inventory.count(item_id, owner)
+	return total
+
+
+## Checked before the people arrive: their first plans, before the first dawn, can already
+## strike deals on the boards (the baker buying firewood from the woodward).
 func test_starting_stores_match_the_design() -> void:
-	var built := _village()
-	var w: WorldState = built[0]
-	var h: Dictionary = built[1]
-	var hamlet_barn: Station = w.stations_of("barn")[0]
-	assert_eq(hamlet_barn.pile.count("grain", (h["h_farmer"] as Household).owner_key()), 90 * KG + 300 * 250, "90 kg food + seed for 300 tiles")
-	assert_eq(hamlet_barn.pile.count("grain", "faction:barony_of_hale"), 20 * KG, "the lord's reserve")
-	var baker: Household = h["h_baker"]
-	assert_eq(baker.stores.count("bread"), 8)
-	assert_eq(baker.stores.count("flour"), 10 * KG)
-	var shop: Household = h["shop"]
-	assert_eq(shop.stores.count("salt"), 80 * KG)
-	assert_eq(shop.stores.count("tunic"), 10)
-	var manor: Household = h["manor"]
-	assert_eq(manor.stores.count("coin", "faction:barony_of_hale"), 1200, "300d coffer")
-	var total_coin := 0
+	var w := WorldState.new(1)
+	var h := StartingVillage.build(w)
+	for key in STARTING:
+		var goods: Dictionary = STARTING[key]
+		for item_id in goods:
+			assert_eq(_held(w, (h[key] as Household).owner_key(), item_id), int(goods[item_id]), "%s: %s" % [key, item_id])
+	for item_id in TOWN_FARMS:
+		var total := 0
+		for key in ["t_farm_a", "t_farm_b", "t_farm_c"]:
+			total += _held(w, (h[key] as Household).owner_key(), item_id)
+		assert_eq(total, int(TOWN_FARMS[item_id]), "town farms: %s" % item_id)
+	# Seed: a quarter kg for every field tile, in the barns with the food grain.
+	for key in ["h_farmer", "t_farm_a", "t_farm_b", "t_farm_c"]:
+		var farm: Household = h[key]
+		assert_eq(HouseholdPlanner.seed_reserve(w, farm), farm.field_tiles.size() * 250, key + ": seed kept for every tile")
+		assert_true(_held(w, farm.owner_key(), "grain") > HouseholdPlanner.seed_reserve(w, farm), key + ": seed and food")
+	# The lord's: 20 kg in the hamlet barn, the reeve's 40d working fund and the 300d coffer.
+	assert_eq(_held(w, LORD, "grain"), 20 * KG)
+	assert_eq(_held(w, LORD, "coin"), (40 + 300) * 4)
+	assert_eq((h["reeve"] as Household).stores.count("coin", LORD), 40 * 4, "the working fund is with the reeve")
+	assert_eq((h["manor"] as Household).stores.count("coin", LORD), 300 * 4, "the coffer is at the manor")
+	# A bucket for every household, and two at each well (the hunter's own included).
 	for key in h:
-		total_coin += (h[key] as Household).stores.count("coin")
-	assert_eq(total_coin, (30 + 30 + 25 + 15 + 20 + 40 + 60 + 300 + 40 + 60 + 40 + 30 + 20) * 4)
+		assert_eq((h[key] as Household).stores.count("bucket"), 1, key + ": a bucket")
+	assert_eq(w.stations_of("well").size(), 3)
+	for well in w.stations_of("well"):
+		assert_eq(well.pile.count("bucket"), 2)
 	assert_eq(w.ledger.verify().size(), 0, str(w.ledger.verify()))
+
+
+func test_day_one_is_early_spring_with_last_years_stores() -> void:
+	var w := WorldState.new(1)
+	var h := StartingVillage.build(w)
+	var people := StartingPeople.populate(w, h)
+	assert_eq(w.clock.day_index(), 0)
+	assert_eq(w.clock.season(), SimClock.Season.SPRING)
+	assert_eq(w.clock.hour(), 6)
+	# The fields are ploughed but not sown.
+	assert_eq(w.crops.size(), 0)
+	assert_eq(w.fields.size(), 300 + 600)
+	for tile in w.fields:
+		assert_eq(w.map.get_terrain(tile), Terrain.FIELD)
+	# Last year's grain and smoked venison have aged through the winter; nothing has spoiled.
+	var aged := {}
+	for household_id in w.households:
+		for stack in (w.households[household_id] as Household).stores.stacks:
+			if stack.item_id in ["grain", "venison_smoked"]:
+				aged[stack.item_id] = stack.spoilage
+	for s in w.stations_of("barn"):
+		for stack in s.pile.stacks:
+			assert_true(stack.spoilage > 0.0 and stack.spoilage < 0.5, "barn grain aged %.2f" % stack.spoilage)
+	for item_id in ["grain", "venison_smoked"]:
+		assert_true(float(aged[item_id]) > 0.0 and float(aged[item_id]) < 0.5, "%s aged %.2f" % [item_id, aged[item_id]])
+	# Everyone is dressed (tunic and shoes, last year's) and every household has its trade's tools.
+	var count := 0
+	for pawn_id in w.people_ids():
+		var p: Pawn = w.people[pawn_id]
+		var worn := {}
+		for stack in p.worn_clothing():
+			worn[stack.item_id] = true
+			assert_true(stack.durability >= 1 and stack.durability <= stack.max_durability)
+		assert_true(worn.has("tunic") and worn.has("shoes"), p.full_name() + " is dressed")
+		count += 1
+	assert_eq(count, 36)
+	assert_eq(people.size(), 14)
+	for key in StartingPeople.HOUSEHOLD_TOOLS:
+		var tools: Dictionary = StartingPeople.HOUSEHOLD_TOOLS[key]
+		for item_id in tools:
+			assert_eq(_held(w, (h[key] as Household).owner_key(), item_id), int(tools[item_id]), "%s: %s" % [key, item_id])
+
+
+## GDD §26's food check: meals in store against the meals needed before the harvest.
+func test_food_in_store_covers_the_wait_for_the_harvest() -> void:
+	var w := WorldState.new(1)
+	var h := StartingVillage.build(w)
+	StartingPeople.populate(w, h)
+	var meals := {}
+	var people := {}
+	for key in h:
+		var household: Household = h[key]
+		var m := HouseholdPlanner.food_meals(w, household, HouseholdPlanner.seed_reserve(w, household))
+		meals[household.settlement] = float(meals.get(household.settlement, 0.0)) + m
+		people[household.settlement] = int(people.get(household.settlement, 0)) + household.member_ids.size()
+	assert_near(float(meals["hamlet"]), 372.0, 0.5)
+	assert_near(float(meals["hale_market"]), 800.0, 0.5)
+	# The harvest comes about 10 days in (sown in the first days of spring, 7 days to ripen);
+	# 2 meals a day each until then.
+	for settlement in meals:
+		var needed := int(people[settlement]) * 2 * 10
+		assert_true(float(meals[settlement]) > needed * 1.4, "%s: %.0f meals for %d needed" % [settlement, meals[settlement], needed])
 
 
 func test_village_is_deterministic() -> void:

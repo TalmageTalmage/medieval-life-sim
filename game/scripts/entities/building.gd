@@ -75,3 +75,14 @@ func floor_tiles_by_centrality() -> Array[Vector2i]:
 
 func get_state() -> Dictionary:
 	return {"id": id, "def": def_id, "rect": rect, "door": door_side, "household": household_id, "burned": burned}
+
+
+static func from_state(s: Dictionary) -> Building:
+	var b := Building.new()
+	b.id = int(s["id"])
+	b.def_id = str(s["def"])
+	b.rect = s["rect"]
+	b.place_door(str(s["door"]))
+	b.household_id = int(s["household"])
+	b.burned = bool(s["burned"])
+	return b

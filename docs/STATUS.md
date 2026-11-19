@@ -3,10 +3,10 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-19)
-- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is next.
-- **Tests**: 241 pass. Twin runs are clean (16 days: 36/36).
+- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is done: 7a (saving and loading), 7b (the save in the game, dev snapshots) and 7c (the starting state checked; the winter check). Step 8 (the inspector, console, overlays and economy dashboard) is next.
+- **Tests**: 255 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
 - **Balance** (60 days, seeds 1–8, `tests/headless_sim.gd`): 240 of 288 alive with fires, 248 with fires off. How it got there: 6d 116 → part 1 142 → part 2 144 → 2b 181 → 2c 210 → 2d 194 → 2e 212 → 2f 239 → part 3 248 → 6e1 (fire, no firefighting) 132 → 6e2 240. Runs swing by ±30 between builds, so compare totals over 8 seeds.
-- **Left for the 1c balance pass**: the first deaths are broke producers (smiths, bakers, town farm households, around days 33–45) while coin pools at the inn and the carter; town firewood sits at its 1.00f cap on every seed; the woodward's cottage burns most often and takes 190–350 firewood with it.
+- **Left for the 1c balance pass**: town households without their winter fuel at the start of winter (D22; the winter check in the survey is the measure); the first deaths are broke producers (smiths, bakers, town farm households, around days 33–45) while coin pools at the inn and the carter; town firewood sits at its 1.00f cap on every seed; the woodward's cottage burns most often and takes 190–350 firewood with it.
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage and coin in one report. Run it before and after any change that touches food, prices or work.
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
@@ -19,6 +19,42 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### Review fixes (PR #6)
+- **The save file**: Godot's compressed files write out only when closed, and close() reports nothing, so a full disk could leave a cut-short save that then replaced the good one. Saves now go through `SaveManager._pack`: a 4-byte mark, the data's size and its compressed size, then the zstd data, written to the temporary file and read back byte for byte before it's moved into place. A file cut short won't load ("not a whole save"); a save that can't be written leaves the old one as it was. (Reading back through Godot's compressed reader was tried first: a cut file still decoded, sometimes from stale memory.) Saves in the first format (Godot's compressed file) are still read when they can be.
+- **A save `--continue` can't load is kept**: the game starts a new world with the autosave off (through F9 too), instead of writing the new world over it.
+- **The map fingerprint**: the header holds a hash of the map generation (the plan's stream, forest edge, road and sites, and the generated ground of 6 chunks); a save from different map code loads with a warning, as D19 does for content.
+- **Missing content refuses the load**: a save holding an item, workstation, building, animal or recipe the content no longer has won't load, and the message names what's missing (`WorldState.missing_content`), instead of failing on null later.
+- **Systems**: `from_save_state` takes a `setup` callable for systems beyond the game's own (the headless sim's tile churn), and the load warns about a saved system the world doesn't run or one the save has nothing for. TileChurnSystem got its `set_state`; `--churn --reload` now runs clean.
+- **The game**: the HUD keeps a Loading line for a failed or warning load (the success note used to overwrite it); F9 loads the snapshot before reloading the scene, so a bad snapshot leaves the world running; quitting right after F9 saves the snapshot's world; F9 keeps the pause as it was; `--advance-hours` works with `--continue`.
+- **Tools**: each `--reload` run uses its own file (seed and process id) and removes it; the survey's "ready each winter" column moved to the end of the table.
+- **Tests** (`test_save.gd`, 5 more): a cut-short file and an unwritable save; a save in the first format; the churn system through `setup`, and the warning without it; the map warning; the refusal of unknown content.
+
+### 7c: the starting state
+- **Starting state checked against GDD §26** (`test_village.gd`): every holder's goods row by row (before the people arrive: their first plans can already strike deals), the lord's grain, working fund and coffer, the seed for every field tile, the buckets; day 1 is 06:00 in spring with the fields ploughed and unsown; last year's grain and smoked venison aged through the winter; everyone dressed, every household with its trade's tools; the food check.
+- **The food check, corrected in the GDD**: the hamlet has about 370 meals in store (and the lord's 20 kg) against about 200 needed before the harvest; the town about 800 against about 540 (the GDD said 360 and 720).
+- **Found**: the households' first plans, before the first dawn, already trade (seed 1: the hamlet baker buys 10 firewood from the woodward) and the steward hands the manor's household 110f of the lord's coin. Noted in the GDD.
+- **The planner check** (GDD §42; `HouseholdPlanner.winter_readiness`): at the start of each winter, has each household kept its seed and got its winter's fuel in stock (its stores, fuel bought and waiting, its hearths; against its hearths' burning to the end of winter, without the 10% margin)? The headless sim prints it each winter and at the end; the survey prints it per seed and a "ready each winter" column.
+- **Results** (survey, 60 days, seeds 1–8; unchanged otherwise: 23, 36, 32, 31, 23, 28, 36, 31 alive, 240, ledgers clean):
+  - Seed kept in 30 of 32 farm-winters (Croft 73 of 75 kg once, Bond 28 of 50 kg once).
+  - Households ready each winter: 6/14 10/11 7/11 5/10; 13/14 8/14 10/14 9/14; 13/14 10/14 8/13 7/13; 10/14 9/14 8/13 8/12; 8/14 11/14 0/10 0/8; 6/14 9/14 7/12 7/11; 11/14 9/14 9/14 9/14; 11/14 9/14 5/14 0/12.
+  - The town households are short almost every winter: the farm households (Akerman, Bond, Wheeler: often 0–8 of 20), the smith and the town baker; sometimes the manor (6–26 of 40), shop, inn and carter. The hamlet is short only in the two regional collapses (seed 5 year 3, seed 8 year 4: no household ready). See D22.
+
+### 7b: the save in the game and dev snapshots (D20)
+- **Autosave** (`main.gd`): the world goes to its seed's slot (`SaveManager.slot_path`: `user://saves/world-<seed>/autosave.save`) when the game quits, however it quits, and every 10 real minutes (`SaveManager.AUTOSAVE_SECONDS`), unless nothing has happened since the last save. Off for screenshot runs, `--empty` and `--no-save`.
+- **`--continue`** goes on with the slot's world; a plain start makes a new world, which replaces the slot at its first autosave. A save that can't be loaded starts a new world and says why on the HUD.
+- **Dev snapshots**: F5 keeps the world's save in memory; F9 reloads the scene around it, keeping the camera, zoom and pause.
+- **HUD**: a Save line (autosave on or off, the snapshot, the last save or load and any warning); the help lists F3, F5 and F9.
+- **Checked in the game** (Linux, xvfb): a run with `--advance-hours=3` wrote a 58 KB save on quit; `--continue` went on from 09:02 on day 1 with 36 living; a scripted F5, 3,000 ticks on, then F9 came back to the snapshot's tick with the same state hash.
+
+### 7a: saving and loading
+- **Code**: `save/save_manager.gd` (`SaveManager`); `WorldState.get_save_state` / `from_save_state`; a `from_state` or `set_state` beside every `get_state` (pawns, households, inventories, stations, buildings, animals, the cart, factions, the market, ownership, services, the ledger, the map, the systems).
+- **A save**: a header (format, version, content hash, seed, tick, date, alive count), then the world's whole state: the hashed state plus the dev records (the ledger's daily flows, the daily hashes, dev counters, AI job statistics). The map is generated again from the seed and only changed tiles are stored (none change in a normal run yet). Godot's own variant encoding, so ints, floats to the last bit, vectors and the order of every dictionary come back exactly. zstd-compressed, written to a temporary file and moved into place (a finished temporary file is read if the move didn't happen).
+- **Checks**: a newer version or something that isn't a save won't load; different content loads with a warning (D19).
+- **Fixes on the way**: the cart's route (`path`) and stops weren't in its state: now hashed and saved (daily hashes change from this build; behaviour doesn't).
+- **Tests** (`test_save.gd`, 7): a round trip mid-afternoon gives the same hash and re-saves to the same bytes; a loaded world runs on for a day and a half with the same daily hashes; the file round trip with its header; only changed tiles saved; no object references anywhere in the state; refusals; the content warning.
+- **The headless sim's `--reload`**: saves to a file and loads back halfway through every day, then goes on with the loaded world; with `--twin` the twin runs unsaved.
+- **Results**: 60 days on seed 2, saved and reloaded every day: twin ok on all 60 days, ledger clean, 36 of 36 alive (the same as without saving). 16 days on seed 1: the same, 36/36. Saves are 60–90 KB and take about 25 ms to write and 22 ms to load.
 
 ### Review fixes (PR #5)
 - **Prices**: a household with nobody left alive no longer marks its goods down (`mark_down_unsold`). A dead woodward's firewood used to drag the board's reference down 10% a day to the floor.

@@ -37,3 +37,16 @@ func is_lit(def: WorkstationDef) -> bool:
 func get_state() -> Dictionary:
 	return {"id": id, "def": def_id, "tile": tile, "household": household_id, "pile": pile.get_state(),
 		"fuel_hours": fuel_hours, "user": user_id, "batch": batch}
+
+
+static func from_state(s: Dictionary) -> Station:
+	var st := Station.new()
+	st.id = int(s["id"])
+	st.def_id = str(s["def"])
+	st.tile = s["tile"]
+	st.household_id = int(s["household"])
+	st.pile = Inventory.from_state(s["pile"])
+	st.fuel_hours = float(s["fuel_hours"])
+	st.user_id = int(s["user"])
+	st.batch = s["batch"]
+	return st

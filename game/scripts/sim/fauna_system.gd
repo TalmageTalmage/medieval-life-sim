@@ -43,6 +43,10 @@ func get_state() -> Dictionary:
 	return {"birth_carry": birth_carry}
 
 
+func set_state(state: Dictionary) -> void:
+	birth_carry = state["birth_carry"]
+
+
 func run(world: WorldState, tick: int) -> void:
 	if world.animals.is_empty():
 		return

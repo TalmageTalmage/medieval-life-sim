@@ -19,3 +19,13 @@ func owner_key() -> String:
 
 func get_state() -> Dictionary:
 	return {"id": id, "name": display_name, "leader": leader_id, "seat": seat, "crime_reputation": crime_reputation}
+
+
+static func from_state(s: Dictionary) -> Faction:
+	var f := Faction.new()
+	f.id = str(s["id"])
+	f.display_name = str(s["name"])
+	f.leader_id = int(s["leader"])
+	f.seat = str(s["seat"])
+	f.crime_reputation = s["crime_reputation"]
+	return f

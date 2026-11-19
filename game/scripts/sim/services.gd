@@ -162,3 +162,7 @@ static func tenant_fee(world: WorldState, p: Pawn, station: Station, recipe_id: 
 
 func get_state() -> Dictionary:
 	return {"repairs": repairs}
+
+
+func set_state(state: Dictionary) -> void:
+	repairs = state["repairs"]

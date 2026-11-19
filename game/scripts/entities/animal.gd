@@ -31,3 +31,19 @@ func get_state() -> Dictionary:
 	return {"id": id, "def": def_id, "tile": tile, "next": move_next, "progress": move_progress, "hp": hp,
 		"state": state, "path": path, "path_index": path_index, "alert_until": alert_until,
 		"inventory": inventory.get_state()}
+
+
+static func from_state(s: Dictionary) -> Animal:
+	var a := Animal.new()
+	a.id = int(s["id"])
+	a.def_id = str(s["def"])
+	a.tile = s["tile"]
+	a.move_next = s["next"]
+	a.move_progress = float(s["progress"])
+	a.hp = float(s["hp"])
+	a.state = str(s["state"])
+	a.path.assign(s["path"])
+	a.path_index = int(s["path_index"])
+	a.alert_until = int(s["alert_until"])
+	a.inventory = Inventory.from_state(s["inventory"])
+	return a
