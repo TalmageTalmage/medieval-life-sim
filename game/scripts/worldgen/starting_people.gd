@@ -124,6 +124,8 @@ static func populate(world: WorldState, households: Dictionary) -> Dictionary:
 			(world.factions[StartingVillage.BARONY] as Faction).leader_id = head.id
 		if key == "woodward":
 			head.attributes[Attributes.Id.STRENGTH] = maxi(head.attributes[Attributes.Id.STRENGTH], 7)  # a log and an axe
+		if key == "hunter":
+			head.attributes[Attributes.Id.STRENGTH] = maxi(head.attributes[Attributes.Id.STRENGTH], 6)  # a carcass, his bow and arrows
 		_dress(world, members, rng, key == "manor")
 		_equip_household(world, h, key, head)
 		out[key] = members

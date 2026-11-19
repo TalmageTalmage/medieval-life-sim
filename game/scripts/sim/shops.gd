@@ -223,6 +223,8 @@ static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: 
 	var total := maxi(roundi(n * unit), 1)
 	_hand_over(world, p.inventory, stock_inv, "coin", total, buyer, h.owner_key())
 	_hand_over(world, stock_inv, p.inventory, item_id, n, h.owner_key(), buyer)
+	var day := world.clock.day_index()
+	h.note_sold(item_id, n, day, day - HouseholdPlanner.SALES_DAYS)
 	var head := Market.head(world, h.owner_key())
 	if head != null:
 		OpinionSystem.record_fair_trade(world, head, p)

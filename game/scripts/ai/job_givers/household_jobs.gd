@@ -1,5 +1,5 @@
 extends RefCounted
-## Household chores any adult can do: cooking pottage, fetching water, bringing
+## Household chores any adult can do: cooking pottage (and roasting raw venison), fetching water, bringing
 ## grain home from the lord's barn, keeping the hearth going, gathering deadwood,
 ## and resting when there's nothing to do.
 
@@ -14,12 +14,7 @@ class Cook extends JobGiver:
 		return "cook"
 
 	func offer(ctx: AIContext) -> Dictionary:
-		if not ctx.is_adult() or not ctx.has_home():
-			return {}
-		# For the members who would eat now, not a pot kept ready: pottage keeps 12 hours.
-		var wanted := float(ctx.eaters_now())
-		var meals := ctx.ready_meals()
-		if meals >= wanted or not ctx.is_free("cook:%d" % ctx.household.id):
+		if not ctx.is_adult() or not ctx.has_home() or not ctx.is_free("cook:%d" % ctx.household.id):
 			return {}
 		var hearth: Station = null
 		for s in ctx.home_stations("hearth"):
@@ -27,6 +22,16 @@ class Cook extends JobGiver:
 				hearth = s
 				break
 		if hearth == null:
+			return {}
+		# Raw venison keeps a day and roast venison two: it's roasted as soon as it's home.
+		var raw_kg := ctx.home_count("venison_raw") / 1000
+		if raw_kg > 0:
+			return job(72.0, "cook:%d" % ctx.household.id, [JobScripts.go(hearth.tile),
+				{"type": "work", "recipe": "roast_venison", "station": hearth.id, "count": raw_kg}])
+		# For the members who would eat now, not a pot kept ready; leftovers keep a day.
+		var wanted := float(ctx.eaters_now())
+		var meals := ctx.ready_meals()
+		if meals >= wanted:
 			return {}
 		var batches := mini(ceili((wanted - meals) / 2.0), mini(ctx.home_count("grain") / 1000, ctx.home_count("water")))
 		if batches <= 0:
@@ -51,18 +56,29 @@ class Water extends JobGiver:
 			return {}
 		var bucket: Variant = ctx.fetch_tool("bucket")
 		var well := ctx.nearest_usable("well")
-		if bucket == null or well == null:
+		if well == null:
+			return {}
+		# With no bucket of its own (one burned, say), the household draws with one of the well's
+		# and leaves it there.
+		var borrow := bucket == null
+		if borrow and well.pile.count("bucket") <= 0:
 			return {}
 		var n := mini(target - have, maxi(floori((ctx.room_kg() - 1.0) / 10.0), 1))
 		var home := "home:%d" % ctx.household.id
+		var at_well := "station:%d" % well.id
 		var actions: Array = []
-		actions.append_array(bucket)
+		if not borrow:
+			actions.append_array(bucket)
 		actions.append(JobScripts.go(well.tile))
+		if borrow:
+			actions.append(JobScripts.take(at_well, "bucket", 1))
 		actions.append({"type": "work", "recipe": "draw_water", "station": well.id, "count": n})
-		actions.append(JobScripts.take("station:%d" % well.id, "water", n))
+		actions.append(JobScripts.take(at_well, "water", n))
+		if borrow:
+			actions.append(JobScripts.drop(at_well, "bucket"))
 		actions.append(JobScripts.go(ctx.household.home_tile))
 		actions.append(JobScripts.drop(home, "water"))
-		if not (bucket as Array).is_empty():
+		if not borrow and not (bucket as Array).is_empty():
 			actions.append(JobScripts.drop(home, "bucket"))
 		return job(64.0, "water:%d" % ctx.household.id, actions)
 
@@ -159,6 +175,28 @@ class Deadwood extends JobGiver:
 		return job(score, "deadwood:%d,%d" % [best.x, best.y], [JobScripts.go(best),
 			{"type": "work", "recipe": "gather_deadwood", "station": 0, "site": best, "count": n},
 			JobScripts.go(ctx.household.home_tile), JobScripts.drop("home:%d" % ctx.household.id, "firewood")])
+
+
+## Torches (GDD §4): a household keeps TORCHES_KEPT at home for walks after dark, made at
+## its lit hearth from a bundle of firewood (2 torches), unless it's short of fuel.
+class Torches extends JobGiver:
+	const TORCHES_KEPT := 2
+	const FIREWOOD_SPARE := 3
+
+	func kind() -> String:
+		return "torches"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_adult() or not ctx.has_home() or not ctx.is_daytime() or ctx.fuel_rationing():
+			return {}
+		var tag := "torches:%d" % ctx.household.id
+		if ctx.home_count("torch") >= TORCHES_KEPT or ctx.home_count("firewood") < FIREWOOD_SPARE or not ctx.is_free(tag):
+			return {}
+		for hearth in ctx.home_stations("hearth"):
+			if hearth.fuel_hours > 0.5:
+				return job(48.0, tag, [JobScripts.go(hearth.tile),
+					{"type": "work", "recipe": "make_torches", "station": hearth.id, "count": 1}])
+		return {}
 
 
 class Rest extends JobGiver:

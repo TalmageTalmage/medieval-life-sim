@@ -5,9 +5,9 @@ extends RefCounted
 ##   The sky: outdoors a tile gets the sky's light (Weather.sky_light); indoors it gets
 ##     half of it, through the door and small windows.
 ##   Sources: a hearth while it burns (banked or not), an oven or a forge while in use,
-##     and a lit torch in someone's hand. Each adds light that fades evenly from full at
-##     the source to nothing at its radius (torch 5, hearth 4, oven and forge 3 tiles):
-##     a hearth adds 0.5 two tiles away. Burning tiles come with fire (step 6e).
+##     a burning tile, and a lit torch in someone's hand. Each adds light that fades evenly
+##     from full at the source to nothing at its radius (torch 5, hearth and fire 4, oven
+##     and forge 3 tiles): a hearth adds 0.5 two tiles away.
 ##   Light adds up, to at most 1.
 ##   Walls stop light: a fire indoors lights only its own building, and outdoors a
 ##     building casts a shadow. (Light and sight follow the same lines, see Sight.)
@@ -29,6 +29,10 @@ static func sources(world: WorldState, tick: int) -> Array[Dictionary]:
 		for s in world.stations_of(def_id):
 			if s.is_lit(def):
 				out.append({"kind": def_id, "tile": s.tile, "radius": def.light_radius, "space": world.space_at(s.tile)})
+	var fire_tiles := world.fires.keys()
+	fire_tiles.sort()
+	for tile: Vector2i in fire_tiles:
+		out.append({"kind": "fire", "tile": tile, "radius": FireSystem.LIGHT_RADIUS, "space": world.space_at(tile)})
 	var torch_radius := world.content.item("torch").light_radius
 	for pawn_id in world.people_ids():
 		var p: Pawn = world.people[pawn_id]

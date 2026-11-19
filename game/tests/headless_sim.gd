@@ -30,6 +30,11 @@ func _initialize() -> void:
 	print("Headless sim: seed %d, %d days%s%s" % [seed_value, days, ", twin check" if twin else "", ", tile churn" if churn else ""])
 
 	var failures := PackedStringArray()
+	var deaths := PackedStringArray()
+	var dead := {}
+	var alms := {}  # household role -> grams given
+	var fire_starts := {}  # cause -> count
+	var burned_buildings := PackedStringArray()
 	var rows := PackedStringArray(["day,date,end_tick,hash,sim_ms,ticks_per_sec,modified_tiles,chunks_generated,ledger_problems"])
 	var started := Time.get_ticks_usec()
 	for d in days:
@@ -53,6 +58,26 @@ func _initialize() -> void:
 		print("  %-24s hash %s  %7.1f ms  (%.0f ticks/s)%s" % [SimClock.date_string_for_day(day), StateHash.short(day_hash), ms, per_sec, note])
 		if not world.people.is_empty():
 			print("      " + _village_line(world))
+			for e in world.events:
+				if int(e["tick"]) < day * SimClock.TICKS_PER_DAY:
+					continue
+				if e["type"] == "fire":
+					fire_starts[e["cause"]] = int(fire_starts.get(e["cause"], 0)) + 1
+					print("      FIRE: %s at %s (%s)" % [e["cause"], e["tile"], e["kind"]])
+				elif e["type"] == "burned":
+					var b: Building = world.buildings[int(e["building"])]
+					var owner: Household = world.households.get(b.household_id)
+					burned_buildings.append("day %d the %s%s" % [day + 1, b.def_id, (" of the " + owner.name + "s") if owner != null else ""])
+				if e["type"] == "alms" and int(e["tick"]) >= (day * SimClock.TICKS_PER_DAY):
+					var role := (world.households[int(e["household"])] as Household).role
+					alms[role] = int(alms.get(role, 0)) + int(e["grain_g"])
+			for pawn_id in world.people_ids():
+				var p: Pawn = world.people[pawn_id]
+				if not p.alive and not dead.has(pawn_id):
+					dead[pawn_id] = true
+					var h: Household = world.households.get(p.household_id)
+					deaths.append("day %d %s (%s, %s, household coin %d)" % [day + 1, p.full_name(), h.role if h != null else "-",
+						p.death_cause, Market.coin_held(world, h.owner_key()) if h != null else 0])
 		rows.append("%d,\"%s\",%d,%s,%.2f,%.0f,%d,%d,%d" % [day + 1, SimClock.date_string_for_day(day), world.clock.tick, day_hash, ms,
 			per_sec, world.map.modified_tile_count(), world.map.generated_count(), world.ledger_problems.size()])
 
@@ -67,6 +92,15 @@ func _initialize() -> void:
 		var spoiled := _spoiled_text(worlds[0], all_days)
 		print("Spoiled in all: %s" % ("nothing" if spoiled == "" else spoiled))
 		print("Crimes: %s" % _crimes_text(worlds[0]))
+		print("Deer: %s" % _deer_summary(worlds[0]))
+		print("Died: %s" % ("nobody" if deaths.is_empty() else "; ".join(deaths)))
+		var given := PackedStringArray()
+		for role in alms:
+			given.append("%s %.0f kg" % [role, int(alms[role]) / 1000.0])
+		print("Alms of the lord's grain: %s" % ("none" if given.is_empty() else ", ".join(given)))
+		print("Dark: %d rounds of work begun in the dark, %d torches lit" % [int(worlds[0].stats.get("dark_work_rounds", 0)),
+			int(worlds[0].stats.get("torches_lit", 0))])
+		print("Fire: %s" % _fire_summary(worlds[0], fire_starts, burned_buildings))
 
 	if csv_path != "":
 		var file := FileAccess.open(csv_path, FileAccess.WRITE)
@@ -94,6 +128,56 @@ func _make_world(seed_value: int, churn: bool, empty: bool) -> WorldState:
 	if churn:
 		world.add_system(TileChurnSystem.new(), SimClock.TICKS_PER_HOUR)
 	return world
+
+
+## Fires started (by cause), tiles that caught and burned out, the alarms and bucket lines,
+## buildings burned, goods lost and people killed by fire.
+func _fire_summary(world: WorldState, starts: Dictionary, burned: PackedStringArray) -> String:
+	if starts.is_empty():
+		return "none"
+	var parts := PackedStringArray()
+	parts.append("started: %s" % _top(starts, 6))
+	parts.append("%d tiles caught, %d burned out" % [int(world.stats.get("tiles_caught", 0)), int(world.stats.get("tiles_burned", 0))])
+	parts.append("%d alarms, %d buckets thrown, %d tiles put out" % [int(world.stats.get("alarms", 0)),
+		int(world.stats.get("buckets_thrown", 0)), int(world.stats.get("put_out", 0))])
+	if not burned.is_empty():
+		parts.append("burned: " + ", ".join(burned))
+	var lost := {}
+	for entry in world.ledger.history:
+		var flows: Dictionary = entry["flows"]
+		for key in flows:
+			var bits := str(key).split("|")
+			if bits[1] == Ledger.DESTROYED and bits[2] == FireSystem.CAUSE:
+				lost[bits[0]] = int(lost.get(bits[0], 0)) + int(flows[key])
+	if not lost.is_empty():
+		var goods := PackedStringArray()
+		for item_id in lost:
+			goods.append("%s %s" % [world.content.item(str(item_id)).format_quantity(int(lost[item_id])), item_id])
+		parts.append("goods lost: " + ", ".join(goods))
+	var killed := 0
+	for pawn_id in world.people_ids():
+		if (world.people[pawn_id] as Pawn).death_cause == "fire":
+			killed += 1
+	if killed > 0:
+		parts.append("%d killed by fire" % killed)
+	return "; ".join(parts)
+
+
+## The herd at the end, and the kills and births so far (the last 500 events).
+func _deer_summary(world: WorldState) -> String:
+	var killed := 0
+	var born := 0
+	for e in world.events:
+		if e["type"] == "kill":
+			killed += 1
+		elif e["type"] == "births":
+			born += int(e["count"])
+	var meals := 0.0
+	for entry in world.ledger.history:
+		var flows: Dictionary = entry["flows"]
+		for item_id in ["venison_smoked", "venison_salted", "venison_roast"]:
+			meals += world.content.item(item_id).meals_in(int(flows.get("%s|%s|eaten" % [item_id, Ledger.CONSUMED], 0)))
+	return "%d left, %d killed, %d born; %.0f meals of venison eaten" % [world.herd("deer").size(), killed, born, meals]
 
 
 ## Crimes so far (the last 500 events) and how many anyone saw.
@@ -146,9 +230,49 @@ func _village_line(world: WorldState) -> String:
 		var h: Household = world.households[household_id]
 		firewood += h.stores.count("firewood")
 		bread += h.stores.count("bread")
-	var line := "alive %d/%d  lowest hunger %.0f  lowest rest %.0f  hearths lit %d/%d  sown %d/780  trees %d  firewood at home %d  bread %d" % [
-		alive, world.people.size(), min_hunger, min_rest, lit, hearths.size(), world.crops.size(), world.trees.size(), firewood, bread]
-	return line + "\n      " + _weather_line(world) + "\n      " + _market_line(world) + _spoiled_line(world)
+	var line := "alive %d/%d  lowest hunger %.0f  lowest rest %.0f  hearths lit %d/%d  sown %d/%d  trees %d  firewood at home %d  bread %d" % [
+		alive, world.people.size(), min_hunger, min_rest, lit, hearths.size(), world.crops.size(), world.fields.size(), world.trees.size(), firewood, bread]
+	return line + "\n      " + _weather_line(world) + "\n      " + _market_line(world) + "\n      " + _deer_line(world) \
+		+ _spoiled_line(world)
+
+
+## The lord's deer and the hunter: the herd, the day's kills and births, the hunter's
+## venison and arrows, and smoked venison's price on each board (per kg).
+func _deer_line(world: WorldState) -> String:
+	var day_start := (world.clock.day_index() - 1) * SimClock.TICKS_PER_DAY
+	var killed := 0
+	var born := 0
+	for e in world.events:
+		if int(e["tick"]) < day_start:
+			continue
+		if e["type"] == "kill":
+			killed += 1
+		elif e["type"] == "births":
+			born += int(e["count"])
+	var text := "deer %d" % world.herd("deer").size()
+	if killed > 0 or born > 0:
+		text += " (killed %d, born %d)" % [killed, born]
+	for household_id in world.households:
+		var h: Household = world.households[household_id]
+		if h.role != "hunter":
+			continue
+		var key := h.owner_key()
+		var arrows := 0
+		var living := 0
+		for pawn_id in h.member_ids:
+			arrows += (world.people[pawn_id] as Pawn).inventory.count("arrow", key)
+			living += 1 if (world.people[pawn_id] as Pawn).alive else 0
+		if living == 0:
+			text += "  hunter: dead"
+			continue
+		arrows += h.stores.count("arrow", key)
+		text += "  hunter: smoked %.1f kg, raw %.1f kg, arrows %d, coin %d" % [
+			HouseholdPlanner.trade_stock(world, h, "venison_smoked") / 1000.0,
+			HouseholdPlanner.trade_stock(world, h, "venison_raw") / 1000.0, arrows, Market.coin_held(world, key)]
+	var prices := PackedStringArray()
+	for settlement in world.market.settlements():
+		prices.append("%s %.2f" % [settlement, world.market.ref_price(settlement, "venison_smoked") * 1000.0])
+	return text + "  smoked venison: " + ", ".join(prices)
 
 
 ## The day just ended: its weather, and the state of the wheat.

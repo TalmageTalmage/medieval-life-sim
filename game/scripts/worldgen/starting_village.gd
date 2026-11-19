@@ -3,7 +3,8 @@ extends RefCounted
 ## Builds the Phase 1 starting state on a new world (GDD §22-26): the Barony of
 ## Hale, its households in their cottages, the lord's barns and bakehouses, the
 ## smithy, inn and manor, the commons, the woodward's and hunter's yards, field
-## strips, the lord's forest (250 mature trees), rights and licences, and every
+## strips, the lord's forest (250 mature trees about the woodward's yard and a stand of 100
+## north of Hale Market) and its 16 deer, rights and licences, and every
 ## household's starting stores. It is day 1 of spring: last year's harvest is in
 ## store and the fields are ploughed but not yet sown. People are added in step 4b.
 ##
@@ -17,8 +18,14 @@ const TREES := 250
 ## Trees thin out with distance from the woodward's yard: chance exp(-distance / 70), at least 3%.
 const TREE_SPREAD := 70.0
 const TREE_FLOOR := 0.03
+## A stand of trees in the forest north of Hale Market, so the townsfolk have deadwood to
+## gather near home: this many, thinning out with distance from its middle (exp(-d / 30)).
+const TOWN_STAND := 100
+const TOWN_STAND_SPREAD := 30.0
 const START_FUEL_HOURS := 4.0
 const KG := 1000
+## Seed corn kept for each field tile (wheat: 0.25 kg).
+const SEED_PER_TILE_G := 250
 
 
 ## Returns the households by key: "h_farmer", "h_baker", "woodward", "hunter", "reeve",
@@ -109,9 +116,10 @@ static func build(world: WorldState) -> Dictionary:
 	_set_dues(h)
 
 	# Field strips (GDD §22): the hamlet's field is the farmer's; the town's is split three ways.
-	_fields(world, plan.hamlet_field, [[h["h_farmer"], 260]])
-	_fields(world, plan.town_field, [[h["t_farm_a"], 174], [h["t_farm_b"], 173], [h["t_farm_c"], 173]])
+	_fields(world, plan.hamlet_field, [[h["h_farmer"], 300]])
+	_fields(world, plan.town_field, [[h["t_farm_a"], 200], [h["t_farm_b"], 200], [h["t_farm_c"], 200]])
 	_plant_forest(world)
+	FaunaSystem.release_herd(world, "deer")  # the lord's deer (GDD §31)
 	_stock_everyone(world, h, hamlet_barn, town_barn, hamlet_well, town_well, forge, block)
 	return h
 
@@ -214,6 +222,21 @@ static func _plant_forest(world: WorldState) -> void:
 		var chance := maxf(exp(-Vector2(tile).distance_to(center) / TREE_SPREAD), TREE_FLOOR)
 		if rng.randf() < chance:
 			world.trees[tile] = {"stage": "mature", "since": -SimClock.DAYS_PER_YEAR * 3}
+	# The town's stand, in the forest north of the square.
+	var town_x := plan.town_square.get_center().x
+	var stand := Vector2(town_x, plan.forest_edge_y[town_x] - 12)
+	var planted := 0
+	attempts = 0
+	while planted < TOWN_STAND and attempts < 400000:
+		attempts += 1
+		var x := rng.randi_range(maxi(town_x - 90, 0), mini(town_x + 70, plan.width - 1))
+		var y := rng.randi_range(0, plan.forest_edge_y[x] - 1)
+		var tile := Vector2i(x, y)
+		if world.trees.has(tile) or world.map.get_terrain(tile) != Terrain.FOREST or plan.beyond_stream(tile):
+			continue
+		if rng.randf() < exp(-Vector2(tile).distance_to(stand) / TOWN_STAND_SPREAD):
+			world.trees[tile] = {"stage": "mature", "since": -SimClock.DAYS_PER_YEAR * 3}
+			planted += 1
 
 
 ## Starting stores (GDD §26). Quantities in grams for grain, flour, venison and salt.
@@ -221,7 +244,7 @@ static func _stock_everyone(world: WorldState, h: Dictionary, hamlet_barn: Stati
 		hamlet_well: Station, town_well: Station, forge: Station, block: Station) -> void:
 	var lord := Ownership.faction(BARONY)
 	var hamlet_farmer: Household = h["h_farmer"]
-	_stock(world, hamlet_barn.pile, hamlet_farmer.owner_key(), {"grain": 90 * KG + 65 * KG})
+	_stock(world, hamlet_barn.pile, hamlet_farmer.owner_key(), {"grain": 90 * KG + 300 * SEED_PER_TILE_G})
 	_stock(world, hamlet_farmer.stores, hamlet_farmer.owner_key(), {"firewood": 20, "coin": 30 * 4})
 	_stock(world, (h["h_baker"] as Household).stores, (h["h_baker"] as Household).owner_key(),
 		{"grain": 25 * KG, "flour": 10 * KG, "bread": 8, "firewood": 12, "coin": 30 * 4})
@@ -235,7 +258,8 @@ static func _stock_everyone(world: WorldState, h: Dictionary, hamlet_barn: Stati
 	_stock(world, reeve.stores, reeve.owner_key(), {"grain": 10 * KG, "firewood": 10, "coin": 20 * 4})
 	_stock(world, reeve.stores, lord, {"coin": 40 * 4})  # the lord's working fund, held by the reeve
 	_stock(world, hamlet_barn.pile, lord, {"grain": 20 * KG})  # the lord's reserve
-	var town_farms := [[h["t_farm_a"], 80, 43500], [h["t_farm_b"], 60, 43250], [h["t_farm_c"], 60, 43250]]
+	var town_farms := [[h["t_farm_a"], 80, 200 * SEED_PER_TILE_G], [h["t_farm_b"], 60, 200 * SEED_PER_TILE_G],
+		[h["t_farm_c"], 60, 200 * SEED_PER_TILE_G]]
 	for f in town_farms:
 		var farm: Household = f[0]
 		_stock(world, town_barn.pile, farm.owner_key(), {"grain": int(f[1]) * KG + int(f[2])})
@@ -255,12 +279,16 @@ static func _stock_everyone(world: WorldState, h: Dictionary, hamlet_barn: Stati
 		{"grain": 30 * KG, "flour": 15 * KG, "firewood": 20, "coin": 30 * 4})
 	_stock(world, (h["carter"] as Household).stores, (h["carter"] as Household).owner_key(),
 		{"grain": 10 * KG, "firewood": 10, "straw": 20, "coin": 20 * 4})
-	# A bucket for every household, and two at each well (GDD §26).
+	# A bucket for every household, and two at each well, the hunter's own included (GDD §26).
 	for key in h:
 		var household: Household = h[key]
 		_stock(world, household.stores, household.owner_key(), {"bucket": 1})
 	_stock(world, hamlet_well.pile, Ownership.commons(HAMLET), {"bucket": 2})
 	_stock(world, town_well.pile, Ownership.commons(TOWN), {"bucket": 2})
+	var hunter: Household = h["hunter"]
+	for well in world.stations_of("well"):
+		if well.household_id == hunter.id:
+			_stock(world, well.pile, hunter.owner_key(), {"bucket": 2})  # his own well's
 	# Last year's food has aged through the winter.
 	SpoilageSystem.age_starting_stores(world)
 

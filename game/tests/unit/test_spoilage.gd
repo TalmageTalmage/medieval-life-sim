@@ -48,8 +48,8 @@ func test_food_on_the_ground_spoils_and_the_tile_is_cleared() -> void:
 	var w := Village.build()
 	var tile := Vector2i(5, 5)
 	w.create_items(w.ground_at(tile, true), "pottage", 2, Ownership.NOBODY, "test")
-	var spoiled := SpoilageSystem.age_world(w, 12.0)
-	assert_eq(int(spoiled.get("pottage", 0)), 2)
+	var spoiled := SpoilageSystem.age_world(w, 24.0)
+	assert_eq(int(spoiled.get("pottage", 0)), 2, "pottage keeps a day")
 	assert_false(w.ground.has(tile), "the empty ground inventory is removed")
 
 
@@ -118,20 +118,35 @@ func test_cooks_cook_for_who_is_eating_now() -> void:
 
 func test_a_trade_keeps_less_of_what_spoils_on_it() -> void:
 	var w := Village.build()
-	var baker: Household = w.households[3]
-	assert_eq(HouseholdPlanner._sale_target(w, baker, "bread", 24), 8, "no history yet: one lot of bread")
-	assert_eq(HouseholdPlanner._sale_target(w, baker, "firewood", 400), 200, "no history yet: half the space")
+	var hunter: Household = w.households[3]
+	assert_eq(HouseholdPlanner._sale_target(w, hunter, "venison_smoked", 10000), 5000, "no history yet: one lot")
+	assert_eq(HouseholdPlanner._sale_target(w, hunter, "firewood", 400), 200, "no history yet: half the space")
 	var cross := w.add_station("market_square", Vector2i(30, 30), Ownership.commons("hale_market"))
 	w.market.add_board(w, "hale_market", cross.id)
-	w.market.boards["hale_market"]["history"] = [{"day": 0, "demand": {"bread": 8, "firewood": 30}},
-		{"day": 1, "demand": {"bread": 8, "firewood": 30}}, {"day": 2, "demand": {}}]
-	baker.known_boards["hale_market"] = {"day": 2, "offered": null}
+	w.market.boards["hale_market"]["history"] = [{"day": 0, "demand": {"venison_smoked": 5000, "firewood": 30}},
+		{"day": 1, "demand": {"venison_smoked": 5000, "firewood": 30}}, {"day": 2, "demand": {}}]
+	hunter.known_boards["hale_market"] = {"day": 2, "offered": null}
 	w.clock.tick = 2 * SimClock.TICKS_PER_DAY
-	assert_eq(HouseholdPlanner._sale_target(w, baker, "bread", 24), 24, "bids seen, nothing spoiled: the whole space")
-	# Six loaves of its own go stale.
-	w.create_items(baker.stores, "bread", 6, baker.owner_key(), "test")
-	SpoilageSystem.age_world(w, 72.0)
-	assert_eq(baker.spoiled_since("bread", 0), 6)
-	assert_eq(HouseholdPlanner._sale_target(w, baker, "bread", 24), 18, "six spoiled lately: six fewer")
+	assert_eq(HouseholdPlanner._sale_target(w, hunter, "venison_smoked", 10000), 10000, "bids seen, nothing spoiled: the whole space")
+	# Three kilograms of its own go off.
+	w.create_items(hunter.stores, "venison_smoked", 3000, hunter.owner_key(), "test")
+	SpoilageSystem.age_world(w, 384.0)
+	assert_eq(hunter.spoiled_since("venison_smoked", 0), 3000)
+	assert_eq(HouseholdPlanner._sale_target(w, hunter, "venison_smoked", 10000), 7000, "three kg spoiled lately: three fewer")
 	w.clock.tick = 6 * SimClock.TICKS_PER_DAY
-	assert_eq(HouseholdPlanner._sale_target(w, baker, "bread", 24), 24, "forgotten after a few days")
+	assert_eq(HouseholdPlanner._sale_target(w, hunter, "venison_smoked", 10000), 10000, "forgotten after a few days")
+
+
+func test_bakers_bake_to_what_they_sold() -> void:
+	var w := Village.build()
+	var baker: Household = w.households[3]
+	assert_eq(HouseholdPlanner._sale_target(w, baker, "bread", 24), 8, "no days behind it yet: one lot")
+	w.clock.tick = 4 * SimClock.TICKS_PER_DAY
+	assert_eq(HouseholdPlanner._sale_target(w, baker, "bread", 24), 8, "nothing sold: still a lot, for the board")
+	for day in [1, 2, 3]:
+		baker.note_sold("bread", 10, day, day - HouseholdPlanner.SALES_DAYS)
+	assert_eq(HouseholdPlanner._sale_target(w, baker, "bread", 24), 15, "10 a day lately: a day and a half of it")
+	baker.note_sold("bread", 40, 3, 0)
+	assert_eq(HouseholdPlanner._sale_target(w, baker, "bread", 24), 24, "never more than the stock space")
+	w.clock.tick = 8 * SimClock.TICKS_PER_DAY
+	assert_eq(HouseholdPlanner._sale_target(w, baker, "bread", 24), 8, "only the last 3 days count")

@@ -32,7 +32,10 @@ func run(world: WorldState, _tick: int) -> void:
 	for pawn_id in world.people_ids():
 		var pawn: Pawn = world.people[pawn_id]
 		if pawn.alive:
+			var awake := not pawn.asleep
 			update(pawn, hours, pawn.trait_multiplier(world.content, "hunger_mult"))
+			if awake and pawn.asleep:
+				FireSystem.drop_torch(world, pawn)  # collapsed, torch and all
 			if pawn.health <= 0.0:
 				world.kill(pawn, "starvation")
 

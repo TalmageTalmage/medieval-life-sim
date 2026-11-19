@@ -30,6 +30,9 @@ enum LitMode { NEVER, WHILE_FUELED, WHILE_WORKING }
 ## lord's barns) 0.5 (GDD §28).
 @export var spoil_rate: float = 1.0
 @export var is_water_source: bool = false
+## Unattended work (a recipe with wait_hours): how many loads of it go in at once, as one
+## batch that finishes wait_hours after the last load (the smokehouse: 4 loads, a deer's worth).
+@export var batch_loads: int = 1
 ## Holds a bulk board (market cross, market square).
 @export var has_board: bool = false
 ## Has stall spaces on market day.

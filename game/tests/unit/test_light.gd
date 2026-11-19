@@ -214,3 +214,78 @@ func test_lighting_a_torch_at_the_hearth() -> void:
 	assert_eq(p.inventory.count("torch"), 0)
 	assert_false(p.has_lit_torch(w.clock.tick), "put out")
 	assert_eq(w.ledger.verify(), PackedStringArray())
+
+
+## Ticks a round of drawing water takes at the hour given, with or without a lit torch in hand.
+func _water_ticks(hour: int, torch: bool) -> int:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	w.clock.tick = hour * HOUR
+	var well := w.add_station("well", Vector2i(90, 90), Ownership.NOBODY)
+	var p := _pawn(w, 4, Vector2i(90, 91))
+	w.create_items(p.inventory, "bucket", 1, p.owner_key(), "test")
+	if torch:
+		p.torch_until = w.clock.tick + HOUR
+	p.actions = [{"type": "work", "recipe": "draw_water", "station": well.id}]
+	var start := w.clock.tick
+	w.step()
+	return int(p.actions[0]["end_tick"]) - start
+
+
+func test_work_in_the_dark_is_slower_unless_a_torch_lights_it() -> void:
+	var by_day := _water_ticks(12, false)
+	var at_night := _water_ticks(23, false)
+	assert_eq(at_night, roundi(by_day * WorkRules.DARK_WORK_MULT), "1.5x as long below light 0.3")
+	assert_eq(_water_ticks(23, true), by_day, "a torch in hand lights the work")
+
+
+func test_people_light_a_torch_to_go_out_after_dark() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var hearth: Station = s["hearth"]
+	var home: Building = s["home"]
+	var h: Household = w.households[1]
+	h.home_tile = Vector2i(101, 101)
+	h.home_rect = home.rect
+	hearth.fuel_hours = 8.0
+	var p := _pawn(w, 4, Vector2i(101, 101))
+	var out := [JobScripts.go(Vector2i(90, 90))]
+	var tick := w.clock.tick
+	assert_eq(AISystem.with_torch(w, p, out, tick), out, "no torch in the house")
+	w.create_items(h.stores, "torch", 2, h.owner_key(), "test")
+	var lit := AISystem.with_torch(w, p, out, tick)
+	assert_eq(lit.size(), 3)
+	assert_eq(lit[0]["to"], HEARTH, "to the hearth...")
+	assert_eq(lit[1]["type"], "light_torch", "...to light one")
+	assert_eq(AISystem.with_torch(w, p, [JobScripts.go(Vector2i(103, 101))], tick).size(), 1, "not to stay in")
+	assert_eq(AISystem.with_torch(w, p, out, 12 * HOUR).size(), 1, "not by day")
+	p.actions = lit
+	while not p.actions.is_empty():
+		w.step()
+	assert_true(p.has_lit_torch(w.clock.tick), "out in the dark with a torch")
+	assert_eq(h.stores.count("torch"), 1, "one of the household's two")
+	p.tile = Vector2i(101, 101)
+	var back := AISystem.with_torch(w, p, [{"type": "sleep", "until_rest": 95.0}], w.clock.tick)
+	assert_eq(back[0]["type"], "douse_torch", "home to bed: put it out")
+	var errand := AISystem.with_torch(w, p, [JobScripts.go(Vector2i(103, 101))], w.clock.tick)
+	assert_eq(errand.size(), 1, "kept burning in the house for the next trip out")
+
+
+func test_households_keep_a_few_torches() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var hearth: Station = s["hearth"]
+	var h: Household = w.households[1]
+	h.home_tile = Vector2i(101, 101)
+	hearth.fuel_hours = 8.0
+	w.clock.tick = 12 * HOUR
+	w.create_items(h.stores, "firewood", 6, h.owner_key(), "test")
+	var p := _pawn(w, 1, Vector2i(101, 101))
+	var HouseholdJobs := preload("res://scripts/ai/job_givers/household_jobs.gd")
+	var offer := HouseholdJobs.Torches.new().offer(AIContext.new(w, p, w.clock.tick, {}, {}))
+	assert_false(offer.is_empty(), "none at home: make some")
+	p.actions = offer["actions"]
+	while not p.actions.is_empty():
+		w.step()
+	assert_eq(h.stores.count("torch"), 2, "two torches from a bundle of firewood")
+	assert_true(HouseholdJobs.Torches.new().offer(AIContext.new(w, p, w.clock.tick, {}, {})).is_empty(), "two kept")

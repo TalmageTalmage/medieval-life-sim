@@ -189,6 +189,15 @@ func unsold_ask(settlement: String, owner: String, item_id: String) -> float:
 	return float(unsold.get("%s|%s" % [owner, item_id], 0.0))
 
 
+## Whether anyone's ask for an item went unsold on the board at the last dawn.
+func left_unsold(settlement: String, item_id: String) -> bool:
+	var unsold: Dictionary = boards.get(settlement, {}).get("unsold", {})
+	for k: String in unsold:
+		if k.get_slice("|", 1) == item_id:
+			return true
+	return false
+
+
 ## Items with sell offers on a board right now.
 func offered_items(settlement: String) -> Dictionary:
 	var out := {}
@@ -345,6 +354,11 @@ func _make_deal(world: WorldState, settlement: String, item_id: String, qty: int
 	deals[deal_id] = {"id": deal_id, "settlement": settlement, "day": world.clock.day_index(), "item": item_id,
 		"qty": qty, "total_f": maxi(roundi(qty * price), 1), "seller": seller, "buyer": buyer,
 		"place": ask["place"], "pay_place": pay_place(world, seller, settlement), "paid": false, "collected": 0}
+	var seller_household: Household = world.households.get(Ownership.id_of(seller).to_int()) \
+		if Ownership.kind_of(seller) == "household" else null
+	if seller_household != null:
+		var day := world.clock.day_index()
+		seller_household.note_sold(item_id, qty, day, day - HouseholdPlanner.SALES_DAYS)
 	var today: Dictionary = (boards[settlement]["history"] as Array).back()
 	today["traded"][item_id] = int(today["traded"].get(item_id, 0)) + qty
 	today["value"][item_id] = float(today["value"].get(item_id, 0.0)) + qty * price

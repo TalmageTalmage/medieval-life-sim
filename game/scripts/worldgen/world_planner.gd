@@ -26,13 +26,13 @@ var road_tiles: Dictionary = {}
 
 var hamlet_center := Vector2i(44, 118)
 var hamlet_yard := Rect2i(26, 104, 36, 28)
-var hamlet_field := Rect2i(30, 140, 26, 10)  # 260 tiles of wheat strips (GDD §22)
+var hamlet_field := Rect2i(30, 140, 25, 12)  # 300 tiles of wheat strips (GDD §22)
 var hamlet_pasture := Rect2i(58, 136, 22, 18)
 var woodward_yard := Rect2i()  # placed against the forest edge
 var hunter_site := Rect2i()  # at the forest's edge, north of the road
 var town_yard := Rect2i(472, 92, 56, 44)
 var town_square := Rect2i(492, 104, 16, 16)
-var town_field := Rect2i(520, 142, 40, 13)  # 520 tiles of wheat (GDD §22)
+var town_field := Rect2i(520, 142, 40, 15)  # 600 tiles of wheat (GDD §22)
 var town_pasture := Rect2i(470, 142, 40, 22)
 
 var _yards: Array[Rect2i] = []

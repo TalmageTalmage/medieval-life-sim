@@ -87,6 +87,26 @@ func test_the_carter_buys_where_its_cheap() -> void:
 	check(steps.has("pay") and steps.has("collect") and steps.has("drop"), "pays, collects and loads it: %s" % ", ".join(steps))
 
 
+func test_the_carter_brings_news_of_the_other_board() -> void:
+	_village()
+	var carter: Household = h["carter"]
+	var ralph: Pawn = people["carter"][0]
+	_hold(ralph)
+	_run_until_hour(9.0)
+	assert_eq(cart.at, "hamlet")
+	w.market.post(w, "hamlet", "ask", (h["hunter"] as Household).owner_key(), "venison_smoked", 5000, 0.0023,
+		"home:%d" % (h["hunter"] as Household).id)
+	ralph.tile = w.market.board_tile(w, "hamlet") + Vector2i(1, 0)
+	ralph.actions = [{"type": "carter_buy", "cart": cart.id}]
+	w.step()
+	assert_eq(ralph.last_failure, "")
+	var smith: Household = h["smith"]
+	var seen: Dictionary = smith.known_boards["hamlet"]
+	assert_eq(int(seen["day"]), w.clock.day_index(), "the town knows the hamlet's board as of today")
+	assert_true((seen["offered"] as Dictionary).has("venison_smoked"), "and that venison is offered there")
+	assert_eq(int((h["h_farmer"] as Household).known_boards["hamlet"]["day"]), 0, "hamlet folk learn nothing new")
+
+
 func test_a_stall_on_market_day() -> void:
 	_village()
 	assert_true(Shops.is_market_day(w), "day 1 is a market day")
@@ -127,12 +147,17 @@ func test_clothes_wear_out_and_are_replaced() -> void:
 	assert_eq(shoes.durability, before - 1, "a day's wear")
 	shoes.durability = 0
 	w.create_items(smith.stores, "coin", 2000, smith.owner_key(), "test")
+	var baker: Household = h["t_baker"]
+	w.create_items(baker.stores, "bread", 40, baker.owner_key(), "test")  # bread in the town baker's shop
 	HouseholdPlanner.plan_all(w)
 	var wants_shoes := false
 	for entry in smith.plan["shopping"]:
 		wants_shoes = wants_shoes or (entry["item"] == "shoes" and entry.get("comfort", false))
 	assert_true(wants_shoes, "worn-out shoes are a comfort to replace on market day")
 	check(int(smith.plan["comforts"]["inn_meals"]) > 0, "and meals at the inn")
+	var table: Dictionary = smith.plan["comforts"]["table"]
+	assert_eq(str(table.get("item", "")), "bread", "the rest on a better table: bread, with no venison sold in town")
+	assert_eq(int(table.get("qty", 0)), 3 * 2 * HouseholdPlanner.TABLE_DAYS, "two days of meals for three")
 	var new_shoes := w.create_items(smith.stores, "shoes", 1, smith.owner_key(), "test")[0]
 	avice.tile = smith.home_tile
 	avice.actions = [{"type": "dress"}]

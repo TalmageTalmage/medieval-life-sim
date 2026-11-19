@@ -18,7 +18,7 @@ func test_the_farmers_first_plan() -> void:
 	var w: WorldState = built[0]
 	var farm: Household = built[1]["h_farmer"]
 	var plan := farm.plan
-	assert_eq(int(plan["seed"]["reserve_g"]), 65 * KG, "seed for 260 tiles")
+	assert_eq(int(plan["seed"]["reserve_g"]), 300 * 250, "seed for 300 tiles")
 	assert_eq(int(plan["food"]["horizon_days"]), 8, "food until the harvest of wheat sown now")
 	assert_eq(plan["food"]["ration"], "normal")
 	assert_near(float(plan["food"]["have_meals"]), 180.0, 0.5, "90 kg of food grain as pottage")
@@ -60,7 +60,7 @@ func test_a_specialists_first_plan() -> void:
 	assert_true(buys_firewood)
 	var woodward: Household = built[1]["woodward"]
 	# Before the boards have history: its own 4 days of fuel plus half its stock space.
-	assert_eq(woodward.plan["targets"], {"firewood": 10 + 200, "plank": 10, "charcoal": 15})
+	assert_eq(woodward.plan["targets"], {"firewood": 10 + 200, "plank": 10, "charcoal": 15, "arrow": 8})
 	assert_eq(float(woodward.plan["fuel"]["urgency"]), 0.0, "the woodward has wood")
 
 
@@ -82,15 +82,15 @@ func test_seed_is_kept_until_sown_and_again_after_harvest() -> void:
 	var built := _village()
 	var w: WorldState = built[0]
 	var farm: Household = built[1]["h_farmer"]
-	assert_eq(HouseholdPlanner.seed_reserve(w, farm), 260 * 250)
+	assert_eq(HouseholdPlanner.seed_reserve(w, farm), 300 * 250)
 	for i in 100:
 		w.crops[farm.field_tiles[i]] = {"plant": "wheat", "sown_day": 0, "owner": farm.owner_key()}
-	assert_eq(HouseholdPlanner.seed_reserve(w, farm), 160 * 250, "only the unsown tiles' seed in spring")
+	assert_eq(HouseholdPlanner.seed_reserve(w, farm), 200 * 250, "only the unsown tiles' seed in spring")
 	w.clock.tick = 5 * SimClock.TICKS_PER_DAY  # summer, the seed is in the ground
 	assert_eq(HouseholdPlanner.seed_reserve(w, farm), 0)
 	for tile in farm.field_tiles:
 		w.crops.erase(tile)
-	assert_eq(HouseholdPlanner.seed_reserve(w, farm), 260 * 250, "after the harvest: next year's seed")
+	assert_eq(HouseholdPlanner.seed_reserve(w, farm), 300 * 250, "after the harvest: next year's seed")
 	assert_eq(HouseholdPlanner.next_harvest_day(w, farm), 16 + 8, "next year's harvest")
 
 
@@ -183,3 +183,87 @@ func test_households_replan_every_dawn() -> void:
 		var h: Household = built[1][key]
 		assert_eq(int(h.plan["day"]), 1, "%s planned this morning" % key)
 	assert_eq(w.ledger_problems.size(), 0, str(w.ledger_problems))
+
+
+func test_bread_too_dear_is_cooked_from_grain_instead() -> void:
+	var cheap := _smith_buys(1.1)
+	assert_true(cheap.has("bread") and cheap.has("grain"), "bread at 1.1f a loaf: half bread, half grain (%s)" % [cheap])
+	var dear := _smith_buys(4.4)
+	assert_false(dear.has("bread"), "bread at 4.4f, over 3x a pottage meal: grain only (%s)" % [dear])
+	assert_true(dear.has("grain"))
+
+
+## What the smith's household, with no food in store, bids for with bread at this price a loaf.
+func _smith_buys(bread_f: float) -> Array:
+	var w := WorldState.new(1)
+	var village := StartingVillage.build(w)
+	StartingPeople.populate(w, village)
+	var smith: Household = village["smith"]
+	for stack in smith.stores.stacks.duplicate():
+		if stack.item_id in ["grain", "bread"]:
+			w.destroy_items(smith.stores, stack, stack.quantity, "test")
+	assert_near(HouseholdPlanner.pottage_meal_cost(w, smith.settlement), 1.2 / 2.0 + 0.5 / 8.0 / 2.0 * 0.25, 0.0001,
+		"half a kg of grain and the firewood of half an hour's cooking")
+	w.market.boards[smith.settlement]["reference"]["bread"] = bread_f
+	var plan := HouseholdPlanner.plan_household(w, smith)
+	var out := []
+	for o in plan["orders"]["buy"]:
+		out.append(o["item"])
+	return out
+
+
+func test_a_good_that_does_not_sell_is_marked_down() -> void:
+	var w := WorldState.new(1)
+	var village := StartingVillage.build(w)
+	StartingPeople.populate(w, village)
+	var baker: Household = village["t_baker"]
+	var key := baker.owner_key()
+	w.create_items(baker.stores, "bread", 30, key, "test")
+	w.clock.tick = 3 * SimClock.TICKS_PER_DAY + 5 * SimClock.TICKS_PER_HOUR
+	var before := w.price_of("bread", baker.settlement)
+	baker.note_sold("bread", 8, 1, 0)
+	HouseholdPlanner.mark_down_unsold(w, baker)
+	assert_eq(w.price_of("bread", baker.settlement), before, "sold some in the last 2 days: no markdown")
+	baker.sold = {}
+	HouseholdPlanner.mark_down_unsold(w, baker)
+	assert_near(w.price_of("bread", baker.settlement), before * 0.75, 0.000001, "none sold for 2 days: a quarter off (bread spoils)")
+	for i in 20:
+		HouseholdPlanner.mark_down_unsold(w, baker)
+	assert_near(w.price_of("bread", baker.settlement), maxf(HouseholdPlanner.cost_floor(w, baker, "bread"), 1.1 * Market.MIN_MULT),
+		0.000001, "never below cost")
+
+
+func test_a_household_with_nobody_left_alive_marks_nothing_down() -> void:
+	var w := WorldState.new(1)
+	var village := StartingVillage.build(w)
+	StartingPeople.populate(w, village)
+	var baker: Household = village["t_baker"]
+	w.create_items(baker.stores, "bread", 30, baker.owner_key(), "test")
+	w.clock.tick = 3 * SimClock.TICKS_PER_DAY + 5 * SimClock.TICKS_PER_HOUR
+	baker.sold = {}
+	for pawn_id in baker.member_ids:
+		w.kill(w.people[pawn_id], "test")
+	var before := w.price_of("bread", baker.settlement)
+	for i in 5:
+		HouseholdPlanner.mark_down_unsold(w, baker)
+	assert_eq(w.price_of("bread", baker.settlement), before, "a dead baker's bread doesn't drag the board down")
+
+
+func test_flour_is_not_food_for_alms() -> void:
+	var w := WorldState.new(1)
+	var village := StartingVillage.build(w)
+	StartingPeople.populate(w, village)
+	var baker: Household = village["t_baker"]
+	for stack in baker.stores.stacks.duplicate():
+		if stack.item_id in ["grain", "coin", "bread", "flour"]:
+			w.destroy_items(baker.stores, stack, stack.quantity, "test")
+	for pawn_id in baker.member_ids:
+		for stack in (w.people[pawn_id] as Pawn).inventory.stacks.duplicate():
+			if stack.item_id == "coin":
+				w.destroy_items((w.people[pawn_id] as Pawn).inventory, stack, stack.quantity, "test")
+	w.create_items(baker.stores, "flour", 2000, baker.owner_key(), "test")
+	w.create_items(HouseholdPlanner.settlement_barn(w, baker.settlement).pile, "grain", 20 * KG,
+		Ownership.faction(StartingVillage.BARONY), "test")
+	assert_eq(HouseholdPlanner.eatable_meals(w, baker), 0.0, "flour needs the oven and its firewood")
+	HouseholdPlanner.plan_all(w)
+	assert_eq(int(baker.plan["alms"]), 2000, "2 kg of flour and no coin: alms")

@@ -2,7 +2,7 @@ class_name ObjectsLayer
 extends Node2D
 ## Placeholder drawing of everything on the map that isn't ground: buildings
 ## (floor, walls and doorway, cut away so you can see inside), trees, deadwood,
-## crops, stations, goods lying around, and people at true scale (a tile is
+## crops, stations, goods lying around, deer, and people at true scale (a tile is
 ## 1.5 m; a person 0.5 m across and 1.7 m tall). Only what's in view is drawn.
 ## Painted sprites replace this in Phase 9.
 
@@ -91,6 +91,25 @@ func _draw() -> void:
 				draw_circle(p, 9.0, Color("c8b89a"))
 	for cart_id in world.carts:
 		_draw_cart(world.carts[cart_id], view)
+	for tile: Vector2i in world.fires:
+		var p := origin.tile_to_render(Vector2(tile))
+		if view.has_point(p):
+			var heat := float(world.fires[tile]["intensity"])
+			_diamond(p, 0.9, Color(0.35, 0.1, 0.0, 0.6))
+			draw_circle(p + Vector2(0, -18 - 22 * heat), 14.0 + 20.0 * heat, Color(1.0, 0.45, 0.05, 0.85))
+			draw_circle(p + Vector2(0, -14 - 14 * heat), 8.0 + 10.0 * heat, Color(1.0, 0.85, 0.3, 0.9))
+	if detail:
+		for tile: Vector2i in world.burnt:
+			var p := origin.tile_to_render(Vector2(tile))
+			if view.has_point(p) and not world.fires.has(tile):
+				_diamond(p, 0.8, Color(0.08, 0.06, 0.05, 0.55))
+		for tile: Vector2i in world.dropped_torches:
+			var p := origin.tile_to_render(Vector2(tile))
+			if view.has_point(p):
+				draw_line(p + Vector2(-10, 2), p + Vector2(10, -2), Color("6a4a2c"), 4.0)
+				draw_circle(p + Vector2(12, -4), 6.0, Color("ffb347"))
+	for a in world.animal_list():
+		_draw_animal(a, view, detail)
 	for pawn_id in world.people_ids():
 		_draw_person(world.people[pawn_id], view, detail)
 
@@ -128,8 +147,10 @@ func _draw_building(b: Building, view: Rect2, detail: bool) -> void:
 	var bounds := Rect2(corners[3].x, corners[0].y, corners[1].x - corners[3].x, corners[2].y - corners[0].y)
 	if not view.intersects(bounds):
 		return
-	draw_colored_polygon(corners, FLOOR_COLORS.get(def.wall_material, Color.GRAY))
+	draw_colored_polygon(corners, FLOOR_COLORS.get(def.wall_material, Color.GRAY).darkened(0.6 if b.burned else 0.0))
 	var wall: Color = WALL_COLORS.get(def.wall_material, Color.DIM_GRAY)
+	if b.burned:
+		wall = wall.darkened(0.7)
 	# Back walls (north and west edges) stand up; front walls (south and east) are low lines.
 	for x in range(b.rect.position.x, b.rect.end.x):
 		if not (b.door_side == "north" and x == b.door_inside.x):
@@ -186,6 +207,37 @@ func _draw_person(pawn: Pawn, view: Rect2, detail: bool) -> void:
 			draw_circle(hand + Vector2(5, -44), 5.0, Color("fff1c1"))
 	if detail and font != null:
 		draw_string(font, p + Vector2(-60, -PERSON_HEIGHT - 12), pawn.given_name, HORIZONTAL_ALIGNMENT_CENTER, 120, 20, Color.WHITE)
+
+
+## A deer: a brown body on four legs with a pale rump, about 1.5 m long, head up; running,
+## it's stretched out. A wounded one is darker.
+func _draw_animal(a: Animal, view: Rect2, detail: bool) -> void:
+	var tile_pos := Vector2(a.tile)
+	if a.move_progress > 0.0:
+		tile_pos = tile_pos.lerp(Vector2(a.move_next), a.move_progress)
+	var p := origin.tile_to_render(tile_pos)
+	if not view.has_point(p):
+		return
+	var hp := float(world.content.animal(a.def_id).hp)
+	var coat := Color("9a6a3a").lerp(Color("5a3a22"), clampf(1.0 - a.hp / hp, 0.0, 1.0))
+	var facing := -1.0 if a.move_next.x < a.tile.x or (a.move_next.x == a.tile.x and a.move_next.y > a.tile.y) else 1.0
+	var running := a.state == "flee"
+	draw_set_transform(p, 0.0, Vector2(1.0, 0.45))
+	draw_circle(Vector2.ZERO, 34.0, Color(0, 0, 0, 0.3))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var legs := 26.0 if not running else 20.0
+	var body := Rect2(p + Vector2(-34, -legs - 22), Vector2(68, 22))
+	for x: float in [-26.0, -16.0, 16.0, 26.0]:
+		var spread := (x * 0.35) if running else 0.0
+		draw_line(p + Vector2(x, -legs), p + Vector2(x + spread, 0), coat.darkened(0.3), 4.0)
+	draw_rect(body, coat)
+	draw_circle(p + Vector2(-30 * facing, -legs - 14), 8.0, Color("e8dcc4"))  # the pale rump
+	var neck := p + Vector2(30 * facing, -legs - 18)
+	var head := neck + Vector2(10 * facing, -24 if not running else -12)
+	draw_line(neck, head, coat, 9.0)
+	draw_circle(head + Vector2(4 * facing, 0), 8.0, coat)
+	if detail and font != null and a.state == "flee":
+		draw_string(font, p + Vector2(-60, -legs - 50), "!", HORIZONTAL_ALIGNMENT_CENTER, 120, 26, Color.WHITE)
 
 
 func _diamond(p: Vector2, scale: float, color: Color) -> void:

@@ -144,8 +144,9 @@ class Shopping extends JobGiver:
 		return []
 
 
-## Tools for the smith: collect repaired ones from the forge, and take worn ones there
-## (paying the fee at the smith's home first).
+## Tools for the smith: collect repaired ones from the forge (or, if the smith's household
+## is gone, take them back unmended), and take worn ones there (paying the fee at the smith's
+## home first).
 class Repair extends JobGiver:
 	const LAST_START := 14.0
 
@@ -161,7 +162,8 @@ class Repair extends JobGiver:
 		var orders := world.services.orders_of(key)
 		for order in orders:
 			var tag := "repair:%d" % order["id"]
-			if order["done"] and ctx.is_free(tag):
+			# Mended, or never to be (the smith's household is gone): fetch it back.
+			if (order["done"] or not Services.can_be_done(world, order)) and ctx.is_free(tag):
 				var forge: Station = world.stations[int(order["forge"])]
 				var put_away := JobScripts.drop(home, str(order["item"]), 1)
 				put_away["stack"] = order["stack"]
@@ -237,6 +239,29 @@ class Dues extends JobGiver:
 		actions.append_array([JobScripts.go(collector.home_tile), {"type": "pay_due", "index": due["index"]},
 			JobScripts.go(ctx.household.home_tile), JobScripts.stash(home)])
 		return job(60.0 + (5.0 if due["overdue"] else 0.0), tag, actions)
+
+
+## Alms (GDD §33): a household with no food and no coin asks the lord's officer for a day's
+## grain from the lord's barn, and carries it home. Above the trade, below fuel and cooking.
+class Alms extends JobGiver:
+	func kind() -> String:
+		return "alms"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_adult() or not ctx.has_home() or not ctx.is_daytime():
+			return {}
+		var qty := int(ctx.plan().get("alms", 0))
+		var tag := "alms:%d" % ctx.household.id
+		if qty <= 0 or ctx.plan().get("alms_given", false) or not ctx.is_free(tag):
+			return {}
+		var officer := Obligations.officer_of(ctx.world, ctx.household.settlement)
+		var barn := HouseholdPlanner.settlement_barn(ctx.world, ctx.household.settlement)
+		if officer == null or barn == null:
+			return {}
+		var key := ctx.household.owner_key()
+		return job(68.0, tag, [JobScripts.go(officer.home_tile), {"type": "alms", "barn": barn.id, "qty": qty},
+			JobScripts.go(barn.tile), JobScripts.take("station:%d" % barn.id, "grain", qty, key),
+			JobScripts.go(ctx.household.home_tile), JobScripts.drop(home_ref(ctx), "grain")])
 
 
 ## The reeve carries the lord's coin beyond his working fund to the steward at the manor.

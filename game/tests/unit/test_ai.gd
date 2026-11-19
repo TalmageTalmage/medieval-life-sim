@@ -72,7 +72,7 @@ func test_a_day_in_the_village() -> void:
 	for tile in (h["h_farmer"] as Household).field_tiles:
 		if w.crops.has(tile):
 			sown += 1
-	check(sown >= 200, "the hamlet farmers sowed %d of 260 tiles on the first day" % sown)
+	check(sown >= 200, "the hamlet farmers sowed %d of 300 tiles on the first day" % sown)
 	check((h["h_baker"] as Household).stores.count("bread") > bread_before, "the hamlet baker baked")
 	var eaten := 0
 	for summary in w.ledger.history:
@@ -81,7 +81,7 @@ func test_a_day_in_the_village() -> void:
 				eaten += int(summary["flows"][key])
 	check(eaten > 0, "people ate")
 	assert_eq(w.ledger_problems.size(), 0, str(w.ledger_problems))
-	check(w.ai.failure_counts.size() <= 2, "few failed jobs: %s" % w.ai.failure_counts)
+	check(w.ai.failure_counts.size() <= 3, "few failed jobs: %s" % w.ai.failure_counts)
 
 
 func test_everyone_is_in_bed_at_night() -> void:

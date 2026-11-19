@@ -13,5 +13,5 @@ base_value_f = 1.1
 bulk_lot = 8
 meals = 1.0
 spoil_hours = 72.0
-mood_tags = PackedStringArray()
+mood_tags = PackedStringArray("plain")
 has_quality = true

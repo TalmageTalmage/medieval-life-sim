@@ -57,6 +57,7 @@ func test_buying_bread_at_the_counter() -> void:
 	assert_eq(buyer.inventory.count("bread", buyer.owner_key()), 4)
 	assert_eq(baker.stores.count("bread", baker.owner_key()), bread_before - 4)
 	assert_eq(baker.stores.count("coin", baker.owner_key()), coin_before + roundi(4 * unit))
+	assert_eq(baker.sold_since("bread", 0), 4, "the bakers note what they sold")
 	assert_eq(Shops.buy(w, buyer, baker, "bread", 4, 0.5), "too dear")
 
 
@@ -80,6 +81,8 @@ func test_a_meal_at_the_inn() -> void:
 	w.create_items(inn.stores, "pottage", 6, inn.owner_key(), "test")
 	var guest: Pawn = people["carter"][0]
 	_hold(guest)
+	for pawn_id in inn.member_ids:
+		_hold(w.people[pawn_id])  # the inn's own people stay put (no coin taken out for shopping)
 	guest.tile = inn.home_tile
 	guest.hunger = 30.0
 	_give_coin(guest, 2)
@@ -144,6 +147,65 @@ func test_a_worn_tool_goes_to_the_smith_and_comes_back() -> void:
 	assert_eq(_run(richard, offer["actions"]), "")
 	assert_true(farm.stores.find(sickle.id) != null, "back in the farm's stores")
 	assert_eq(w.services.repairs.size(), 0)
+
+
+func test_a_tool_left_with_a_smith_who_is_gone_is_taken_back() -> void:
+	_village()
+	var smith: Household = h["smith"]
+	var forge := JobScripts.household_station(w, smith.id, "forge")
+	var farm: Household = h["t_farm_a"]
+	var robert: Pawn = people["t_farm_a"][0]
+	_hold(robert)
+	var sickle := w.create_items(robert.inventory, "sickle", 1, farm.owner_key(), "test")[0]
+	sickle.durability = 60
+	robert.tile = forge.tile + Vector2i(0, 1)
+	assert_eq(w.services.drop_off(w, robert, sickle.id, smith), "")
+	var MarketJobs := preload("res://scripts/ai/job_givers/market_jobs.gd")
+	var offer := MarketJobs.Repair.new().offer(AIContext.new(w, robert, w.clock.tick, {}, {}))
+	assert_true(offer.is_empty() or str(offer.get("tag", "")).begins_with("repair:stack"), "waiting for the smith")
+	for pawn_id in smith.member_ids:
+		w.kill(w.people[pawn_id], "test")
+	assert_eq(Services.repairer(w, smith.settlement), null, "nobody left to mend tools")
+	offer = MarketJobs.Repair.new().offer(AIContext.new(w, robert, w.clock.tick, {}, {}))
+	var order: Dictionary = w.services.orders_of(farm.owner_key())[0]
+	assert_eq(str(offer.get("tag", "")), "repair:%d" % order["id"], "the owner goes to take it back")
+	assert_eq(_run(robert, offer["actions"]), "")
+	assert_true(farm.stores.find(sickle.id) != null, "back in the farm's stores, unmended")
+	assert_eq(sickle.durability, 60)
+	assert_eq(w.services.repairs.size(), 0)
+
+
+func test_a_household_with_no_food_and_no_coin_is_given_alms() -> void:
+	_village()
+	var smith: Household = h["smith"]
+	for stack in smith.stores.stacks.duplicate():
+		if stack.item_id in ["grain", "coin", "bread"]:
+			w.destroy_items(smith.stores, stack, stack.quantity, "test")
+	for pawn_id in smith.member_ids:
+		var p: Pawn = w.people[pawn_id]
+		for stack in p.inventory.stacks.duplicate():
+			if stack.item_id in ["coin", "grain", "bread"]:
+				w.destroy_items(p.inventory, stack, stack.quantity, "test")
+	var lord := Ownership.faction(StartingVillage.BARONY)
+	var barn := HouseholdPlanner.settlement_barn(w, smith.settlement)
+	HouseholdPlanner.plan_all(w)
+	assert_eq(int(smith.plan["alms"]), 0, "nothing of the lord's in the town barn before the harvest")
+	w.create_items(barn.pile, "grain", 20 * KG, lord, "test")  # the lord's share, after a harvest
+	HouseholdPlanner.plan_all(w)
+	assert_eq(int(smith.plan["alms"]), 3000, "a day's grain for three: 3 kg")
+	var shop: Household = h["shop"]
+	assert_eq(int(shop.plan["alms"]), 0, "a household with food or coin asks for none")
+	var edmund: Pawn = people["smith"][0]
+	_hold(edmund)
+	var MarketJobs := preload("res://scripts/ai/job_givers/market_jobs.gd")
+	var offer := MarketJobs.Alms.new().offer(AIContext.new(w, edmund, w.clock.tick, {}, {}))
+	assert_false(offer.is_empty())
+	var lords_grain := barn.pile.count("grain", lord)
+	assert_eq(_run(edmund, offer["actions"]), "")
+	assert_eq(smith.stores.count("grain", smith.owner_key()), 3000, "carried home")
+	assert_eq(barn.pile.count("grain", lord), lords_grain - 3000, "from the lord's grain")
+	assert_true(MarketJobs.Alms.new().offer(AIContext.new(w, edmund, w.clock.tick, {}, {})).is_empty(), "once a day")
+	assert_eq(w.ledger_problems.size(), 0)
 
 
 func test_the_tenant_baker_takes_his_fee_from_others() -> void:

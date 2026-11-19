@@ -23,6 +23,8 @@ func test_households_homes_and_stations() -> void:
 	assert_eq(w.stations_of("hearth").size(), 15, "the manor has two")
 	assert_eq(w.stations_of("oven").size(), 2)
 	assert_eq(w.stations_of("well").size(), 3, "one in each settlement, and the hunter's own")
+	for well in w.stations_of("well"):
+		assert_eq(well.pile.count("bucket"), 2, "two buckets at the well at %s" % well.tile)
 	assert_eq(w.stations_of("forge").size(), 1)
 	for station_id in w.stations:
 		var s: Station = w.stations[station_id]
@@ -97,13 +99,20 @@ func test_fields_trees_and_rights() -> void:
 	var built := _village()
 	var w: WorldState = built[0]
 	var h: Dictionary = built[1]
-	assert_eq(w.fields.size(), 780)
+	assert_eq(w.fields.size(), 900)
 	var strips := {}
 	for tile in w.fields:
 		strips[w.fields[tile]] = int(strips.get(w.fields[tile], 0)) + 1
-	assert_eq(strips[(h["h_farmer"] as Household).owner_key()], 260)
-	assert_eq(strips[(h["t_farm_a"] as Household).owner_key()], 174)
-	assert_eq(w.trees.size(), 250)
+	assert_eq(strips[(h["h_farmer"] as Household).owner_key()], 300)
+	assert_eq(strips[(h["t_farm_a"] as Household).owner_key()], 200)
+	assert_eq(w.trees.size(), 350, "250 about the woodward's yard and the town's stand of 100")
+	var town_x := w.plan.town_square.get_center().x
+	var stand := Vector2(town_x, w.plan.forest_edge_y[town_x] - 12)
+	var near_town := 0
+	for tile in w.trees:
+		if Vector2(tile).distance_to(stand) <= 60.0:
+			near_town += 1
+	check(near_town >= 70, "%d trees in the stand north of Hale Market" % near_town)
 	var yard := Vector2(w.plan.woodward_yard.get_center())
 	var near := 0
 	for tile in w.trees:
@@ -125,7 +134,7 @@ func test_starting_stores_match_the_design() -> void:
 	var w: WorldState = built[0]
 	var h: Dictionary = built[1]
 	var hamlet_barn: Station = w.stations_of("barn")[0]
-	assert_eq(hamlet_barn.pile.count("grain", (h["h_farmer"] as Household).owner_key()), 155 * KG, "90 kg food + 65 kg seed")
+	assert_eq(hamlet_barn.pile.count("grain", (h["h_farmer"] as Household).owner_key()), 90 * KG + 300 * 250, "90 kg food + seed for 300 tiles")
 	assert_eq(hamlet_barn.pile.count("grain", "faction:barony_of_hale"), 20 * KG, "the lord's reserve")
 	var baker: Household = h["h_baker"]
 	assert_eq(baker.stores.count("bread"), 8)

@@ -9,22 +9,28 @@ extends SimSystem
 
 const PERIOD_TICKS := 10
 const FAIL_COOLDOWN_TICKS := SimClock.TICKS_PER_HOUR
+## A fire can't wait an hour: a failed turn in the bucket line (someone took the bucket) is
+## tried again after 50 ticks (3 in-game minutes).
+const FIGHT_RETRY_TICKS := 50
+const FIRE_KINDS := ["escape", "keep_away", "fight"]
 ## A starving person with no food in reach looks again this often (6 in-game minutes).
 const INTERRUPT_RECHECK_TICKS := 100
 const NeedsJobs := preload("res://scripts/ai/job_givers/needs_jobs.gd")
 const HouseholdJobs := preload("res://scripts/ai/job_givers/household_jobs.gd")
 const TradeJobs := preload("res://scripts/ai/job_givers/trade_jobs.gd")
 const MarketJobs := preload("res://scripts/ai/job_givers/market_jobs.gd")
+const FireJobs := preload("res://scripts/ai/job_givers/fire_jobs.gd")
 
 var givers: Array[JobGiver] = [
+	FireJobs.Escape.new(), FireJobs.Fight.new(), FireJobs.KeepAway.new(), FireJobs.ReturnBucket.new(),
 	NeedsJobs.Sleep.new(), NeedsJobs.Eat.new(),
 	HouseholdJobs.Fuel.new(), HouseholdJobs.Cook.new(), HouseholdJobs.BarnGrain.new(), HouseholdJobs.Water.new(),
 	MarketJobs.Trip.new(), MarketJobs.Collect.new(), MarketJobs.Shopping.new(), MarketJobs.Dues.new(),
-	MarketJobs.Remit.new(), MarketJobs.Repair.new(), MarketJobs.Carter.new(), MarketJobs.Stall.new(),
+	MarketJobs.Remit.new(), MarketJobs.Repair.new(), MarketJobs.Carter.new(), MarketJobs.Stall.new(), MarketJobs.Alms.new(),
 	HouseholdJobs.Dress.new(),
 	TradeJobs.Farmer.new(), TradeJobs.Woodward.new(), TradeJobs.Baker.new(), TradeJobs.Smith.new(),
-	TradeJobs.Innkeeper.new(),
-	HouseholdJobs.Deadwood.new(), HouseholdJobs.Rest.new(),
+	TradeJobs.Innkeeper.new(), TradeJobs.Hunter.new(),
+	HouseholdJobs.Deadwood.new(), HouseholdJobs.Torches.new(), HouseholdJobs.Rest.new(),
 ]
 
 ## Dev statistics (not part of the world's state): jobs taken by kind, and
@@ -41,7 +47,7 @@ func run(world: WorldState, tick: int) -> void:
 	var deciding: Array[Pawn] = []
 	for pawn_id in world.people_ids():
 		var p: Pawn = world.people[pawn_id]
-		if p.alive and p.ai_enabled and (p.actions.is_empty() or _should_interrupt(p)):
+		if p.alive and p.ai_enabled and (p.actions.is_empty() or _should_interrupt(world, p)):
 			deciding.append(p)
 	if deciding.is_empty():
 		return
@@ -61,14 +67,15 @@ func run(world: WorldState, tick: int) -> void:
 			if int(p.ai_cooldowns.get("interrupt", 0)) > tick:
 				continue
 			best = choose(world, p, tick, claims, sites)
-			if best.is_empty() or not (best["kind"] in ["eat", "sleep"]):
+			if best.is_empty() or not (best["kind"] in ["eat", "sleep", "escape", "keep_away", "fight"]) \
+					or best["kind"] == p.job_kind:
 				p.ai_cooldowns["interrupt"] = tick + INTERRUPT_RECHECK_TICKS
-				continue  # nothing better to drop everything for
+				continue  # nothing better to drop everything for (or the same again: carry on)
 			JobSystem.abort(world, p)
 			p.job_failed = false
 		else:
 			if p.job_failed:
-				p.ai_cooldowns[p.job_kind] = tick + FAIL_COOLDOWN_TICKS
+				p.ai_cooldowns[p.job_kind] = tick + (FIGHT_RETRY_TICKS if p.job_kind == "fight" else FAIL_COOLDOWN_TICKS)
 				p.job_failed = false
 				var why := "%s: %s" % [p.job_kind, p.last_failure]
 				failure_counts[why] = int(failure_counts.get(why, 0)) + 1
@@ -78,7 +85,8 @@ func run(world: WorldState, tick: int) -> void:
 		p.job_sites = []
 		if best.is_empty():
 			continue
-		p.actions = best["actions"]
+		# Getting away from a fire or fighting one doesn't wait for a torch (the fire gives light).
+		p.actions = best["actions"] if best["kind"] in FIRE_KINDS else with_torch(world, p, best["actions"], tick)
 		p.job = best["tag"]
 		p.job_kind = best["kind"]
 		job_counts[p.job_kind] = int(job_counts.get(p.job_kind, 0)) + 1
@@ -106,8 +114,53 @@ func choose(world: WorldState, p: Pawn, tick: int, claims: Dictionary, sites: Di
 	return best
 
 
-## Starving or collapsing people stop whatever else they're doing.
-static func _should_interrupt(p: Pawn) -> bool:
+## Torches after dark (GDD §4): someone setting out from home when the sky is dark (light
+## below 0.3) lights a torch first, at the household's lit hearth, if the household has
+## one. It's kept burning for the next trip out (a torch burns 2 hours once lit) and put out
+## at home before bed, or once it's light.
+static func with_torch(world: WorldState, p: Pawn, actions: Array, tick: int) -> Array:
+	var h: Household = world.households.get(p.household_id)
+	if h == null or h.home_tile.x < 0 or not h.is_at_home(p.tile):
+		return actions
+	var leaves := false
+	for a in actions:
+		if a["type"] == "move" and not h.is_at_home(a["to"]):
+			leaves = true
+			break
+	var dark := world.weather.sky_light(tick) < WorkRules.DARK_BELOW
+	if p.has_lit_torch(tick):
+		var to_bed := false
+		for a in actions:
+			to_bed = to_bed or a["type"] == "sleep"
+		if dark and not to_bed:
+			return actions
+		return [{"type": "douse_torch"}] + actions
+	if not leaves or not dark:
+		return actions
+	var key := h.owner_key()
+	var carried := p.inventory.count("torch", key) > 0
+	if not carried and h.stores.count("torch", key) <= 0:
+		return actions
+	var hearth: Station = null
+	for s in world.stations_of("hearth"):
+		if s.household_id == h.id and s.fuel_hours > 0.0:
+			hearth = s
+			break
+	if hearth == null:
+		return actions
+	# Lit at the hearth, from one carried or from the household's stores (JobSystem._light_torch).
+	return [JobScripts.go(hearth.tile), {"type": "light_torch", "optional": true}] + actions
+
+
+## Starving or collapsing people stop whatever else they're doing; anyone in danger from
+## fire drops everything, sleep included.
+static func _should_interrupt(world: WorldState, p: Pawn) -> bool:
+	if p.job_kind != "escape" and FireSystem.in_danger(world, p):
+		return true
+	# The fire alarm: adults within earshot drop what they're doing for the bucket line.
+	if not world.alarms.is_empty() and p.job_kind != "fight" and p.job_kind != "escape" \
+			and FireSystem.fights(world, p) and not FireSystem.alarm_near(world, p.tile).is_empty():
+		return true
 	if p.job_kind == "eat" or p.job_kind == "sleep" or p.asleep:
 		return false
 	return p.hunger < 15.0 or p.rest < 8.0

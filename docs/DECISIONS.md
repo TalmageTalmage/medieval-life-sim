@@ -7,50 +7,27 @@ Design calls waiting on the designer, and the ones already made.
 Each open question lists its options with the recommended one first. Values marked **starting value** are in the game now and stay until you decide.
 
 ## Open
-
-### D1. Room for bad years (the food margin)
-With summer dry spells and spoilage, 60-day runs end with 9–13 of 36 alive (see STATUS.md). The region has no spare grain before harvest.
-- **a. (Recommended) Park dry-spell losses until a food-margin pass after 6d.** Turn the wheat's dry-spell loss off for now. Hunting (6d) adds food, and D3–D4 change spoilage, so tune the margin once all three are in.
-- **b. Give a normal year a surplus now.** Raise yields or field sizes so a normal year leaves about 15–20% spare, enough for one bad summer.
-- **c. Milder dry spells.** For example, at most a 15% loss instead of 30%.
-
-### D2. Rain chances by season
-**Starting value**: 35% spring, 20% summer, 40% autumn, 30% winter (the chance a day has rain).
-- **a. (Recommended) Keep them.** They read right for lowland England, and rain only slows walking on dirt for now.
-- **b. Wetter**: 45 / 30 / 50 / 40.
-- **c. Other values.**
-
-### D3. How long bread keeps
-Bread is the biggest single loss: 100–300 loaves per 60 days. It keeps 3 days now.
-- **a. (Recommended) Bread keeps 5 days.** Stale bread was still eaten (sops, trenchers); this cuts the waste without changing how bakers work.
-- **b. Bakers bake closer to sales.** Keep 3 days; bakers plan each baking from what sold in the last few days.
-- **c. Both.**
-
-### D4. Pottage overnight
-Pottage keeps 12 hours, so the second meal of a 2-meal batch often spoils (85–180 per 60 days).
-- **a. (Recommended) Pottage keeps overnight (24 hours).** A pot kept on the banked hearth was usual.
-- **b. Cook 1-meal batches.** More cooking time, no leftovers.
-- **c. Both.**
-
-### D5. What darkness does to work
-In winter about a third of outdoor time is in the dark, mostly walking (about 14 h of actual work in the dark over 4 winter days, seed 1). Nothing slows it now.
-- **a. (Recommended) Outdoor work slows in poor light.** Below a light of 0.5 it goes slower in step with the light (half speed at 0.25), and stops below 0.1 unless the worker has a torch. Walking is unaffected.
-- **b. Outdoor work stops in the dark.** Below a light of 0.25 nobody works outdoors without a torch.
-- **c. No effect.** Darkness matters only for sight and crime.
-
-### D6. Do NPCs light torches after dark?
-The GDD says not for now. A torch burns 2 hours and is made from firewood (1 bundle makes 2 torches).
-- **a. (Recommended) Only to walk outdoors in deep dark (light below 0.15)**, and only if the household has torches. Households make a few in autumn and winter.
-- **b. No, only the player** (as now), until crimes and the watch arrive in 1c.
-- **c. Also for outdoor work after dark** (goes with D5 a or b).
-
-### D7. Light starting values
-**Starting values**: indoors gets half the sky's light; light from a fire fades evenly to 0 at its radius; a banked hearth gives its full light.
-- **a. (Recommended) Keep the first two; a banked hearth gives a quarter of its light.** Banked embers glow but barely light a room, so sleepers are hard to see.
-- **b. Keep all three.**
-- **c. Other values.**
+None. The next questions come with step 7.
 
 ## Decided
+- **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).
+- **D2. Rain chances** (2026-11-18): a, keep 35 / 20 / 40 / 30%.
+- **D3. How long bread keeps** (2026-11-18): b, bread keeps 3 days and bakers bake to what they sold recently (1.5 days of the last 3 days' sales, confirmed after part 1).
+- **D4. Pottage overnight** (2026-11-18): a, pottage keeps 24 hours, still 2-meal batches.
+- **D5. Darkness and work** (2026-11-18): below light 0.3, work is about 1.5× slower and its quality a little lower (−0.05); walking is unchanged; a torch or a fire nearby lifts the light. Built in part 3.
+- **D6. NPC torches** (2026-11-18): an NPC lights a torch for walks outdoors after dark when the household has one; households keep a few, made at the hearth. After part 3 (2026-11-19): kept as built (lit for any walk out in the dark, kept until bed).
+- **D7. Light values** (2026-11-18): b, keep all three (indoors half the sky; light fades evenly to 0 at the radius; a banked hearth gives full light).
+- **D8. Venison and food mood** (2026-11-18, asked for by the user): a taste stand-in now, with no Mood stat: foods get mood tags (venison and roast "tasty", bread "plain", pottage "dull"), and households pay up to 0.5f a meal extra for tasty food (confirmed after part 1). When Mood is designed, the same tags feed it.
+- **D9. Kept as built after 6d** (2026-11-18): the 6d deer and hunting values, the smokehouse's 4 loads, the hunter's Strength of 6 and the woodward's arrows.
+- **D10. After follow-up part 1** (2026-11-18): the food-margin lever is bigger fields (about +30–40%, yield stays 4:1); venison to town: town households count venison they know is on the hamlet's board (price ×1.1 plus freight) and bid for it on their own board.
+- **D11. After follow-up part 2** (2026-11-18): alms from the lord (a day's grain from the lord's barn for a household with no food and no coin; the rationing order becomes eat less, buy, eat seed, alms, then theft in 1c); owners take back tools left for a repair that can't happen; keep the bigger fields for now; the carter brings news of the other board (a stand-in for Phase 2 rumors).
+- **D12. After follow-up parts 2b–2d** (2026-11-18 and 19): ready food too dear (over 3× a pottage meal) means buying grain instead (a); a board good that hasn't sold in 2 days drops in price like an unsold ask; alms count only food eatable or cookable now.
+- **D13. After follow-up part 2d** (2026-11-19): c, fields back halfway (hamlet 300 tiles, town 600), comforts spend half the spare coin and the rest goes on a better table.
+- **D14. After follow-up part 2e** (2026-11-19): a, a stand of trees in the forest by Hale Market.
+- **D15. After follow-up part 2f** (2026-11-19): move on to part 3 (darkness and NPC torches), then 6e fire; the bakers going broke, town firewood at its cap and the seeds that still collapse wait for the 1c balance pass.
+- **D16. After part 3** (2026-11-19): a, torches kept as built; start 6e fire.
+- **D17. After 6e1** (2026-11-19): the alarm wakes sleepers within 30 tiles; adults form the bucket line, children and the old keep clear; a fighter needs a bucket (the household's or a well's), so the line is as long as the buckets; a burned house stays usable (only its contents lost) until Phase 3.
+- **D18. After 6e2** (2026-11-19): the spark rate stays at 0.02% an hour (a); the hunter's own well gets 2 buckets like the others (a); the woodward's firewood burning with his cottage waits for the 1c balance pass (a); the bucket-line numbers are confirmed: a bucket every 30 s plus 7 s a tile from the well, the head reaching 6 tiles, a soaked tile at 0.1 for an hour, lines up to 40 tiles, a burning house seen from outdoors along a clear line to its door or within 3 tiles (a).
 - **Phase 1 balance pass** (before 2026-11-18): one clearing price at dawn; households never sell below cost; the forest regrows; hearths are banked at night; 5 bundles of firewood a log; comforts split 40/40/20; non-farm households eat about half bread.
 - **Tried and reverted in 6b**: the carter not trading bread (it starved the town of bread); a 3x spoilage cut, and selling stale goods below cost (no less waste, no better survival).
 - **Earlier, wider decisions**: see "Decisions so far" in PLAN.md.

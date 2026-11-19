@@ -7,3 +7,4 @@ script = ExtResource("1_1kjix")
 id = "smokehouse"
 display_name = "Smokehouse"
 description = "At the hunter's cottage."
+batch_loads = 4

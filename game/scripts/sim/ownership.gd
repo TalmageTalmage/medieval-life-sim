@@ -182,11 +182,17 @@ func check_use(world: WorldState, pawn: Pawn, subject: String, day: int) -> Dict
 func check_recipe(world: WorldState, pawn: Pawn, recipe: RecipeDef, subject: String, day: int) -> Dictionary:
 	if recipe.required_right == "":
 		return _yes("no right needed")
+	return check_right(world, pawn, recipe.required_right, subject, day)
+
+
+## May the pawn do what a right covers at a subject (hunt the lord's deer: "hunting_licence"
+## in "lords_forest")? Refused, it is the right's crime (poaching).
+func check_right(world: WorldState, pawn: Pawn, right: String, subject: String, day: int) -> Dictionary:
 	if belongs_to(pawn, owner_of(subject)):
 		return _yes("own")
-	if holds_right(world, pawn, recipe.required_right, subject, day):
-		return _yes(recipe.required_right)
-	return _no(CRIME_FOR_RIGHT.get(recipe.required_right, "theft"), "needs " + recipe.required_right)
+	if holds_right(world, pawn, right, subject, day):
+		return _yes(right)
+	return _no(CRIME_FOR_RIGHT.get(right, "theft"), "needs " + right)
 
 
 func _settlement_of(world: WorldState, pawn: Pawn) -> String:

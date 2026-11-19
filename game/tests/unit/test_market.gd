@@ -42,6 +42,7 @@ func test_a_bid_meets_an_ask_at_the_midpoint() -> void:
 	assert_eq(m.open_qty("hamlet", wood, "firewood", "ask"), 10, "the rest of the ask stands")
 	assert_eq(m.open_qty("hamlet", tiller, "firewood", "bid"), 0)
 	assert_eq(m.committed_coin(tiller), int(deal["total_f"]), "the coin is promised until paid")
+	assert_eq((w.households[2] as Household).sold_since("firewood", 0), 10, "the seller notes what it sold")
 
 
 func test_best_prices_then_earliest_orders_go_first() -> void:
