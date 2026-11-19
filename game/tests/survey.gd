@@ -119,7 +119,7 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 		"alive_by_day": alive_by_day, "deaths": deaths, "winters": winters, "winter_marks": winter_marks, "prices": prices, "coin": coin,
 		"spoiled": _spoiled_text(world, all_days), "ledger": world.ledger_problems.duplicate(),
 		"thefts": int(world.stats.get("thefts", 0)), "thefts_seen": int(world.stats.get("thefts_seen", 0)),
-		"alms": int(world.stats.get("alms", 0)),
+		"alms": int(world.stats.get("alms", 0)), "reported": _reported_thefts(world),
 		"seconds": (Time.get_ticks_usec() - t0) / 1000000.0}
 
 
@@ -149,7 +149,7 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 	for line in r["winters"]:
 		print("  winter " + str(line))
 	print("  spoiled: " + ("nothing" if str(r["spoiled"]) == "" else str(r["spoiled"])))
-	print("  alms given %d times; food thefts %d (%d seen)" % [r["alms"], r["thefts"], r["thefts_seen"]])
+	print("  alms given %d times; food thefts %d (%d seen, %d reported)" % [r["alms"], r["thefts"], r["thefts_seen"], r["reported"]])
 	var coin_parts := PackedStringArray()
 	var coin: Array = r["coin"]
 	for i in mini(5, coin.size()):
@@ -157,6 +157,16 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 	print("  most coin: " + ", ".join(coin_parts))
 	for problem in r["ledger"]:
 		print("  LEDGER: %s" % problem)
+
+
+## Food thefts reported to the lord's officers (a theft that robbed two owners counts once).
+static func _reported_thefts(world: WorldState) -> int:
+	var by_deed := {}
+	for crime_id in world.crimes:
+		var c: Dictionary = world.crimes[crime_id]
+		if c.has("goods") and not (c["reported"] as Dictionary).is_empty():
+			by_deed["%d|%d" % [int(c["pawn"]), int(c["tick"])]] = true
+	return by_deed.size()
 
 
 ## "1.06-3.80" for a staple's lowest and highest reference price over the run.

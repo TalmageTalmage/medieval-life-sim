@@ -531,7 +531,7 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 	elif r.site == "ripe_wheat":
 		owner = str(world.crops[site]["owner"])
 		if not world.ownership.belongs_to(p, owner):
-			world.record_crime(p, "theft", "field")
+			world.record_crime(p, "theft", "field", {"victim": owner})
 	for item_id in r.inputs:
 		_consume(world, p, a, item_id, r.inputs[item_id], cause)
 	# A crop hurt by the weather gives its harvest only with a chance equal to its yield.

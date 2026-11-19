@@ -335,16 +335,22 @@ static func _pawn(world: WorldState, p: Pawn, lines: PackedStringArray) -> void:
 	_ownership(world, Ownership.person(p.id), lines)
 	_rights(world, p, lines)
 	var crimes := PackedStringArray()
-	for e in world.events:
-		if e["type"] == "crime" and int(e["pawn"]) == p.id:
-			var what := esc(str(e["subject"]))
-			if e.has("goods"):  # a theft: what was taken, and whose it was
-				var goods := PackedStringArray()
-				for item_id: String in e["goods"]:
-					goods.append("%s %s" % [world.content.item(item_id).format_quantity(int(e["goods"][item_id])), item_id])
-				what = "%s from %s" % [", ".join(goods), _owner_link(world, str(e["subject"]))]
-			crimes.append("%s of %s at %s (%s)" % [e["crime"], what, _when(int(e["tick"])),
-				"seen by %d" % (e["witnesses"] as Array).size() if not (e["witnesses"] as Array).is_empty() else "unseen"])
+	var crime_ids := world.crimes.keys()
+	crime_ids.sort()
+	for crime_id in crime_ids:
+		var e: Dictionary = world.crimes[crime_id]
+		if int(e["pawn"]) != p.id:
+			continue
+		var what := esc(str(e["subject"]))
+		if e.has("goods"):  # a theft: what was taken, and whose it was
+			var goods := PackedStringArray()
+			for item_id: String in e["goods"]:
+				goods.append("%s %s" % [world.content.item(item_id).format_quantity(int(e["goods"][item_id])), item_id])
+			what = "%s from %s" % [", ".join(goods), _owner_link(world, str(e["victim"]))]
+		crimes.append("%s of %s at %s (%s)" % [e["crime"], what, _when(int(e["tick"])), esc(Law.report_state(world, e))])
+	if crimes.size() > MAX_LIST:
+		crimes = crimes.slice(crimes.size() - MAX_LIST)
+		crimes.insert(0, "...")
 	if not crimes.is_empty():
 		lines.append("[b]Crimes[/b]   " + "; ".join(crimes))
 
@@ -617,6 +623,17 @@ static func _faction(world: WorldState, f: Faction, lines: PackedStringArray) ->
 		if p.alive and p.faction_id == f.id:
 			members += 1
 	lines.append("  %d living subjects" % members)
+	var reported := 0
+	var waiting := 0
+	for crime_id in world.crimes:
+		var c: Dictionary = world.crimes[crime_id]
+		if not (c["reported"] as Dictionary).is_empty():
+			var officer: Pawn = world.people.get(int(c["reported"]["to"]))
+			if officer != null and officer.faction_id == f.id:
+				reported += 1
+		elif not (c["reporters"] as Array).is_empty():
+			waiting += 1
+	lines.append("  Crimes reported to its officers: %d; seen but not yet reported: %d" % [reported, waiting])
 	_ownership(world, f.owner_key(), lines)
 	var issued := PackedStringArray()
 	for grant_id in world.ownership.grants:

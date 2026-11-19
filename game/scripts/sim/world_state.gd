@@ -60,6 +60,12 @@ var dropped_torches: Dictionary = {}
 var alarms: Array[Dictionary] = []
 ## Tiles put out with water (FireSystem): tile -> the tick they're dry again.
 var soaked: Dictionary = {}
+## Every crime (Law.record): crime id -> {"id", "crime", "pawn", "tile", "tick", "subject", "victim",
+## "witnesses", "reporters" (the witnesses who'd tell), "reported": {} or {"tick", "by", "to"},
+## and any details}. Kept for good: reports, and later the chronicle, need them.
+var crimes: Dictionary = {}
+## Ids of the crimes someone could still report, oldest first (worked out again on loading).
+var unreported: Array[int] = []
 ## Recent happenings other systems react to (crimes, with their witnesses, now; fires and deaths
 ## later). Newest last.
 var events: Array[Dictionary] = []
@@ -116,6 +122,7 @@ func _init(seed_value: int) -> void:
 	add_system(FloraSystem.new(), SimClock.TICKS_PER_HOUR)
 	add_system(SpoilageSystem.new(), SimClock.TICKS_PER_HOUR)
 	add_system(FireSystem.new(), FireSystem.STEP_TICKS)
+	add_system(Law.new(), Law.PERIOD_TICKS)
 	add_system(SkillSystem.new(), SimClock.TICKS_PER_DAY)
 	add_system(OpinionSystem.new(), SimClock.TICKS_PER_DAY)
 	WeatherSystem.update(self)
@@ -323,14 +330,10 @@ func price_of(item_id: String, settlement: String = "") -> float:
 
 
 ## A crime, recorded with everyone who saw it happen (GDD §37: crimes are known only if
-## witnessed), and any details (a theft's "place" and "goods"). Returns the record. Witnesses
-## report it in 9b.
+## witnessed), and any details (a theft's "place" and "goods", the "victim"). Witnesses report
+## it to the lord's officers (Law). Returns the record.
 func record_crime(pawn: Pawn, crime: String, subject: String, details: Dictionary = {}) -> Dictionary:
-	var event := {"type": "crime", "crime": crime, "pawn": pawn.id, "tile": pawn.tile, "subject": subject,
-		"witnesses": Sight.witnesses(self, pawn, pawn.tile)}
-	event.merge(details)
-	record_event(event)
-	return event
+	return Law.record(self, pawn, crime, subject, details)
 
 
 func record_event(event: Dictionary) -> void:
@@ -674,6 +677,7 @@ func get_hash_state() -> Dictionary:
 		"alarms": alarms,
 		"soaked": soaked,
 		"events": events,
+		"crimes": crimes,
 	}
 
 
@@ -778,6 +782,14 @@ func _load_state(s: Dictionary) -> void:
 	alarms.assign(s["alarms"])
 	soaked = s["soaked"]
 	events.assign(s["events"])
+	crimes = s.get("crimes", {})  # not in saves before 9b
+	unreported.clear()
+	var crime_ids := crimes.keys()
+	crime_ids.sort()
+	for crime_id: int in crime_ids:
+		var c: Dictionary = crimes[crime_id]
+		if (c["reported"] as Dictionary).is_empty() and not (c["reporters"] as Array).is_empty():
+			unreported.append(crime_id)
 	var dev: Dictionary = s.get("dev", {})
 	if not dev.is_empty():
 		ledger.set_history(dev["ledger_history"])

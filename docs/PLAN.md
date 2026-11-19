@@ -182,7 +182,11 @@ game/tests/            GUT tests + headless_sim.gd
 12. **The success test, without the player**: burning the hamlet's barn spikes local prices. Households with coin buy from Hale Market and those without ration, eat their seed and steal, and the town's price rises too, with no scripting. With it, the scripted consequence tests.
 - **Done when**: the burned-barn test passes and the §42 checks that don't need the player pass.
 
-**Economy content from later phases** (after step 12; which, and in what order, is D25). Each addition gets its own balance check before the next.
+**Economy content from later phases** (after step 12, D25). Each addition gets its own balance check before the next:
+13. Phase 2's credit between neighbours and planner wants (the comforts stand-in goes).
+14. Hired labour and wages (odd jobs; the deferred design).
+15. Phase 8 chains that use what the map already has: tanning and leatherwork from the deer's hides, brewing from the grain, then textiles (a flax or wool chain) and pottery.
+- Phase 4's trade network waits for the bigger world.
 
 **1b — The player side** (after the economy).
 - **Your character**: the fixed lodger start, with WASD movement and interaction.
@@ -278,4 +282,4 @@ game/tests/            GUT tests + headless_sim.gd
 No early cut: the first release comes after all phases (1–9) are done. Each phase ends with a playable internal build that passes its checks.
 
 ## Next action
-Phase 1c, step 9a: the NPC food theft rule (see the order above and docs/STATUS.md).
+Phase 1c, step 10: NPC routines (see the order above and docs/STATUS.md).

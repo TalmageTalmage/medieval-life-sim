@@ -207,8 +207,7 @@ static func believes_unseen(world: WorldState, p: Pawn) -> bool:
 
 
 ## The "steal" action, at the place: takes up to the wanted food that isn't the thief's, which
-## becomes their household's, records the crime and its witnesses, and turns the witnesses
-## against the thief. "" or why not ("watched": they think someone sees them and aren't desperate).
+## becomes their household's, and records the crime with its witnesses (Law). "" or why not ("watched": they think someone sees them and aren't desperate).
 static func steal(world: WorldState, p: Pawn, place: String, items: Dictionary) -> String:
 	var from := world.place_inventory(place)
 	if from == null or not world.near(p.tile, world.place_tile(place)):
@@ -244,42 +243,9 @@ static func steal(world: WorldState, p: Pawn, place: String, items: Dictionary) 
 	owners.sort()
 	var seen := false
 	for owner: String in owners:
-		var event := world.record_crime(p, CRIME, owner, {"place": place, "goods": taken[owner]})
-		seen = _witnessed(world, p, owner, event["witnesses"]) or seen
+		var rec := world.record_crime(p, CRIME, owner, {"place": place, "goods": taken[owner]})
+		seen = seen or not (rec["reporters"] as Array).is_empty()
 	world.stats["thefts"] = int(world.stats.get("thefts", 0)) + 1
 	if seen:
 		world.stats["thefts_seen"] = int(world.stats.get("thefts_seen", 0)) + 1
 	return ""
-
-
-## Opinions after a theft (GDD §35, §37): each witness outside the thief's household thinks 15
-## worse of them; one of those robbed, 40 worse. Whether anyone outside the household saw it.
-static func _witnessed(world: WorldState, p: Pawn, owner: String, witnesses: Array) -> bool:
-	var robbed := victims(world, owner)
-	var seen := false
-	for witness_id: int in witnesses:
-		var w: Pawn = world.people.get(witness_id)
-		if w == null or (p.household_id != 0 and w.household_id == p.household_id):
-			continue
-		seen = true
-		OpinionSystem.change(world, w, p, OpinionSystem.THEFT_VICTIM if robbed.has(witness_id) else OpinionSystem.THEFT_WITNESS)
-	return seen
-
-
-## The people robbed when goods of this owner are stolen: the person, the household's members,
-## or a faction's leader (the lord, for his grain).
-static func victims(world: WorldState, owner: String) -> Array[int]:
-	var out: Array[int] = []
-	match Ownership.kind_of(owner):
-		"person":
-			out.append(Ownership.id_of(owner).to_int())
-		"household":
-			var h: Household = world.households.get(Ownership.id_of(owner).to_int())
-			if h != null:
-				for member_id in h.member_ids:
-					out.append(member_id)
-		"faction":
-			var f: Faction = world.factions.get(Ownership.id_of(owner))
-			if f != null and f.leader_id != 0:
-				out.append(f.leader_id)
-	return out

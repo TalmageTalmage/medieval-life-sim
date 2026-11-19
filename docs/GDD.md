@@ -893,11 +893,16 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Witnesses**:
   - **Who**: any awake person who can see you under the light rules (§4) and can infer the owner. In Phase 1 every resident can infer the owner.
   - **When**: who saw it is settled the moment the deed is done, and kept with the record of the crime.
-  - **Reporting**: a witness **reports to the reeve or the steward** the next time they meet. Full rumor spread comes in Phase 2.
+  - **Reporting**: a witness **reports to the reeve or the steward** the next time they meet. Full rumor spread comes in Phase 2. In Phase 1 *(starting values, D27)*:
+    - **Who hears reports**: the lord's officers: the reeve, the steward, and the lord himself.
+    - **Meeting**: both awake, within 4 tiles of each other, with nothing between them (the same building, or both outdoors with no building in the way).
+    - **Who reports**: any witness outside the criminal's own household (they won't give their own away). An officer who sees a crime knows it at once.
+    - **Once**: a crime is reported once, by the first witness to meet an officer; later meetings change nothing.
+    - **Every crime is kept**, with who saw it and whether and to whom it was reported.
 - **Consequences**:
-  - **Opinion**: the victim's opinion of you −40, each witness's −15.
-  - **Faction reputation**: −10 with the Barony once the report is made (poaching −15, stealing timber −10).
-- **NPC food theft**: the rule in §17, with a threshold of 15 for everyone. In Phase 1 *(starting values, D26)*:
+  - **Opinion**: for a theft (food, the lord's deer or trees, someone's harvest), each witness's opinion of you −15 at once, or −40 for a witness who was robbed. Once it's reported, those robbed who didn't see it learn who did it: −40. For goods of the lord's, the one robbed is the lord.
+  - **Faction reputation**: −10 with the Barony once the report is made (poaching −15, stealing timber −10; any other crime, such as arson, −10). A bad name has no other effect yet in Phase 1.
+- **NPC food theft**: the rule in §17, with a threshold of 15 for everyone. In Phase 1 (D26):
   - **No food**: under a meal the household can eat now: ready food, or, if it can cook (its hearth lit, or fuel for it at home), ready food, grain and raw meat together. Food bought and not yet carried home counts, since it's coming.
   - **No alms**: the household has none to ask for today (§33): given already, or none to be had.
   - **Can't buy any**: its coin, less what it owes on open deals, is under the cheapest meal for sale in its settlement: a meal at the inn (2f), a meal of ready food at a counter or stall, or the smallest lot of food on the board (grain only if it can cook).

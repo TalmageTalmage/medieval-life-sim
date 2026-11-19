@@ -176,7 +176,7 @@ func test_a_watched_thief_waits_unless_desperate() -> void:
 	assert_false(where.is_empty())
 	var place := str(where["place"])
 	# Someone of the household robbed stands beside him, awake; a stranger further off too.
-	var robbed: Array[int] = Theft.victims(w, w.place_inventory(place).stacks[0].owner)
+	var robbed: Array[int] = Law.victims(w, w.place_inventory(place).stacks[0].owner)
 	var watcher: Pawn = null
 	for pawn_id in robbed:
 		if (w.people[pawn_id] as Pawn).alive:

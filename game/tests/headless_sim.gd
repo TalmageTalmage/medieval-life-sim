@@ -247,20 +247,22 @@ func _deer_summary(world: WorldState) -> String:
 	return "%d left, %d killed, %d born; %.0f meals of venison eaten" % [world.herd("deer").size(), killed, born, meals]
 
 
-## Crimes so far (the last 500 events) and how many anyone saw.
+## Crimes so far, how many anyone outside the criminal's household saw, and how many of those
+## were reported to the lord's officers.
 func _crimes_text(world: WorldState) -> String:
 	var counts := {}
 	var seen := 0
-	var total := 0
-	for event in world.events:
-		if event["type"] == "crime":
-			total += 1
-			counts[event["crime"]] = int(counts.get(event["crime"], 0)) + 1
-			if not (event.get("witnesses", []) as Array).is_empty():
-				seen += 1
-	if total == 0:
+	var reported := 0
+	for crime_id in world.crimes:
+		var c: Dictionary = world.crimes[crime_id]
+		counts[c["crime"]] = int(counts.get(c["crime"], 0)) + 1
+		if not (c["reporters"] as Array).is_empty():
+			seen += 1
+		if not (c["reported"] as Dictionary).is_empty():
+			reported += 1
+	if world.crimes.is_empty():
 		return "none"
-	return "%s; %d of %d witnessed" % [_top(counts, 5), seen, total]
+	return "%s; %d of %d witnessed, %d reported" % [_top(counts, 5), seen, world.crimes.size(), reported]
 
 
 ## "name x count" for the largest entries of a count table.

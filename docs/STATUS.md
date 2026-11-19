@@ -3,13 +3,13 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-19)
-- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 changed the order**: the player side (1b) waits until the economy is built and balanced. Phase 1c's economy work comes first as steps 9–12 (theft and witnesses, NPC routines, the balance pass, the burned-barn test without the player), then economy content from later phases (D25), then 1b. See PLAN.md.
-- **Step 9a** (the NPC food theft rule) is done. Next: 9b, witnesses report to the reeve or the steward.
-- **Tests**: 287 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; and 40 days on seed 4 with thefts, reloaded every day.
-- **Balance** (60 days, seeds 1–8, the survey): 265 of 288 alive (240 before 9a). Four seeds lose nobody. Seed 5 still collapses (24 alive) when firewood runs out in year 3's winter. Runs swing by ±30 between builds, so compare totals over 8 seeds.
-- **Left for the balance pass** (step 11): firewood running out (town households without their winter fuel, D22; the woodward going broke on a cheap hamlet board, firewood at its cap in town), and the first deaths among broke producers (smiths, bakers, around days 36–46) while coin pools at the inn, the shop and the carter.
-- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms and thefts, and coin in one report; `--no-theft` turns the theft rule off to compare. Run it before and after any change that touches food, prices or work.
-- **Open**: D25 (which later economy content, needed after step 12) and D26 (what a starving NPC steals, and from whom).
+- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 changed the order**: the player side (1b) waits until the economy is built and balanced. Phase 1c's economy work comes first as steps 9–12 (theft and witnesses, NPC routines, the balance pass, the burned-barn test without the player), then economy content from later phases (steps 13–15, D25), then 1b. See PLAN.md.
+- **Step 9** (theft and witnesses) is done: 9a the NPC food theft rule, 9b reports to the lord's officers. Next: step 10, NPC routines, which starts with a question (the GDD has no spec for it).
+- **Tests**: 295 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; and 40 days on seed 4 with 36 thefts, reloaded every day.
+- **Balance** (60 days, seeds 1–8, the survey): 268 of 288 alive (265 after 9a, 240 before it). Four seeds lose nobody. Seed 5 still collapses (26 alive) when firewood runs out in year 3's winter. Runs swing by ±30 between builds, so compare totals over 8 seeds.
+- **Left for the balance pass** (step 11): firewood running out (town households without their winter fuel, D22; the woodward going broke on a cheap hamlet board, firewood at its cap in town), and the first deaths among broke producers (smiths, bakers, around days 39–46) while coin pools at the inn, the shop and the carter.
+- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts (seen and reported) and coin in one report; `--no-theft` turns the theft rule off to compare. Run it before and after any change that touches food, prices or work.
+- **Open**: D27 (reports to the lord's officers).
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
@@ -21,6 +21,29 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 9b: reports to the lord's officers
+- **Built** (`sim/law.gd`, GDD §37): every crime is kept in `WorldState.crimes` (saved and hashed; the record has who saw it, the owner wronged, whether and to whom it was reported). `WorldState.record_crime` goes through `Law.record`. Each theft (food, the lord's deer or trees, a harvest; not arson) turns its witnesses against the thief at once: −15, or −40 for one who was robbed (moved from 9a's `Theft` and now for every kind of theft). A witness outside the criminal's household reports to the reeve, the steward or the lord on meeting one: both awake, within 4 tiles, nothing between them; checked every 10 ticks by the `Law` system (after fire). An officer who sees a crime knows at once. Once reported: the criminal's reputation with the Barony falls by its `crime_reputation` (theft −10, poaching −15, timber −10, any other −10), and those robbed who didn't see it think 40 worse of the thief. `WorldState.unreported` lists the crimes still to tell (worked out again on loading).
+- **Shown**: the inspector's crimes say whether and to whom each was reported, and the faction panel counts crimes reported and waiting; the sim's crime line and the survey count reports. A save from before 9b loads with a warning (no state for the law system) and no crimes.
+- **Found**:
+  - **Nearly every seen theft is reported** (312 of 332, 94%): the settlements are small, and the steward and the reeve are about.
+  - **Names fall fast in a famine**: on seed 5, 11 people end Hated (−90 to −100) with the Barony, 8 of them dead by day 60; the reeve himself stole 19 times and ends Hostile (−40): an officer's own crimes go to the other officers. Up to 14 people won't trade with a repeat thief (opinion −40 or worse), and a shop that won't serve them leaves them no way to buy, so they steal again. On seed 4 the worst are the Bonds, town farmers with grain and no firewood: −60 to −90.
+  - **Survival**: 268 alive, within the noise of 9a's 265 (opinions shift a few prices and refusals).
+- **Survey** (60 days, seeds 1–8; alive, alms given, food thefts seen/all, reported):
+
+| seed | alive | alms | thefts | reported |
+|---|---|---|---|---|
+| 1 | 34 | 45 | 23/30 | 22 |
+| 2 | 36 | 26 | 11/13 | 10 |
+| 3 | 36 | 44 | 6/6 | 6 |
+| 4 | 33 | 50 | 43/50 | 43 |
+| 5 | 26 | 47 | 201/212 | 186 |
+| 6 | 31 | 71 | 33/44 | 32 |
+| 7 | 36 | 54 | 8/10 | 8 |
+| 8 | 36 | 59 | 7/9 | 5 |
+| all | 268 | | 332/374 | 312 |
+
+- **Tests** (`test_law.gd`, 8): a witness's opinion at once and nothing more until the report; the report on meeting the reeve (not at 6 tiles), its reputation and the robbed learning, once only; meeting needs both awake and no wall; an officer who sees it; the thief's household never reports; poaching −15 and the lord learns; arson is reported but isn't theft; crimes and reports survive a save.
 
 ### 9a: the NPC food theft rule
 - **Built** (`sim/theft.gd`, GDD §17, §37): someone at Hunger 15 or less (`Pawn.theft_threshold`) whose household has no food it can eat now (ready food, or grain and raw meat if it can cook; food bought but not yet home counts), no alms to ask for today, and too little free coin for the cheapest meal for sale in its settlement steals a day's food for the household (2 meals a member, ready food first, then grain if it can cook). It goes to the place in its settlement with the most of that food (a home or a station pile; the nearest of equals), takes it if it believes nobody outside its household sees it (anyone awake it can see), or anyway at Hunger 5, and carries it home, where it becomes the household's. A watched thief tries again an hour later. Thieves light no torch and put out one they carry.

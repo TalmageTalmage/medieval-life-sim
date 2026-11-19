@@ -34,7 +34,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 - **Saving**: `save/save_manager.gd` (`SaveManager`: the save file, its header and checks); `WorldState.get_save_state` / `from_save_state`. Every piece of world state needs a `get_state()` and a matching `from_state()` or `set_state()`, and holds ids, never object references. A test's own systems come back through `from_save_state`'s `setup`.
 - **Other systems**: flora, fauna (`sim/fauna_system.gd`: the deer), spoilage, station, needs, wear, skill and opinion.
 - **Hunting**: `sim/hunting.gd` (the bow rules, the shot, the kill and the licence); the `hunt` action is in `job_system.gd`, the hunter's work in `TradeJobs.Hunter`.
-- **Theft**: `sim/theft.gd` (the NPC food theft rule: who steals, from where, what witnesses think); the `steal` action is in `job_system.gd`, the job in `NeedsJobs.Steal`. Crimes are `WorldState.record_crime` events with their witnesses.
+- **Theft and law**: `sim/theft.gd` (the NPC food theft rule: who steals, what and from where); the `steal` action is in `job_system.gd`, the job in `NeedsJobs.Steal`. `sim/law.gd` (`Law`): every crime in `WorldState.crimes` (via `record_crime`), what witnesses think, and their reports to the lord's officers.
 - **Fire**: `sim/fire_system.gd` (what burns, spread, burn-out, how fires start, the alarm and the bucket line); keeping clear and firefighting in `ai/job_givers/fire_jobs.gd`.
 - **Light and sight**: `sim/light.gd` (light on a tile: the sky, lit stations, torches; walls) and `sim/sight.gd` (sight range, walls, witnesses). Both are worked out on demand, not run as systems.
 - `ai/`: `ai_system.gd` and the job givers (needs, chores, trades, market). Job scores:
@@ -65,9 +65,9 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 - **Reports**: give honest results (tests, twin sim, the alive count, prices), in plain language.
 
 ## Status (2026-11-19)
-- **Phase 1a's steps 1–8 are done** (through 8: the dev tools). **D24 changed the order**: the player side (1b) waits until the economy is built and balanced. Phase 1c's economy work comes first as steps 9–12 (theft and witnesses, NPC routines, the balance pass, the burned-barn test without the player), then economy content from later phases (D25), then 1b.
-- **Step 9a is done**: the NPC food theft rule (`sim/theft.gd`). **Next: 9b**, witnesses report to the reeve or the steward.
-- 287 tests pass. Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload, and 40 days with thefts.
-- **Balance**: 60-day runs, seeds 1–8, end with 265 of 288 alive. Seed 5 still collapses when firewood runs out; that, town winter fuel (D22) and the broke producers who die first wait for the balance pass (step 11). Details in `docs/STATUS.md`.
-- **Open decisions**: D25 (which later economy content) and D26 (what a starving NPC steals, and from whom), in `docs/DECISIONS.md`.
+- **Phase 1a's steps 1–8 are done** (through 8: the dev tools). **D24 changed the order**: the player side (1b) waits until the economy is built and balanced. Phase 1c's economy work comes first as steps 9–12 (theft and witnesses, NPC routines, the balance pass, the burned-barn test without the player), then economy content from later phases (steps 13–15, D25), then 1b.
+- **Step 9 is done**: 9a the NPC food theft rule (`sim/theft.gd`), 9b reports to the lord's officers (`sim/law.gd`). **Next: step 10, NPC routines**, which starts with a question: the GDD has no spec for it.
+- 295 tests pass. Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload, and 40 days with thefts and reports.
+- **Balance**: 60-day runs, seeds 1–8, end with 268 of 288 alive. Seed 5 still collapses when firewood runs out; that, town winter fuel (D22) and the broke producers who die first wait for the balance pass (step 11). Details in `docs/STATUS.md`.
+- **Open decision**: D27 (reports to the lord's officers), in `docs/DECISIONS.md`.
 - **Before starting a part**, read its section of `docs/STATUS.md` and any open decision it touches.

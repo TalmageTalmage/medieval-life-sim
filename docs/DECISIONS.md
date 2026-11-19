@@ -7,16 +7,11 @@ Design calls waiting on the designer, and the ones already made.
 Each open question lists its options with the recommended one first. Values marked **starting value** are in the game now and stay until you decide.
 
 ## Open
-- **D25. Which economy content from later phases comes before the player side, and in what order?** (asked 2026-11-19; needed after step 12, not before.) Options:
-  - **a (recommended)**: what fits the two settlements as they are, in this order: (1) Phase 2's credit between neighbours and planner wants (the comforts stand-in goes); (2) the deferred hired labour and wages (odd jobs, the reeve hiring at harvest); (3) Phase 8 chains that use what the map already has: tanning and leatherwork from the deer's hides, brewing from the grain, then textiles (a flax or wool chain) and pottery. Phase 4's trade network waits for the bigger world.
-  - **b**: a, then Phase 4's trade network (merchants, peddlers, more settlements, tolls), which needs the bigger world and its streaming first.
-  - **c**: only Phase 2's credit and wants, and wages: new rules for the goods we have, no new goods.
-  - **d**: decide after the balance pass (step 11), when we know what the economy lacks.
-- **D26. What a starving NPC steals, and from whom** (asked 2026-11-19, after 9a). The GDD gives when an NPC steals (§17) but not what or where. **Starting values** (built in 9a, GDD §37): a day's food for the household (2 meals a member), ready food first, then grain if it can cook, from the place in its settlement where it gets the most of that (the nearest of equals); carried home, where it becomes the household's; the thief's own household never counts as watching; a watched thief tries again an hour later. Taking from the **nearest** place was tried first: starving neighbours then stole the same one or two portions of pottage back and forth (11 times in a day on seed 4) and more died. Options:
-  - **a (recommended)**: keep the starting values.
-  - **b**: the nearest place instead (what was tried first).
-  - **c**: only a **meal**, eaten on the spot: smaller thefts, more of them (each hungry member steals for themselves), and nothing carried home.
-  - **d**: as a, but stolen food **stays the victim's, marked stolen**: the thief's household can eat it but not sell it, and Phase 2's confrontation can take it back. More bookkeeping now.
+- **D27. Reports to the lord's officers** (asked 2026-11-19, after 9b). **Starting values** (built in 9b, GDD §37): the reeve, the steward and the lord hear reports; a witness reports on meeting one (both awake, within 4 tiles, nothing between them); the criminal's own household never reports; a crime is reported once; the robbed who didn't see it learn who did it at the report (−40); arson and other crimes not in the Barony's table cost −10; a bad name with the Barony does nothing else yet. In the survey 94% of seen thefts were reported, so witnesses don't need to go out of their way. Options:
+  - **a (recommended)**: keep the starting values. The opinions already bite: the robbed refuse to trade with a thief at −40, so on seed 5's famine up to 14 people won't trade with a repeat thief.
+  - **b**: a, and a bad name costs alms: the officers refuse alms to anyone Hostile (−40) or worse with the Barony. Harsher on repeat thieves' households.
+  - **c**: a, and a report reaches the whole settlement (a stand-in for Phase 2's rumours): everyone in the thief's settlement thinks 15 worse of them.
+  - **d**: the robbed learn only what they saw; who did it reaches them with Phase 2's rumours. Milder.
 
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).
@@ -43,6 +38,8 @@ Each open question lists its options with the recommended one first. Values mark
 - **D22. Town households without their winter fuel** (2026-11-19): a, left for the 1c balance pass, with the winter check (seed kept and winter fuel in, at the start of each winter) as its measure. Step 7 ends here.
 - **D23. An item's production history** (2026-11-19): a, durable goods (tools, clothing, weapons) keep who made them, where and on which day, or "the starting stock"; bulk goods keep only the ledger's history by item.
 - **D24. The order of the build** (2026-11-19): the player side (Phase 1b) waits until the whole economy is built and balanced: first Phase 1c's economy work (steps 9–12: theft and witnesses, NPC routines, the balance pass, the burned-barn test without the player), then economy content from later phases (D25), then 1b.
+- **D25. Economy content before the player side** (2026-11-19): a, what fits the two settlements as they are, after step 12 and in this order: (1) Phase 2's credit between neighbours and planner wants (the comforts stand-in goes); (2) the deferred hired labour and wages; (3) Phase 8 chains that use what the map already has: tanning and leatherwork from the deer's hides, brewing from the grain, then textiles (a flax or wool chain) and pottery. Phase 4's trade network waits for the bigger world.
+- **D26. What a starving NPC steals, and from whom** (2026-11-19): a, as built in 9a: a day's food for the household (ready food first, then grain if it can cook), from the place in its settlement where it gets the most (the nearest of equals), carried home and the household's from then on; the thief's own household never counts as watching; a watched thief tries again an hour later.
 - **Phase 1 balance pass** (before 2026-11-18): one clearing price at dawn; households never sell below cost; the forest regrows; hearths are banked at night; 5 bundles of firewood a log; comforts split 40/40/20; non-farm households eat about half bread.
 - **Tried and reverted in 6b**: the carter not trading bread (it starved the town of bread); a 3x spoilage cut, and selling stale goods below cost (no less waste, no better survival).
 - **Earlier, wider decisions**: see "Decisions so far" in PLAN.md.
