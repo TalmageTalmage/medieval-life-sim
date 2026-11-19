@@ -967,7 +967,8 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Who fights**: adults (14 to 54) who hear it. Children and anyone 55 or over keep clear.
 - **A bucket each**: a fighter needs a bucket: the household's (unless their home is the one burning) or one of the well's (each well has 2). With no bucket to be had they keep clear, so the line is as long as the buckets.
 - **The line**: it runs from the well nearest the fire to its head, an open tile outdoors within 2 tiles of the burning tile nearest that well. The first to join stands at the head, the others every 2 tiles back toward the well. No line is longer than 40 tiles.
-- **Water**: each bucket in the line brings water once every 30 seconds (hauling it up) plus 7 seconds a tile from the well (passed hand to hand, there and back). It's thrown on the weakest burning tile within 2 tiles of the head and lowers its intensity by 0.25. A tile put out with more than half its fuel left isn't burned out. When nothing within reach of the head burns, the line forms again where it still burns.
+- **Water**: each bucket in the line brings water once every 30 seconds (hauling it up) plus 7 seconds a tile from the well (passed hand to hand, there and back). It's thrown on the weakest burning tile within 6 tiles of the head that a bucket can reach (within 2 tiles of an open tile outdoors), and lowers its intensity by 0.25. When nothing within reach of the head burns, the line forms again where it still burns.
+- **Soaked**: a tile put out with more than half its fuel left isn't burned out, and for an hour it burns no better than wet grass (0.1), so the fire beside it doesn't set it alight again at once.
 - **Thanks**: a household thinks 5 better of each person who fights its house fire (once a fire).
 - **Afterwards**: borrowed buckets go back to the well.
 - **A bucket in hand**: someone carrying a bucket of water can also throw it on a burning tile within 2 tiles (the player's way to help, from 1b).
@@ -1018,7 +1019,8 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Spark chance | 0.02% per hour (×3 dry, ×1–2 wind) |
 | Summer storm chance | 10% per day |
 | Fire alarm hearing | 30 tiles |
-| Bucket line | a bucket each; one every 30 s + 7 s a tile from the well; −0.25 intensity; up to 40 tiles |
+| Bucket line | a bucket each; one every 30 s + 7 s a tile from the well; −0.25 intensity; up to 40 tiles; the head reaches 6 tiles round |
+| Soaked tile | flammability 0.1 for 1 hour |
 | Fire fighters | ages 14–54 |
 | Autosave | on sleep, on quit, every 10 real min |
 

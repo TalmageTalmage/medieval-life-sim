@@ -70,6 +70,7 @@ func run(world: WorldState, tick: int) -> void:
 	_lightning(world, tick)
 	if tick % SimClock.TICKS_PER_HOUR == 0:
 		_sparks(world)
+		dry_out(world, tick)
 	if not world.dropped_torches.is_empty():
 		_dropped_torches(world, tick)
 	if not world.fires.is_empty():
@@ -114,6 +115,8 @@ static func flammability(world: WorldState, tile: Vector2i) -> float:
 	var f := float(KINDS[kind]["flammability"])
 	if kind == "grass" and _ground_wet(world):
 		f = WET_GRASS
+	if world.soaked.has(tile) and int(world.soaked[tile]) > world.clock.tick:
+		f = minf(f, WET_GRASS)
 	return f
 
 
@@ -121,6 +124,13 @@ static func flammability(world: WorldState, tile: Vector2i) -> float:
 static func _ground_wet(world: WorldState) -> bool:
 	var w := world.weather
 	return (w.rains_today() and world.clock.tick >= w.rain_from) or w.dry_days == 1
+
+
+## Tiles soaked by the bucket line dry out after SOAKED_HOURS.
+static func dry_out(world: WorldState, tick: int) -> void:
+	for tile: Vector2i in world.soaked.keys():
+		if int(world.soaked[tile]) <= tick:
+			world.soaked.erase(tile)
 
 
 static func _pile_has(world: WorldState, tile: Vector2i, item_id: String) -> bool:
@@ -390,9 +400,11 @@ static func _near_fire(world: WorldState, tile: Vector2i) -> bool:
 ##     line from the well nearest the fire to it: the first stands by the fire, the others every
 ##     LINE_SPACING tiles back toward the well. Each bucket in the line brings water once every
 ##     LINE_DRAW_TICKS (drawing it) plus LINE_PASS_TICKS a tile from the well, there and back
-##     (passed hand to hand), thrown on the weakest burning tile within THROW_REACH of the head
-##     of the line: each takes BUCKET_DOUSE off the tile's intensity. No line is longer than
+##     (passed hand to hand), thrown on the weakest burning tile within HEAD_RANGE of the head
+##     of the line that a bucket reaches from outdoors (THROW_REACH): each takes BUCKET_DOUSE
+##     off the tile's intensity. No line is longer than
 ##     LINE_MAX tiles. Children and the old keep clear.
+##   Soaked: a tile put out with water burns no better than wet grass for SOAKED_HOURS.
 ##   Help: a household thinks HELP_OPINION better of each person who fights its house fire
 ##     (once a fire).
 
@@ -405,6 +417,9 @@ const LINE_DRAW_TICKS := 8  # about 30 seconds to haul a bucket up at a fire
 const LINE_PASS_TICKS := 1  # a tile, hand to hand (about 4 seconds)
 const LINE_SPACING := 2
 const LINE_MAX := 40.0
+## The head of a line works round a fire this many tiles from where it formed.
+const HEAD_RANGE := 6
+const SOAKED_HOURS := 1.0
 
 
 ## Raises the alarm for every burning tile no alarm covers yet that someone awake can see.
@@ -547,15 +562,17 @@ static func line_spot(world: WorldState, head: Vector2i, well: Vector2i, slot: i
 	return tile
 
 
-## One bucket from someone's place in a line: drawn at the well and thrown from the head of the
-## line on the weakest burning tile within THROW_REACH of it. "" or why not.
+## One bucket from someone's place in a line: drawn at the well and thrown on the weakest
+## burning tile within HEAD_RANGE of the head of the line that a bucket can reach from
+## outdoors. "" or why not.
 static func line_throw(world: WorldState, p: Pawn, head: Vector2i) -> String:
 	var target := Vector2i(-1, -1)
 	var weakest := INF
 	var tiles := world.fires.keys()
 	tiles.sort()
 	for t: Vector2i in tiles:
-		if _reach(head, t) <= THROW_REACH and float(world.fires[t]["intensity"]) < weakest:
+		if _reach(head, t) <= HEAD_RANGE and float(world.fires[t]["intensity"]) < weakest \
+				and stand_by(world, t, head).x >= 0:
 			weakest = float(world.fires[t]["intensity"])
 			target = t
 	if target.x < 0:
@@ -568,8 +585,8 @@ static func line_throw(world: WorldState, p: Pawn, head: Vector2i) -> String:
 	return ""
 
 
-## Lowers a burning tile's intensity; it goes out below OUT_BELOW (burned out if it had burned
-## through half its fuel). Returns whether it went out.
+## Water on a burning tile lowers its intensity; it goes out below OUT_BELOW (burned out if it
+## had burned through half its fuel, else soaked for SOAKED_HOURS). Returns whether it went out.
 static func douse(world: WorldState, tile: Vector2i, amount: float) -> bool:
 	if not world.fires.has(tile):
 		return false
@@ -581,6 +598,8 @@ static func douse(world: WorldState, tile: Vector2i, amount: float) -> bool:
 	world.stats["put_out"] = int(world.stats.get("put_out", 0)) + 1
 	if int(f["fuel"]) * 2 < int(f["full"]):
 		burn_out(world, tile)
+	else:
+		world.soaked[tile] = world.clock.tick + SimClock.hours_to_ticks(SOAKED_HOURS)
 	return true
 
 

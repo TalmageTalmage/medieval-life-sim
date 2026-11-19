@@ -58,6 +58,8 @@ var burnt: Dictionary = {}
 var dropped_torches: Dictionary = {}
 ## Fire alarms raised (FireSystem): {"tile", "tick", "by", "helped": {pawn id: true}}.
 var alarms: Array[Dictionary] = []
+## Tiles put out with water (FireSystem): tile -> the tick they're dry again.
+var soaked: Dictionary = {}
 ## Recent happenings other systems react to (crimes, with their witnesses, now; fires and deaths
 ## later). Newest last.
 var events: Array[Dictionary] = []
@@ -601,6 +603,7 @@ func get_hash_state() -> Dictionary:
 		"burnt": burnt,
 		"dropped_torches": dropped_torches,
 		"alarms": alarms,
+		"soaked": soaked,
 		"events": events,
 	}
 

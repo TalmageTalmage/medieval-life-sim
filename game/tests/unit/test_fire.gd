@@ -239,6 +239,21 @@ func test_a_bucket_of_water_and_the_thanks_for_it() -> void:
 	assert_eq(w.ledger.verify().size(), 0, str(w.ledger.verify()))
 
 
+func test_a_tile_put_out_with_water_stays_soaked_for_an_hour() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var tile := Vector2i(101, 101)
+	FireSystem.ignite(w, tile, "test")
+	assert_false(FireSystem.douse(w, tile, 0.2), "not out yet")
+	assert_true(FireSystem.douse(w, tile, 0.2), "out")
+	assert_false(w.burnt.has(tile), "most of its fuel was left: not burned out")
+	assert_near(FireSystem.flammability(w, tile), FireSystem.WET_GRASS, 0.0001, "soaked thatch burns like wet grass")
+	w.clock.tick += SimClock.hours_to_ticks(FireSystem.SOAKED_HOURS)
+	FireSystem.dry_out(w, w.clock.tick)
+	assert_false(w.soaked.has(tile), "dry again")
+	assert_near(FireSystem.flammability(w, tile), 0.9, 0.0001, "thatch again")
+
+
 func test_the_bucket_line_saves_the_house() -> void:
 	var s := _scene()
 	var w: WorldState = s["w"]
