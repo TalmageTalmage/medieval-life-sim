@@ -7,12 +7,7 @@ Design calls waiting on the designer, and the ones already made.
 Each open question lists its options with the recommended one first. Values marked **starting value** are in the game now and stay until you decide.
 
 ## Open
-
-### D22. Town households don't have their winter fuel in by the start of winter
-The GDD's planner check (§42): in a normal year every household keeps its seed and has its winter fuel in stock by the start of winter. 7c checks it at the start of each winter (survey, 60 days, seeds 1–8, 32 winters). Seed is kept in 30 of 32 farm-winters. Winter fuel isn't: only 6–13 of 14 households have it in the first winter, and it's the town households that fall short almost every winter (the three farm households, the smith, the town baker, sometimes the manor, shop, inn and carter). Two runs reach a winter when no household has it (seed 5 year 3, seed 8 year 4). The hamlet is short only in those collapses. This is the town firewood problem already left for the 1c balance pass (D15, D18), now with a measure.
-- **a (recommended)**: leave it for the 1c balance pass and use the winter check as its measure there. Step 7 ends here and step 8 (the inspector, console, overlays, economy dashboard) is next.
-- **b**: a follow-up part now (7d): find why (the woodward's output, the carter's loads, the price cap, the town's bids) and fix the town's winter fuel before step 8.
-- **c**: a small planner change now: households start buying toward winter in summer, not autumn, so the stock builds over 8 days instead of 4; then look again.
+None. The next questions come with step 8.
 
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).
@@ -36,6 +31,7 @@ The GDD's planner check (§42): in a normal year every household keeps its seed 
 - **D19. A save made with different content** (2026-11-19): a, it loads with a warning; revisit before release.
 - **D20. The save in the dev game** (2026-11-19): a, the dev game autosaves on quit and every 10 real minutes to one slot per seed and continues it only with `--continue`; a plain start makes a new world. Dev snapshots: F5 takes one, F9 goes back to it. The full no-reload rule comes with 1b's menu.
 - **D21. Where a household's stores are** (2026-11-19): a, they stay one store at the home until Phase 2 brings bulk and containers.
+- **D22. Town households without their winter fuel** (2026-11-19): a, left for the 1c balance pass, with the winter check (seed kept and winter fuel in, at the start of each winter) as its measure. Step 7 ends here.
 - **Phase 1 balance pass** (before 2026-11-18): one clearing price at dawn; households never sell below cost; the forest regrows; hearths are banked at night; 5 bundles of firewood a log; comforts split 40/40/20; non-farm households eat about half bread.
 - **Tried and reverted in 6b**: the carter not trading bread (it starved the town of bread); a 3x spoilage cut, and selling stale goods below cost (no less waste, no better survival).
 - **Earlier, wider decisions**: see "Decisions so far" in PLAN.md.
