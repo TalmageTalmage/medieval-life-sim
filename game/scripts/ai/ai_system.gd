@@ -15,8 +15,10 @@ const NeedsJobs := preload("res://scripts/ai/job_givers/needs_jobs.gd")
 const HouseholdJobs := preload("res://scripts/ai/job_givers/household_jobs.gd")
 const TradeJobs := preload("res://scripts/ai/job_givers/trade_jobs.gd")
 const MarketJobs := preload("res://scripts/ai/job_givers/market_jobs.gd")
+const FireJobs := preload("res://scripts/ai/job_givers/fire_jobs.gd")
 
 var givers: Array[JobGiver] = [
+	FireJobs.Escape.new(), FireJobs.KeepAway.new(),
 	NeedsJobs.Sleep.new(), NeedsJobs.Eat.new(),
 	HouseholdJobs.Fuel.new(), HouseholdJobs.Cook.new(), HouseholdJobs.BarnGrain.new(), HouseholdJobs.Water.new(),
 	MarketJobs.Trip.new(), MarketJobs.Collect.new(), MarketJobs.Shopping.new(), MarketJobs.Dues.new(),
@@ -41,7 +43,7 @@ func run(world: WorldState, tick: int) -> void:
 	var deciding: Array[Pawn] = []
 	for pawn_id in world.people_ids():
 		var p: Pawn = world.people[pawn_id]
-		if p.alive and p.ai_enabled and (p.actions.is_empty() or _should_interrupt(p)):
+		if p.alive and p.ai_enabled and (p.actions.is_empty() or _should_interrupt(world, p)):
 			deciding.append(p)
 	if deciding.is_empty():
 		return
@@ -61,7 +63,7 @@ func run(world: WorldState, tick: int) -> void:
 			if int(p.ai_cooldowns.get("interrupt", 0)) > tick:
 				continue
 			best = choose(world, p, tick, claims, sites)
-			if best.is_empty() or not (best["kind"] in ["eat", "sleep"]):
+			if best.is_empty() or not (best["kind"] in ["eat", "sleep", "escape", "keep_away"]):
 				p.ai_cooldowns["interrupt"] = tick + INTERRUPT_RECHECK_TICKS
 				continue  # nothing better to drop everything for
 			JobSystem.abort(world, p)
@@ -144,8 +146,11 @@ static func with_torch(world: WorldState, p: Pawn, actions: Array, tick: int) ->
 	return [JobScripts.go(hearth.tile), {"type": "light_torch", "optional": true}] + actions
 
 
-## Starving or collapsing people stop whatever else they're doing.
-static func _should_interrupt(p: Pawn) -> bool:
+## Starving or collapsing people stop whatever else they're doing; anyone in danger from
+## fire drops everything, sleep included.
+static func _should_interrupt(world: WorldState, p: Pawn) -> bool:
+	if p.job_kind != "escape" and FireSystem.in_danger(world, p):
+		return true
 	if p.job_kind == "eat" or p.job_kind == "sleep" or p.asleep:
 		return false
 	return p.hunger < 15.0 or p.rest < 8.0

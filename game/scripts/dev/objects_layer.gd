@@ -91,6 +91,23 @@ func _draw() -> void:
 				draw_circle(p, 9.0, Color("c8b89a"))
 	for cart_id in world.carts:
 		_draw_cart(world.carts[cart_id], view)
+	for tile: Vector2i in world.fires:
+		var p := origin.tile_to_render(Vector2(tile))
+		if view.has_point(p):
+			var heat := float(world.fires[tile]["intensity"])
+			_diamond(p, 0.9, Color(0.35, 0.1, 0.0, 0.6))
+			draw_circle(p + Vector2(0, -18 - 22 * heat), 14.0 + 20.0 * heat, Color(1.0, 0.45, 0.05, 0.85))
+			draw_circle(p + Vector2(0, -14 - 14 * heat), 8.0 + 10.0 * heat, Color(1.0, 0.85, 0.3, 0.9))
+	if detail:
+		for tile: Vector2i in world.burnt:
+			var p := origin.tile_to_render(Vector2(tile))
+			if view.has_point(p) and not world.fires.has(tile):
+				_diamond(p, 0.8, Color(0.08, 0.06, 0.05, 0.55))
+		for tile: Vector2i in world.dropped_torches:
+			var p := origin.tile_to_render(Vector2(tile))
+			if view.has_point(p):
+				draw_line(p + Vector2(-10, 2), p + Vector2(10, -2), Color("6a4a2c"), 4.0)
+				draw_circle(p + Vector2(12, -4), 6.0, Color("ffb347"))
 	for a in world.animal_list():
 		_draw_animal(a, view, detail)
 	for pawn_id in world.people_ids():
@@ -130,8 +147,10 @@ func _draw_building(b: Building, view: Rect2, detail: bool) -> void:
 	var bounds := Rect2(corners[3].x, corners[0].y, corners[1].x - corners[3].x, corners[2].y - corners[0].y)
 	if not view.intersects(bounds):
 		return
-	draw_colored_polygon(corners, FLOOR_COLORS.get(def.wall_material, Color.GRAY))
+	draw_colored_polygon(corners, FLOOR_COLORS.get(def.wall_material, Color.GRAY).darkened(0.6 if b.burned else 0.0))
 	var wall: Color = WALL_COLORS.get(def.wall_material, Color.DIM_GRAY)
+	if b.burned:
+		wall = wall.darkened(0.7)
 	# Back walls (north and west edges) stand up; front walls (south and east) are low lines.
 	for x in range(b.rect.position.x, b.rect.end.x):
 		if not (b.door_side == "north" and x == b.door_inside.x):

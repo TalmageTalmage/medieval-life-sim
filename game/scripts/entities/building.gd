@@ -15,6 +15,8 @@ var door_inside := Vector2i.ZERO
 var door_outside := Vector2i.ZERO
 ## Household it belongs to, for display (0 = the lord's).
 var household_id: int = 0
+## Burned down (FireSystem): it stays so until Phase 3 brings rebuilding.
+var burned: bool = false
 
 
 func subject() -> String:
@@ -72,4 +74,4 @@ func floor_tiles_by_centrality() -> Array[Vector2i]:
 
 
 func get_state() -> Dictionary:
-	return {"id": id, "def": def_id, "rect": rect, "door": door_side, "household": household_id}
+	return {"id": id, "def": def_id, "rect": rect, "door": door_side, "household": household_id, "burned": burned}

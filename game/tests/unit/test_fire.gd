@@ -1,0 +1,186 @@
+extends TestCase
+## Fire (GDD §39): what burns, how it spreads and burns out, what it destroys, how fires
+## start, and people getting out of its way.
+
+const Village := preload("res://tests/support/village.gd")
+const HOUR := SimClock.TICKS_PER_HOUR
+## A thatched cottage (5 x 3 tiles) at (100, 100), door south at (102, 102), on grass.
+const COTTAGE_AT := Vector2i(100, 100)
+
+
+## The small test village with household 1's cottage and its stores, on a dry day at noon
+## with no wind, nobody acting on their own.
+func _scene() -> Dictionary:
+	var w := Village.build()
+	for pawn_id in w.people_ids():
+		var p: Pawn = w.people[pawn_id]
+		p.ai_enabled = false
+		p.tile = Vector2i(20, 180)
+	var home := w.add_building("cottage", COTTAGE_AT, false, "south", Ownership.household(1), 1)
+	var h: Household = w.households[1]
+	h.home_tile = Vector2i(101, 101)
+	h.home_rect = home.rect
+	w.weather.rain_from = 0
+	w.weather.rain_until = 0
+	w.weather.dry_days = 2
+	w.weather.wind_strength = 0.0
+	w.weather.strikes = []
+	w.clock.tick = 12 * HOUR
+	return {"w": w, "home": home, "h": h}
+
+
+func _burn(w: WorldState, steps: int) -> void:
+	for i in steps:
+		FireSystem.step(w, w.clock.tick)
+
+
+func test_what_burns() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	assert_near(FireSystem.flammability(w, Vector2i(101, 101)), 0.9, 0.0001, "a thatched roof")
+	var manor := w.add_building("manor", Vector2i(140, 100), false, "south", Ownership.faction(Village.BARONY), 0)
+	assert_eq(FireSystem.flammability(w, manor.rect.position), 0.0, "slate and stone don't burn")
+	var grass := Vector2i(90, 110)
+	assert_eq(w.map.get_terrain(grass), Terrain.GRASS)
+	assert_near(FireSystem.flammability(w, grass), 0.6, 0.0001, "dry grass")
+	w.weather.dry_days = 1
+	assert_near(FireSystem.flammability(w, grass), 0.1, 0.0001, "wet the day after rain")
+	w.weather.dry_days = 2
+	w.create_items(w.ground_at(grass, true), "straw", 4, Ownership.household(1), "test")
+	assert_near(FireSystem.flammability(w, grass), 1.0, 0.0001, "a straw pile")
+	assert_eq(FireSystem.flammability(w, w.plan.hamlet_yard.position + Vector2i(2, 2)), 0.0, "a dirt yard")
+	var field := w.plan.hamlet_field.position
+	assert_eq(FireSystem.flammability(w, field), 0.0, "a ploughed field")
+	w.crops[field] = {"plant": "wheat", "sown_day": 0, "owner": "x"}
+	assert_near(FireSystem.flammability(w, field), 0.6, 0.0001, "standing wheat")
+
+
+func test_a_house_fire_burns_the_house_and_its_stores() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var h: Household = s["h"]
+	var home: Building = s["home"]
+	var key := h.owner_key()
+	w.create_items(h.stores, "grain", 20000, key, "test")
+	w.create_items(h.stores, "firewood", 10, key, "test")
+	w.create_items(h.stores, "coin", 40, key, "test")
+	w.create_items(h.stores, "knife", 1, key, "test")
+	assert_true(FireSystem.ignite(w, Vector2i(100, 100), "test"))
+	assert_true(FireSystem.is_burning(w, Vector2i(100, 100)))
+	_burn(w, 400)
+	assert_true(w.fires.is_empty(), "it burned itself out")
+	assert_true(home.burned, "the cottage is burned")
+	assert_eq(h.stores.count("grain"), 0, "the grain burned with the house")
+	assert_eq(h.stores.count("firewood"), 0)
+	assert_eq(h.stores.count("coin"), 40, "coin doesn't burn")
+	assert_eq(h.stores.count("knife"), 1, "nor metal")
+	assert_eq(int(w.ledger.totals["grain"][Ledger.DESTROYED]), 20000, "in the ledger, as destroyed")
+	assert_eq(w.ledger.verify().size(), 0, str(w.ledger.verify()))
+	assert_eq(FireSystem.flammability(w, Vector2i(101, 101)), 0.0, "a burned house doesn't burn again")
+
+
+func test_rain_puts_fires_out_and_wind_drives_them() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var east := Vector2(1, 0)
+	var calm := FireSystem.spread_chance(0.6, 1.0, Vector2i(1, 0), east, 0.0, 0.0)
+	assert_near(calm, 0.6 * FireSystem.SPREAD, 0.0001, "flammability x intensity x spread")
+	assert_near(FireSystem.spread_chance(0.6, 1.0, Vector2i(1, 0), east, 1.0, 0.0), calm * 2.0, 0.0001, "downwind: twice")
+	assert_near(FireSystem.spread_chance(0.6, 1.0, Vector2i(-1, 0), east, 1.0, 0.0), calm * 0.5, 0.0001, "upwind: half")
+	assert_near(FireSystem.spread_chance(0.6, 1.0, Vector2i(1, 0), east, 0.0, 0.8), calm * 0.2, 0.0001, "in the rain: a fifth")
+	var tile := Vector2i(90, 110)
+	FireSystem.ignite(w, tile, "test")
+	w.weather.rain_from = w.clock.tick
+	w.weather.rain_until = w.clock.tick + HOUR
+	_burn(w, 6)
+	assert_false(FireSystem.is_burning(w, tile), "the rain put it out")
+
+
+func test_burned_out_fields_and_forest_lose_their_crop_and_trees() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var field := w.plan.hamlet_field.position
+	w.crops[field] = {"plant": "wheat", "sown_day": 0, "owner": "x"}
+	FireSystem.ignite(w, field, "test")
+	_burn(w, 60)
+	assert_false(w.crops.has(field), "the wheat burned")
+	var tree := Vector2i(300, 20)
+	w.trees[tree] = {"stage": "mature", "since": -48}
+	w.deadwood[tree + Vector2i(1, 0)] = 2
+	FireSystem.burn_out(w, tree)
+	assert_false(w.trees.has(tree), "the tree burned")
+
+
+func test_a_dropped_torch_sets_the_grass_alight() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var p: Pawn = w.people[4]
+	p.tile = Vector2i(90, 110)
+	p.torch_until = w.clock.tick + 2 * HOUR
+	p.rest = 0.1
+	w.run_ticks(NeedsSystem.PERIOD_TICKS)
+	assert_true(p.asleep, "collapsed")
+	assert_false(p.has_lit_torch(w.clock.tick), "the torch fell from the hand")
+	assert_true(w.dropped_torches.has(Vector2i(90, 110)) or FireSystem.is_burning(w, Vector2i(90, 110)), "where it fell")
+	w.run_ticks(30 * FireSystem.STEP_TICKS)
+	var started := false
+	for e in w.events:
+		started = started or (e["type"] == "fire" and e["cause"] == "dropped torch")
+	assert_true(started, "within a few minutes the grass caught (25% a minute)")
+
+
+func test_setting_someone_elses_house_alight_is_arson() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var p: Pawn = w.people[5]  # Dena, of the Wood household
+	p.tile = Vector2i(101, 103)
+	assert_eq(FireSystem.set_alight(w, p, Vector2i(101, 102)), "no lit torch")
+	p.torch_until = w.clock.tick + HOUR
+	var witness: Pawn = w.people[6]
+	witness.tile = Vector2i(104, 106)
+	p.actions = [{"type": "set_alight", "tile": Vector2i(101, 102)}]
+	w.step()
+	w.step()
+	assert_eq(p.last_failure, "")
+	assert_true(FireSystem.is_burning(w, Vector2i(101, 102)), "the thatch caught")
+	var arson := 0
+	for e in w.events:
+		if e["type"] == "crime" and e["crime"] == "arson":
+			arson += 1
+			assert_true((e["witnesses"] as Array).has(witness.id), "seen by the neighbor")
+	assert_eq(arson, 1)
+
+
+func test_a_fire_lights_the_night_and_hurts_who_stands_in_it() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	w.clock.tick = 23 * HOUR
+	w.weather.moonlit_tonight = false
+	var tile := Vector2i(90, 110)
+	var dark := Light.at(w, tile + Vector2i(1, 0), w.clock.tick)
+	FireSystem.ignite(w, tile, "test")
+	assert_true(Light.at(w, tile + Vector2i(1, 0), w.clock.tick) > dark + 0.5, "a burning tile lights 4 tiles round")
+	var p: Pawn = w.people[7]
+	p.tile = tile
+	FireSystem.step(w, w.clock.tick)
+	assert_true(p.health < 100.0, "burned")
+
+
+func test_sleepers_wake_and_get_out_of_a_burning_house() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var home: Building = s["home"]
+	var p: Pawn = w.people[1]
+	p.ai_enabled = true
+	p.tile = Vector2i(104, 100)
+	p.asleep = true
+	p.actions = [{"type": "sleep", "until_rest": 95.0}]
+	p.job_kind = "sleep"
+	FireSystem.ignite(w, Vector2i(100, 100), "test")
+	for i in 600:
+		w.step()
+		if not home.contains(p.tile):
+			break
+	assert_false(p.asleep, "woken")
+	assert_false(home.contains(p.tile), "out of the house")
+	assert_true(p.alive)

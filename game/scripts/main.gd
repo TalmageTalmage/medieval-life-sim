@@ -218,6 +218,20 @@ func _describe_tile(tile: Vector2i) -> String:
 				out.append("  " + _stacks_text(h.stores))
 			out.append_array(_shop_text(h))
 			out.append_array(_plan_text(h))
+	if world.fires.has(tile):
+		var f: Dictionary = world.fires[tile]
+		out.append("BURNING (%s): intensity %.2f, about %d minutes of fuel left" % [f["kind"], float(f["intensity"]),
+			roundi(int(f["fuel"]) * FireSystem.STEP_TICKS * SimClock.GAME_SECONDS_PER_TICK / 60.0)])
+	elif world.burnt.has(tile):
+		out.append("Burned out on day %d" % (int(world.burnt[tile]) + 1))
+	else:
+		var fl := FireSystem.flammability(world, tile)
+		if fl > 0.0:
+			out.append("Would burn: %s, flammability %.1f" % [FireSystem.kind_at(world, tile), fl])
+	if world.dropped_torches.has(tile):
+		out.append("A lit torch lies here")
+	if b != null and b.burned:
+		out.append("The building is burned out")
 	if world.trees.has(tile):
 		out.append("Tree (%s)" % world.trees[tile]["stage"])
 	if world.space_at(tile) == 0 and world.map.get_terrain(tile) == Terrain.FOREST:

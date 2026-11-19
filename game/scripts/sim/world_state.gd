@@ -51,6 +51,11 @@ var crops: Dictionary = {}  # tile -> {"plant": id, "sown_day": int, "owner": St
 var fields: Dictionary = {}  # tile -> owner key of the field strip
 ## Wild animals on the map (the lord's deer): animal id -> Animal (see FaunaSystem).
 var animals: Dictionary = {}
+## Fire (see FireSystem): burning tiles -> {"kind", "intensity", "fuel", "full"}; tiles burned
+## out -> the day they did; lit torches lying on the ground -> the tick they burn out.
+var fires: Dictionary = {}
+var burnt: Dictionary = {}
+var dropped_torches: Dictionary = {}
 ## Recent happenings other systems react to (crimes, with their witnesses, now; fires and deaths
 ## later). Newest last.
 var events: Array[Dictionary] = []
@@ -99,6 +104,7 @@ func _init(seed_value: int) -> void:
 	add_system(StationSystem.new(), StationSystem.PERIOD_TICKS)
 	add_system(FloraSystem.new(), SimClock.TICKS_PER_HOUR)
 	add_system(SpoilageSystem.new(), SimClock.TICKS_PER_HOUR)
+	add_system(FireSystem.new(), FireSystem.STEP_TICKS)
 	add_system(SkillSystem.new(), SimClock.TICKS_PER_DAY)
 	add_system(OpinionSystem.new(), SimClock.TICKS_PER_DAY)
 	WeatherSystem.update(self)
@@ -409,6 +415,7 @@ func herd(def_id: String) -> Array[Animal]:
 
 
 func kill(pawn: Pawn, cause: String) -> void:
+	FireSystem.drop_torch(self, pawn)
 	pawn.alive = false
 	pawn.asleep = false
 	pawn.death_cause = cause
@@ -588,6 +595,9 @@ func get_hash_state() -> Dictionary:
 		"crops": crops,
 		"fields": fields,
 		"animals": animals_state,
+		"fires": fires,
+		"burnt": burnt,
+		"dropped_torches": dropped_torches,
 		"events": events,
 	}
 

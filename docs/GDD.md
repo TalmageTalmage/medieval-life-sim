@@ -923,7 +923,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Torches**:
   - **Lighting one**: at a lit hearth, oven or forge, with a torch you carry or one lying by the fire (or at home, in the stores). It takes a minute.
   - **Burning**: lighting a torch uses it up. It burns in the hand for 2 hours. Putting it out early wastes the rest.
-  - **Who uses them**: the player, from Phase 1b. NPCs don't light torches for now.
+  - **Who uses them**: the player, from Phase 1b, and NPCs going out in the dark (§4).
 
 ## 39. Fire
 
@@ -939,15 +939,30 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Wet grass | 0.1 |
 | Stone, slate, water | 0 |
 
-**Spread**: each tick, a burning tile has a chance to ignite each neighbor: `flammability × intensity × wind_bias × (1 − wetness)`. Fuel burns down.
+- **What else burns**: grass, meadow, pasture, a field with standing wheat and forest floor count as grass (0.6 dry, 0.1 wet: rain today, once it has begun, or yesterday); a tree burns as long as a building. A building burns by its roof or walls, whichever burns better, so every thatched building burns at 0.9 (stone walls or not), and the manor (slate and stone) not at all. Grain lying in the open counts as grain sacks; grain kept indoors burns with the building. Dirt yards, roads, the square and ploughed fields don't burn, nor a tile that burned out in the last 4 days.
+
+**Spread**: every fire step (36 in-game seconds), a burning tile has a chance to ignite each of its 8 neighbors: `flammability × intensity × wind_bias × (1 − wetness) × 0.06` (×0.7 diagonally). Fuel burns down.
+- **Intensity**: a tile catches at 0.3 and grows by 0.15 a step to 1; with a quarter of its fuel left it dies down (×0.8 a step).
+- **Fuel**: thatch 40 minutes, straw 10, grain 30, a tree 60, grass 5.
+- **Wind**: the bias is 1 + its strength straight downwind and 1 − half its strength straight upwind.
+- **Rain**: wetness is 0.8 while it rains, and rain lowers every burning tile's intensity by 0.25 a step, more than a fire grows, so rain puts fires out.
+
+**Burned out**:
+- **Goods**: everything on the tile burns (on the ground, in the piles of stations there, and a household's stores kept there), except coin and metal (iron bars, axes, sickles, knives).
+- **Land**: its crop, tree and deadwood are gone.
+- **Buildings**: once 60% of a building's tiles have burned out it is burned; it stays so until Phase 3. A fire put out with more than half its fuel left can burn again.
+- **People**: anyone on a burning tile loses 3 × intensity health a step, and dies of it at 0.
+- **The light**: a burning tile lights 4 tiles round (§38).
 
 **Ways a fire starts**:
-- **Deliberate**: *set alight* with a torch.
-- **Dropped torch**: 25% chance per in-game minute.
-- **Hearth, oven and forge sparks**: 0.02% per hour for each lit one, ×3 in a dry spell and ×1–2 with wind.
-- **Lightning**: summer storms come 10% of days, with 0–2 strikes each.
+- **Deliberate**: *set alight* with a lit torch (3 seconds, next to the tile). Setting someone else's building or field alight is **arson**, recorded with its witnesses.
+- **Dropped torch**: a lit torch whose carrier collapses or dies falls where they stand and sets the tile alight with a 25% chance each in-game minute until it burns out.
+- **Hearth, oven and forge sparks**: 0.02% per hour for each lit one, ×3 in a dry spell and ×(1 + wind strength). The spark sets the station's tile alight.
+- **Lightning**: summer storms come 10% of days, with 0–2 strikes each. A strike hits a random tile of the map and sets it alight with a chance of its flammability × (1 − wetness).
 
-**Response**: NPCs raise the alarm, flee, or form **bucket lines**. Each bucket lowers a tile's intensity by 0.25.
+**Keeping clear** (until the alarm and bucket lines, 6e2): anyone on or beside a burning tile, or inside a burning building, gets out at once, even from bed. A household whose home is burning keeps away from it until it's out.
+
+**Response** (step 6e2): NPCs raise the alarm, flee, or form **bucket lines**. Each bucket lowers a tile's intensity by 0.25.
 
 **Losses**: destroyed items are recorded in the ledger with the cause "fire".
 

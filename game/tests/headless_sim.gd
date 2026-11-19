@@ -33,6 +33,8 @@ func _initialize() -> void:
 	var deaths := PackedStringArray()
 	var dead := {}
 	var alms := {}  # household role -> grams given
+	var fire_starts := {}  # cause -> count
+	var burned_buildings := PackedStringArray()
 	var rows := PackedStringArray(["day,date,end_tick,hash,sim_ms,ticks_per_sec,modified_tiles,chunks_generated,ledger_problems"])
 	var started := Time.get_ticks_usec()
 	for d in days:
@@ -57,6 +59,15 @@ func _initialize() -> void:
 		if not world.people.is_empty():
 			print("      " + _village_line(world))
 			for e in world.events:
+				if int(e["tick"]) < day * SimClock.TICKS_PER_DAY:
+					continue
+				if e["type"] == "fire":
+					fire_starts[e["cause"]] = int(fire_starts.get(e["cause"], 0)) + 1
+					print("      FIRE: %s at %s (%s)" % [e["cause"], e["tile"], e["kind"]])
+				elif e["type"] == "burned":
+					var b: Building = world.buildings[int(e["building"])]
+					var owner: Household = world.households.get(b.household_id)
+					burned_buildings.append("day %d the %s%s" % [day + 1, b.def_id, (" of the " + owner.name + "s") if owner != null else ""])
 				if e["type"] == "alms" and int(e["tick"]) >= (day * SimClock.TICKS_PER_DAY):
 					var role := (world.households[int(e["household"])] as Household).role
 					alms[role] = int(alms.get(role, 0)) + int(e["grain_g"])
@@ -89,6 +100,7 @@ func _initialize() -> void:
 		print("Alms of the lord's grain: %s" % ("none" if given.is_empty() else ", ".join(given)))
 		print("Dark: %d rounds of work begun in the dark, %d torches lit" % [int(worlds[0].stats.get("dark_work_rounds", 0)),
 			int(worlds[0].stats.get("torches_lit", 0))])
+		print("Fire: %s" % _fire_summary(worlds[0], fire_starts, burned_buildings))
 
 	if csv_path != "":
 		var file := FileAccess.open(csv_path, FileAccess.WRITE)
@@ -116,6 +128,37 @@ func _make_world(seed_value: int, churn: bool, empty: bool) -> WorldState:
 	if churn:
 		world.add_system(TileChurnSystem.new(), SimClock.TICKS_PER_HOUR)
 	return world
+
+
+## Fires started (by cause), tiles that caught and burned out, buildings burned, goods lost and
+## people killed by fire.
+func _fire_summary(world: WorldState, starts: Dictionary, burned: PackedStringArray) -> String:
+	if starts.is_empty():
+		return "none"
+	var parts := PackedStringArray()
+	parts.append("started: %s" % _top(starts, 6))
+	parts.append("%d tiles caught, %d burned out" % [int(world.stats.get("tiles_caught", 0)), int(world.stats.get("tiles_burned", 0))])
+	if not burned.is_empty():
+		parts.append("burned: " + ", ".join(burned))
+	var lost := {}
+	for entry in world.ledger.history:
+		var flows: Dictionary = entry["flows"]
+		for key in flows:
+			var bits := str(key).split("|")
+			if bits[1] == Ledger.DESTROYED and bits[2] == FireSystem.CAUSE:
+				lost[bits[0]] = int(lost.get(bits[0], 0)) + int(flows[key])
+	if not lost.is_empty():
+		var goods := PackedStringArray()
+		for item_id in lost:
+			goods.append("%s %s" % [world.content.item(str(item_id)).format_quantity(int(lost[item_id])), item_id])
+		parts.append("goods lost: " + ", ".join(goods))
+	var killed := 0
+	for pawn_id in world.people_ids():
+		if (world.people[pawn_id] as Pawn).death_cause == "fire":
+			killed += 1
+	if killed > 0:
+		parts.append("%d killed by fire" % killed)
+	return "; ".join(parts)
 
 
 ## The herd at the end, and the kills and births so far (the last 500 events).
