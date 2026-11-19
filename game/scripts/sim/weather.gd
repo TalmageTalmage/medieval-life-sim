@@ -14,6 +14,8 @@ extends RefCounted
 ##   Dry spell: the third rainless day in a row and every one after it.
 ##   Wind: a direction and a strength (0-1), drawn each day, for fire (step 6e).
 ##   Moon: each night is moonlit or moonless.
+##   Dev drought (the console's `drought`): until drought_until, each day's weather is drawn
+##     as usual and then has its rain taken away, so wind and moon go on as they would have.
 
 const DAYLIGHT_HOURS := [12.0, 15.0, 12.0, 9.0]
 const DAY_TEMP_C := [12.0, 22.0, 12.0, 0.0]
@@ -63,6 +65,8 @@ var moonlit_tonight: bool = false
 var moonlit_last_night: bool = false
 ## Rainless days in a row, today included (0 on a rainy day).
 var dry_days: int = 0
+## Days before this one have no rain (a dev drought; 0 = none).
+var drought_until: int = 0
 
 
 # --- The calendar -------------------------------------------------------------------
@@ -180,6 +184,8 @@ func describe(tick: int) -> String:
 			(rain_until - start) / SimClock.TICKS_PER_HOUR, " (now)" if is_raining(tick) else ""])
 	else:
 		parts.append("dry day %d%s" % [dry_days, " (dry spell)" if is_dry_spell() else ""])
+	if day < drought_until:
+		parts.append("dev drought: no rain before day %d" % (drought_until + 1))
 	if not strikes.is_empty():
 		parts.append("%d lightning" % strikes.size())
 	parts.append("wind %s %.1f" % [wind_name(), wind_strength])
@@ -191,6 +197,27 @@ func describe(tick: int) -> String:
 
 
 # --- Drawing a day ------------------------------------------------------------------
+
+## A dev drought from now for `days` days (today's included): any rain left today stops,
+## and the dry spell starts at once. 0 days ends a drought from tomorrow.
+func start_drought(tick: int, days: int) -> void:
+	var today := tick / SimClock.TICKS_PER_DAY
+	drought_until = today + days if days > 0 else 0
+	if days <= 0:
+		return
+	if rain_until > tick:
+		rain_until = maxi(rain_from, tick)
+		if rain_from >= rain_until:
+			rain_from = 0
+			rain_until = 0
+	storm = storm and rain_until > 0
+	var kept: Array[int] = []
+	for t in strikes:
+		if t < tick:
+			kept.append(t)
+	strikes = kept
+	dry_days = maxi(dry_days, DRY_SPELL_DAYS)
+
 
 ## Draws the weather for the day `day_index` from `rng` (WeatherSystem's stream).
 func draw_day(day_index: int, rng: RandomNumberGenerator) -> void:
@@ -209,6 +236,12 @@ func draw_day(day_index: int, rng: RandomNumberGenerator) -> void:
 			for i in rng.randi_range(0, MAX_STRIKES):
 				strikes.append(rng.randi_range(rain_from, rain_until - 1))
 			strikes.sort()
+	if day_index < drought_until:
+		rains = false
+		storm = false
+		rain_from = 0
+		rain_until = 0
+		strikes = []
 	dry_days = 0 if rains else dry_days + 1
 	wind_from = rng.randi_range(0, WIND_NAMES.size() - 1)
 	wind_strength = rng.randf()
@@ -224,7 +257,7 @@ static func _hour(tick: int) -> float:
 func get_state() -> Dictionary:
 	return {"day": day, "rain_from": rain_from, "rain_until": rain_until, "storm": storm, "strikes": strikes,
 		"wind_from": wind_from, "wind_strength": wind_strength, "moonlit_tonight": moonlit_tonight,
-		"moonlit_last_night": moonlit_last_night, "dry_days": dry_days}
+		"moonlit_last_night": moonlit_last_night, "dry_days": dry_days, "drought_until": drought_until}
 
 
 func set_state(state: Dictionary) -> void:
@@ -240,3 +273,4 @@ func set_state(state: Dictionary) -> void:
 	moonlit_tonight = bool(state["moonlit_tonight"])
 	moonlit_last_night = bool(state["moonlit_last_night"])
 	dry_days = int(state["dry_days"])
+	drought_until = int(state.get("drought_until", 0))

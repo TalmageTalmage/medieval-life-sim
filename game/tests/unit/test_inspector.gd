@@ -125,3 +125,35 @@ func test_what_a_tile_holds_most_specific_first() -> void:
 	assert_eq(Inspector.area_of(world, "pawn:%d" % p.id), Rect2i(h.home_tile, Vector2i.ONE))
 	assert_eq(Inspector.area_of(world, "building:%d" % world.building_at(h.home_tile).id), world.building_at(h.home_tile).rect)
 	assert_eq(Inspector.targets_at(world, Vector2i(-5, -5)), PackedStringArray(), "off the map, nothing")
+
+
+func test_durable_goods_remember_where_they_came_from() -> void:
+	# D23: tools, clothing and weapons keep their maker; bulk goods leave it to the ledger.
+	var world := _village(6)
+	var smith: Pawn = null
+	for pawn_id in world.people_ids():
+		var p: Pawn = world.people[pawn_id]
+		if (world.households[p.household_id] as Household).role == "smith":
+			smith = p
+			break
+	var tunic: ItemStack = null
+	for stack in smith.inventory.stacks:
+		if stack.item_id == "tunic":
+			tunic = stack
+	assert_eq(tunic.made["cause"], "worldgen", "starting clothes come from the starting stock")
+	assert_true(Inspector.made_text(world, tunic).contains("starting stock"))
+	world.run_ticks(SimClock.TICKS_PER_DAY)
+	var forge := world.stations_of("forge")[0]
+	var made := world.create_items(forge.pile, "knife", 1, smith.owner_key(), "recipe:forge_knives", ItemStack.Quality.GOOD,
+		smith, forge.tile)
+	var knife: ItemStack = made[0]
+	assert_eq(knife.made, {"cause": "recipe:forge_knives", "day": 1, "by": smith.id, "at": forge.tile})
+	var text := Inspector.made_text(world, knife)
+	assert_true(text.contains("[url=pawn:%d]" % smith.id) and text.contains("[url=station:%d]" % forge.id) and text.contains("day 2"), text)
+	var grain := world.create_items(forge.pile, "grain", 1000, smith.owner_key(), "test")[0]
+	assert_eq(grain.made, {}, "bulk goods keep no record of their own")
+	assert_true(Inspector.made_text(world, grain).contains("[url=item:grain]"))
+	# The record is saved with the stack.
+	var copy := ItemStack.from_state(knife.get_state())
+	assert_eq(copy.made, knife.made)
+	assert_false(grain.get_state().has("made"), "and bulk stacks save as before")

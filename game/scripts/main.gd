@@ -13,6 +13,7 @@ extends Node
 ##   --watch=Name         follow one person (by given name) and show what they're doing; F3 toggles following
 ##   --hover=x,y          describe this tile as if the mouse were over it (for screenshots)
 ##   --inspect=what       open the inspector on a tile ("x,y") or a reference ("pawn:12", "item:grain"...)
+##   --console=a;b        run console commands at the start (e.g. "advance 2h;fire 40,110"), in order
 ##   --continue           go on with the seed's saved world instead of starting a new one
 ##                        (--advance-hours then runs it on from there)
 ##   --no-save            don't write the autosave (screenshot runs and --empty never do)
@@ -36,6 +37,7 @@ var objects: ObjectsLayer
 var camera: FreeCamera
 var hud: DevHud
 var inspector: InspectorPanel
+var console: ConsolePanel
 ## Darkens the map by the sky light; the firelight layer brightens what fires and torches light.
 var sky_tint: CanvasModulate
 var firelight: LightLayer
@@ -165,6 +167,14 @@ func _ready() -> void:
 	add_child(inspector)
 	inspector.setup(world)
 	inspector.follow_requested.connect(_follow)
+	console = ConsolePanel.new()
+	add_child(console)
+	console.command_entered.connect(_run_command)
+	for line in str(_args.get("console", "")).split(";", false):
+		if not console.is_open():
+			console.toggle()
+		console.say("> " + line)
+		_run_command(line)
 	var inspect := str(_args.get("inspect", ""))
 	if inspect.contains(":"):
 		inspector.open(inspect)
@@ -192,6 +202,7 @@ func _process(delta: float) -> void:
 	_hover_tile = Vector2i(roundi(mouse_tile.x), roundi(mouse_tile.y))
 	overlays.hover_tile = _hover_tile
 	overlays.selected_area = inspector.selected_area()
+	camera.keys_enabled = not console.is_open()
 	sky_tint.color = sky_color(world.weather.sky_light(world.clock.tick))
 	hud.set_status(_status_text())
 	_frames += 1
@@ -244,6 +255,26 @@ func _unhandled_input(event: InputEvent) -> void:
 				runner.set_speed_index(key - KEY_1)
 			elif key == KEY_F3:
 				following = not following
+
+
+## Runs a console command and does what it asks of the view.
+func _run_command(line: String) -> void:
+	var result := DevConsole.run(world, line, {"selected": inspector.ref, "camera": camera.focus_tile})
+	console.say(str(result["text"]), bool(result["ok"]))
+	var ui: Dictionary = result["ui"]
+	if ui.has("look"):
+		following = false
+		camera.focus_tile = Vector2(ui["look"])
+	if ui.has("inspect"):
+		inspector.open(str(ui["inspect"]))
+	if ui.has("follow"):
+		_follow(int(ui["follow"]))
+	if ui.has("speed"):
+		runner.set_speed_index(int(ui["speed"]))
+		runner.paused = false
+	if ui.has("pause"):
+		runner.paused = not runner.paused
+		console.say("Paused" if runner.paused else "Running")
 
 
 ## Follows a person with the camera (the inspector's "follow" link).
@@ -309,7 +340,9 @@ func _status_text() -> String:
 	if not world.daily_hashes.is_empty():
 		last_hash = StateHash.short(world.daily_hashes[world.daily_hashes.size() - 1])
 	var ledger_text := "clean" if world.ledger_problems.is_empty() else "%d problems" % world.ledger_problems.size()
-	lines.append("Last daily hash: %s    Ledger: %s" % [last_hash, ledger_text])
+	var dev_commands := int(world.stats.get("dev_commands", 0))
+	lines.append("Last daily hash: %s    Ledger: %s%s" % [last_hash, ledger_text,
+		"    changed by %d console command%s" % [dev_commands, "" if dev_commands == 1 else "s"] if dev_commands > 0 else ""])
 	var save_text := "autosave every %d min and on quit" % int(SaveManager.AUTOSAVE_SECONDS / 60.0) if _saving else "autosave off"
 	if not _snapshot_label.is_empty():
 		save_text += "    snapshot: %s" % _snapshot_label

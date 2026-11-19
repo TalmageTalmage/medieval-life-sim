@@ -7,10 +7,7 @@ Design calls waiting on the designer, and the ones already made.
 Each open question lists its options with the recommended one first. Values marked **starting value** are in the game now and stay until you decide.
 
 ## Open
-- **D23. An item's production history** (GDD pillar 1: "every item has a production history"; the PLAN's inspector shows it). The inspector (8a) shows each item *type's* history from the ledger: where all of it is now, and what was made, used and lost, by cause, today and over the last 7 days. It can't say where *this* loaf or *this* axe came from, or who made it.
-  - **a (recommended) Durable goods keep their maker**: tools, clothing and weapons (stacks of one that never merge) record who made them, where and on which day, or "the starting stock". Bulk goods (grain, bread, firewood) keep only the ledger's history by type. Cheap, and it covers the things that matter one by one: a smith's work, a stolen tabard (GDD §1).
-  - **b Every stack keeps its sources**: made (recipe, household, place, day), grown, hunted, felled or the starting stores; when stacks merge, the record keeps the few largest sources with their shares ("grain: 70% the Croft harvest day 12, 30% the starting stores"). The fullest answer, saved and hashed, at a small cost on every make, merge and split.
-  - **c The ledger only**, as now: no record per stack.
+None.
 
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).
@@ -35,6 +32,7 @@ Each open question lists its options with the recommended one first. Values mark
 - **D20. The save in the dev game** (2026-11-19): a, the dev game autosaves on quit and every 10 real minutes to one slot per seed and continues it only with `--continue`; a plain start makes a new world. Dev snapshots: F5 takes one, F9 goes back to it. The full no-reload rule comes with 1b's menu.
 - **D21. Where a household's stores are** (2026-11-19): a, they stay one store at the home until Phase 2 brings bulk and containers.
 - **D22. Town households without their winter fuel** (2026-11-19): a, left for the 1c balance pass, with the winter check (seed kept and winter fuel in, at the start of each winter) as its measure. Step 7 ends here.
+- **D23. An item's production history** (2026-11-19): a, durable goods (tools, clothing, weapons) keep who made them, where and on which day, or "the starting stock"; bulk goods keep only the ledger's history by item.
 - **Phase 1 balance pass** (before 2026-11-18): one clearing price at dawn; households never sell below cost; the forest regrows; hearths are banked at night; 5 bundles of firewood a log; comforts split 40/40/20; non-farm households eat about half bread.
 - **Tried and reverted in 6b**: the carter not trading bread (it starved the town of bread); a 3x spoilage cut, and selling stale goods below cost (no less waste, no better survival).
 - **Earlier, wider decisions**: see "Decisions so far" in PLAN.md.

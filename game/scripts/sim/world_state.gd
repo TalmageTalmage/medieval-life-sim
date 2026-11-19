@@ -442,8 +442,10 @@ func kill(pawn: Pawn, cause: String) -> void:
 ## Creates items from nothing (worldgen, a recipe's output, a harvest, a dev spawn) into
 ## an inventory. Items with durability come as separate stacks of one, at full durability.
 ## Returns the stacks they ended up in.
+## Durable items (stacks of one) remember where they came from (D23): the cause, the day,
+## who made them (`maker`, if anyone) and where (`at`).
 func create_items(inventory: Inventory, item_id: String, qty: int, owner: String, cause: String,
-		quality: int = ItemStack.NO_QUALITY) -> Array[ItemStack]:
+		quality: int = ItemStack.NO_QUALITY, maker: Pawn = null, at: Vector2i = Vector2i(-1, -1)) -> Array[ItemStack]:
 	var out: Array[ItemStack] = []
 	var d := content.item(item_id)
 	if d == null or qty <= 0:
@@ -457,6 +459,8 @@ func create_items(inventory: Inventory, item_id: String, qty: int, owner: String
 			var s := ItemStack.new(ids.next("stack"), item_id, 1, owner, quality)
 			s.durability = d.max_durability
 			s.max_durability = d.max_durability
+			s.made = {"cause": cause, "day": clock.day_index(), "by": maker.id if maker != null else 0,
+				"at": at if at.x >= 0 or maker == null else maker.tile}
 			out.append(inventory.add(s))
 	return out
 

@@ -588,6 +588,8 @@ Last year's harvest is in store, and the fields are ploughed but not yet sown.
 ## 28. Items
 Values are in farthings (4f = 1d) and are base reference prices. Retail is about 1.25×. Spoilage times are at normal temperature; winter and granaries each halve the rate.
 
+- **Where things came from** (D23): every tool, piece of clothing and weapon remembers who made it, where and on which day, or that it came from the starting stock. Bulk goods (grain, bread, firewood...) have no record of their own; their history is the ledger's, by item: how much was made, used and lost, and why.
+
 | Item | Weight kg | Base value | Bulk lot | Spoils after | Source | Uses |
 |---|---|---|---|---|---|---|
 | Log | 40 | 0.5f | 2 | — | felling | firewood, planks, charcoal |

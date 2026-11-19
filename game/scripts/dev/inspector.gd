@@ -706,6 +706,28 @@ static func _stack(world: WorldState, found: Dictionary, lines: PackedStringArra
 		parts.append("%d%% fresh" % roundi((1.0 - stack.spoilage) * 100.0))
 	parts.append("worth %.1ff" % (world.price_of(d.id) * stack.quantity))
 	lines.append("  " + ", ".join(parts))
+	lines.append("  " + made_text(world, stack))
+
+
+## Where a stack came from: a durable item's own record (D23), or for bulk goods a pointer to
+## the item's history in the ledger.
+static func made_text(world: WorldState, stack: ItemStack) -> String:
+	if stack.made.is_empty():
+		return "Bulk goods keep no record of their own: see %s for where it's made and used" % link(world, "item:" + stack.item_id,
+			world.content.item(stack.item_id).display_name.to_lower())
+	var cause := str(stack.made.get("cause", ""))
+	if cause == "worldgen":
+		return "Made: before the world began (the starting stock)"
+	var parts := PackedStringArray(["Made: %s" % esc(cause.trim_prefix("recipe:").replace("_", " "))])
+	var maker: Pawn = world.people.get(int(stack.made.get("by", 0)))
+	if maker != null:
+		parts.append("by " + link(world, "pawn:%d" % maker.id))
+	var at: Vector2i = stack.made.get("at", Vector2i(-1, -1))
+	if at.x >= 0:
+		var s := world.station_at(at)
+		parts.append("at " + (link(world, "station:%d" % s.id) if s != null else _tile_link(at)))
+	parts.append("on day %d" % (int(stack.made.get("day", 0)) + 1))
+	return " ".join(parts)
 
 
 # --- Helpers ------------------------------------------------------------------------------

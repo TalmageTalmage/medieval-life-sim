@@ -561,7 +561,7 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 			# At the lord's mill or oven, the tenant baker keeps his fee in kind.
 			var fee := Services.tenant_fee(world, p, station, r.id, qty)
 			if not fee.is_empty():
-				world.create_items(station.pile, item_id, int(fee[1]), str(fee[0]), cause, q)
+				world.create_items(station.pile, item_id, int(fee[1]), str(fee[0]), cause, q, p, station.tile)
 				qty -= int(fee[1])
 			_put_output(world, p, station, item_id, qty, owner, cause, q)
 	_apply_effect(world, p, a, r, site, day)
@@ -574,18 +574,18 @@ static func _put_output(world: WorldState, p: Pawn, station: Station, item_id: S
 		# Work at a station in your own home (hearth, table) goes straight into the household's stores.
 		var h: Household = world.households.get(p.household_id)
 		if h != null and station.household_id == h.id and h.is_at_home(station.tile) and owner == h.owner_key():
-			world.create_items(h.stores, item_id, qty, owner, cause, quality)
+			world.create_items(h.stores, item_id, qty, owner, cause, quality, p, station.tile)
 		else:
-			world.create_items(station.pile, item_id, qty, owner, cause, quality)
+			world.create_items(station.pile, item_id, qty, owner, cause, quality, p, station.tile)
 		return
 	var d := world.content.item(item_id)
 	var unit := d.weight_kg(1)
 	var room := p.carry_capacity_kg(world.content) - p.carried_kg(world.content)
 	var carry := clampi(floori(room / unit + 0.000001) if unit > 0.0 else qty, 0, qty)
 	if carry > 0:
-		world.create_items(p.inventory, item_id, carry, owner, cause, quality)
+		world.create_items(p.inventory, item_id, carry, owner, cause, quality, p)
 	if qty - carry > 0:
-		world.create_items(world.ground_at(p.tile, true), item_id, qty - carry, owner, cause, quality)
+		world.create_items(world.ground_at(p.tile, true), item_id, qty - carry, owner, cause, quality, p)
 
 
 static func _apply_effect(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, site: Vector2i, day: int) -> void:
