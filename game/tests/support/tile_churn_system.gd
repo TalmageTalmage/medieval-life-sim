@@ -22,3 +22,7 @@ func run(world: WorldState, _tick: int) -> void:
 
 func get_state() -> Dictionary:
 	return {"runs": runs}
+
+
+func set_state(state: Dictionary) -> void:
+	runs = int(state["runs"])

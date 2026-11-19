@@ -15,9 +15,11 @@ extends SceneTree
 ## Exit code 1 if the ledger finds unexplained changes, the twin worlds diverge or a reload
 ## doesn't give back the same state.
 
-const RELOAD_PATH := "user://headless_reload.save"
-
 const TileChurnSystem := preload("res://tests/support/tile_churn_system.gd")
+
+## The --reload save file: one per run (seed and process), removed at the end, so runs side
+## by side don't load each other's worlds.
+var _reload_path := ""
 
 
 func _initialize() -> void:
@@ -29,6 +31,7 @@ func _initialize() -> void:
 	var empty := args.has("empty")
 	var csv_path := str(args.get("csv", ""))
 	var reload := args.has("reload")
+	_reload_path = "user://headless_reload-%d-%d%s" % [seed_value, OS.get_process_id(), SaveManager.EXTENSION]
 
 	var worlds: Array[WorldState] = [_make_world(seed_value, churn, empty)]
 	if twin:
@@ -51,7 +54,7 @@ func _initialize() -> void:
 		var reload_note := ""
 		if reload:
 			worlds[0].run_ticks(ticks / 2)
-			var reloaded := _reload(worlds[0], failures)
+			var reloaded := _reload(worlds[0], churn, failures)
 			reload_note = "  " + str(reloaded["note"])
 			worlds[0] = reloaded["world"]
 			worlds[0].run_ticks(ticks - ticks / 2)
@@ -135,6 +138,9 @@ func _initialize() -> void:
 			file.close()
 			print("CSV written: %s" % csv_path)
 
+	if reload:
+		DirAccess.remove_absolute(_reload_path)
+		DirAccess.remove_absolute(_reload_path + SaveManager.TEMP_SUFFIX)
 	var seconds := (Time.get_ticks_usec() - started) / 1000000.0
 	if failures.is_empty():
 		print("PASS: %d days in %.1f s. Ledger clean%s." % [days, seconds, ", twin hashes identical" if twin else ""])
@@ -146,25 +152,29 @@ func _initialize() -> void:
 
 
 ## Saves the world to a file and loads it back: {"world": the loaded world (or the same one if
-## loading failed), "note": the save's size and time}. A loaded world must hash the same and
-## save to the same bytes.
-func _reload(world: WorldState, failures: PackedStringArray) -> Dictionary:
+## loading failed), "note": the save's size and time}. A loaded world must hash the same, save
+## to the same bytes and load without warnings. With --churn the loaded world gets the churn
+## system back before its state goes in.
+func _reload(world: WorldState, churn: bool, failures: PackedStringArray) -> Dictionary:
 	var when := "%s %s" % [world.clock.date_string(), world.clock.time_string()]
 	var t0 := Time.get_ticks_usec()
-	var error := SaveManager.save_world(world, RELOAD_PATH)
+	var error := SaveManager.save_world(world, _reload_path)
 	var save_ms := (Time.get_ticks_usec() - t0) / 1000.0
 	if error != OK:
 		failures.append("%s: saving failed (error %d)" % [when, error])
 		return {"world": world, "note": "SAVE FAILED"}
-	var size_kb := FileAccess.get_file_as_bytes(RELOAD_PATH).size() / 1024.0
+	var size_kb := FileAccess.get_file_as_bytes(_reload_path).size() / 1024.0
 	t0 = Time.get_ticks_usec()
-	var result := SaveManager.load_world(RELOAD_PATH)
+	var result := SaveManager.load_world(_reload_path, _add_churn if churn else Callable())
 	var load_ms := (Time.get_ticks_usec() - t0) / 1000.0
 	if result["world"] == null:
 		failures.append("%s: loading failed: %s" % [when, result["error"]])
 		return {"world": world, "note": "LOAD FAILED"}
 	var loaded: WorldState = result["world"]
 	var note := "save %.0f KB, %.0f ms, load %.0f ms" % [size_kb, save_ms, load_ms]
+	for warning in result["warnings"]:
+		failures.append("%s: loading warned: %s" % [when, warning])
+		note += "  LOAD WARNING"
 	if loaded.compute_hash() != world.compute_hash():
 		failures.append("%s: the loaded world hashes differently" % when)
 		note += "  RELOAD MISMATCH"
@@ -179,8 +189,12 @@ func _make_world(seed_value: int, churn: bool, empty: bool) -> WorldState:
 	if not empty:
 		StartingPeople.populate(world, StartingVillage.build(world))
 	if churn:
-		world.add_system(TileChurnSystem.new(), SimClock.TICKS_PER_HOUR)
+		_add_churn(world)
 	return world
+
+
+func _add_churn(world: WorldState) -> void:
+	world.add_system(TileChurnSystem.new(), SimClock.TICKS_PER_HOUR)
 
 
 ## Fires started (by cause), tiles that caught and burned out, the alarms and bucket lines,

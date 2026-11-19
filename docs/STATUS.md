@@ -3,8 +3,8 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-19)
-- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is under way: step 7 is done: 7a (saving and loading), 7b (the save in the game, dev snapshots) and 7c (the starting state checked; the winter check). Step 8 (the inspector, console, overlays and economy dashboard) is next.
-- **Tests**: 250 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
+- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is done: 7a (saving and loading), 7b (the save in the game, dev snapshots) and 7c (the starting state checked; the winter check). Step 8 (the inspector, console, overlays and economy dashboard) is next.
+- **Tests**: 254 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
 - **Balance** (60 days, seeds 1–8, `tests/headless_sim.gd`): 240 of 288 alive with fires, 248 with fires off. How it got there: 6d 116 → part 1 142 → part 2 144 → 2b 181 → 2c 210 → 2d 194 → 2e 212 → 2f 239 → part 3 248 → 6e1 (fire, no firefighting) 132 → 6e2 240. Runs swing by ±30 between builds, so compare totals over 8 seeds.
 - **Left for the 1c balance pass**: town households without their winter fuel at the start of winter (D22; the winter check in the survey is the measure); the first deaths are broke producers (smiths, bakers, town farm households, around days 33–45) while coin pools at the inn and the carter; town firewood sits at its 1.00f cap on every seed; the woodward's cottage burns most often and takes 190–350 firewood with it.
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage and coin in one report. Run it before and after any change that touches food, prices or work.
@@ -19,6 +19,16 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### Review fixes (PR #6)
+- **The save file**: Godot's compressed files write out only when closed, and close() reports nothing, so a full disk could leave a cut-short save that then replaced the good one. Saves now go through `SaveManager._pack`: a 4-byte mark, the data's size and its compressed size, then the zstd data, written to the temporary file and read back byte for byte before it's moved into place. A file cut short won't load ("not a whole save"); a save that can't be written leaves the old one as it was. (Reading back through Godot's compressed reader was tried first: a cut file still decoded, sometimes from stale memory.)
+- **A save `--continue` can't load is kept**: the game starts a new world with the autosave off (through F9 too), instead of writing the new world over it.
+- **The map fingerprint**: the header holds a hash of the map generation (the plan's stream, forest edge, road and sites, and the generated ground of 6 chunks); a save from different map code loads with a warning, as D19 does for content.
+- **Missing content refuses the load**: a save holding an item, workstation, building, animal or recipe the content no longer has won't load, and the message names what's missing (`WorldState.missing_content`), instead of failing on null later.
+- **Systems**: `from_save_state` takes a `setup` callable for systems beyond the game's own (the headless sim's tile churn), and the load warns about a saved system the world doesn't run or one the save has nothing for. TileChurnSystem got its `set_state`; `--churn --reload` now runs clean.
+- **The game**: the HUD keeps a Loading line for a failed or warning load (the success note used to overwrite it); F9 loads the snapshot before reloading the scene, so a bad snapshot leaves the world running; quitting right after F9 saves the snapshot's world; F9 keeps the pause as it was; `--advance-hours` works with `--continue`.
+- **Tools**: each `--reload` run uses its own file (seed and process id) and removes it; the survey's "ready each winter" column moved to the end of the table.
+- **Tests** (`test_save.gd`, 4 more): a cut-short file and an unwritable save; the churn system through `setup`, and the warning without it; the map warning; the refusal of unknown content.
 
 ### 7c: the starting state
 - **Starting state checked against GDD §26** (`test_village.gd`): every holder's goods row by row (before the people arrive: their first plans can already strike deals), the lord's grain, working fund and coffer, the seed for every field tile, the buckets; day 1 is 06:00 in spring with the fields ploughed and unsown; last year's grain and smoked venison aged through the winter; everyone dressed, every household with its trade's tools; the food check.

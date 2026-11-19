@@ -36,14 +36,15 @@ func _initialize() -> void:
 
 	print("")
 	print("Summary (%d days)" % days)
-	print("  seed  alive  first death  hamlet grain  town grain  town bread  ready each winter  ledger")
+	# The winter marks go last: their width grows with the number of winters run.
+	print("  seed  alive  first death  hamlet grain  town grain  town bread  ledger    ready each winter")
 	var failed := false
 	for r in results:
 		var first: String = "-" if (r["deaths"] as Array).is_empty() else "day %d" % int(r["deaths"][0]["day"])
-		print("  %4d  %2d/%2d  %-11s  %-12s  %-10s  %-10s  %-17s  %s" % [r["seed"], r["alive"], r["people"], first,
+		print("  %4d  %2d/%2d  %-11s  %-12s  %-10s  %-10s  %-8s  %s" % [r["seed"], r["alive"], r["people"], first,
 			_range_text(r["prices"], "hamlet", "grain"), _range_text(r["prices"], "hale_market", "grain"),
-			_range_text(r["prices"], "hale_market", "bread"), " ".join(r["winter_marks"]),
-			"clean" if (r["ledger"] as Array).is_empty() else "PROBLEMS"])
+			_range_text(r["prices"], "hale_market", "bread"), "clean" if (r["ledger"] as Array).is_empty() else "PROBLEMS",
+			" ".join(r["winter_marks"])])
 		if not (r["ledger"] as Array).is_empty():
 			failed = true
 	var alive_total := 0
