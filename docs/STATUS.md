@@ -3,7 +3,7 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-19)
-- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is under way: 7a (saving and loading) is done; 7b (the save in the game, dev snapshots; D20) is next, then 7c (the starting state; D21: stores stay as they are).
+- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is under way: 7a (saving and loading) and 7b (the save in the game, dev snapshots) are done; 7c (the starting state; D21: stores stay as they are) is next.
 - **Tests**: 248 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
 - **Balance** (60 days, seeds 1–8, `tests/headless_sim.gd`): 240 of 288 alive with fires, 248 with fires off. How it got there: 6d 116 → part 1 142 → part 2 144 → 2b 181 → 2c 210 → 2d 194 → 2e 212 → 2f 239 → part 3 248 → 6e1 (fire, no firefighting) 132 → 6e2 240. Runs swing by ±30 between builds, so compare totals over 8 seeds.
 - **Left for the 1c balance pass**: the first deaths are broke producers (smiths, bakers, town farm households, around days 33–45) while coin pools at the inn and the carter; town firewood sits at its 1.00f cap on every seed; the woodward's cottage burns most often and takes 190–350 firewood with it.
@@ -19,6 +19,13 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 7b: the save in the game and dev snapshots (D20)
+- **Autosave** (`main.gd`): the world goes to its seed's slot (`SaveManager.slot_path`: `user://saves/world-<seed>/autosave.save`) when the game quits, however it quits, and every 10 real minutes (`SaveManager.AUTOSAVE_SECONDS`), unless nothing has happened since the last save. Off for screenshot runs, `--empty` and `--no-save`.
+- **`--continue`** goes on with the slot's world; a plain start makes a new world, which replaces the slot at its first autosave. A save that can't be loaded starts a new world and says why on the HUD.
+- **Dev snapshots**: F5 keeps the world's save in memory; F9 reloads the scene around it, keeping the camera, zoom and pause.
+- **HUD**: a Save line (autosave on or off, the snapshot, the last save or load and any warning); the help lists F3, F5 and F9.
+- **Checked in the game** (Linux, xvfb): a run with `--advance-hours=3` wrote a 58 KB save on quit; `--continue` went on from 09:02 on day 1 with 36 living; a scripted F5, 3,000 ticks on, then F9 came back to the snapshot's tick with the same state hash.
 
 ### 7a: saving and loading
 - **Code**: `save/save_manager.gd` (`SaveManager`); `WorldState.get_save_state` / `from_save_state`; a `from_state` or `set_state` beside every `get_state` (pawns, households, inventories, stations, buildings, animals, the cart, factions, the market, ownership, services, the ledger, the map, the systems).

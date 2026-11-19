@@ -18,6 +18,15 @@ const FORMAT := "medieval-life-sim save"
 const VERSION := 1
 const EXTENSION := ".save"
 const TEMP_SUFFIX := ".tmp"
+## Where saves live: one folder per world, with its one autosave slot (GDD §3).
+const SAVES_DIR := "user://saves"
+## The game autosaves this often in real time (GDD §41), and on quit.
+const AUTOSAVE_SECONDS := 600.0
+
+
+## A world's one save slot. Worlds are named by their seed until Phase 2 names them.
+static func slot_path(world_seed: int) -> String:
+	return "%s/world-%d/autosave%s" % [SAVES_DIR, world_seed, EXTENSION]
 
 
 ## The save's header for a world.
