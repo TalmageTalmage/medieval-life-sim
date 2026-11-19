@@ -130,14 +130,16 @@ func _make_world(seed_value: int, churn: bool, empty: bool) -> WorldState:
 	return world
 
 
-## Fires started (by cause), tiles that caught and burned out, buildings burned, goods lost and
-## people killed by fire.
+## Fires started (by cause), tiles that caught and burned out, the alarms and bucket lines,
+## buildings burned, goods lost and people killed by fire.
 func _fire_summary(world: WorldState, starts: Dictionary, burned: PackedStringArray) -> String:
 	if starts.is_empty():
 		return "none"
 	var parts := PackedStringArray()
 	parts.append("started: %s" % _top(starts, 6))
 	parts.append("%d tiles caught, %d burned out" % [int(world.stats.get("tiles_caught", 0)), int(world.stats.get("tiles_burned", 0))])
+	parts.append("%d alarms, %d buckets thrown, %d tiles put out" % [int(world.stats.get("alarms", 0)),
+		int(world.stats.get("buckets_thrown", 0)), int(world.stats.get("put_out", 0))])
 	if not burned.is_empty():
 		parts.append("burned: " + ", ".join(burned))
 	var lost := {}

@@ -74,6 +74,9 @@ func run(world: WorldState, tick: int) -> void:
 		_dropped_torches(world, tick)
 	if not world.fires.is_empty():
 		step(world, tick)
+		raise_alarms(world, tick)
+	if not world.alarms.is_empty():
+		_end_alarms(world)
 
 
 # --- What burns --------------------------------------------------------------------------
@@ -321,14 +324,13 @@ const LIGHT_RADIUS := 4.0
 
 # --- Keeping clear ---------------------------------------------------------------------------
 
-## Whether someone is in danger from fire: on or beside a burning tile, or inside a building
-## that's burning.
+## Whether someone is in danger from fire: on a burning tile, or inside a building that's
+## burning. (Beside one is where the bucket line stands.)
 static func in_danger(world: WorldState, p: Pawn) -> bool:
 	if world.fires.is_empty() or not p.alive:
 		return false
-	for d: Vector2i in NEIGHBORS + [Vector2i.ZERO]:
-		if world.fires.has(p.tile + d):
-			return true
+	if world.fires.has(p.tile):
+		return true
 	var b := world.building_at(p.tile)
 	return b != null and building_burning(world, b)
 
@@ -376,3 +378,258 @@ static func _near_fire(world: WorldState, tile: Vector2i) -> bool:
 		if world.fires.has(tile + d):
 			return true
 	return false
+
+
+
+# --- The alarm and the bucket line (GDD §37, §39) ----------------------------------------------
+##   The alarm: anyone awake who sees a fire raises the alarm (a fire in a building burns in its
+##     roof, so it's seen from outdoors as well as from inside). Everyone within ALARM_RANGE
+##     tiles hears it, and sleepers wake. It lasts while any fire within that range burns.
+##   The bucket line: adults (14 to OLD_AGE) who hear it fight the fire. Each needs a bucket,
+##     the household's (unless that home is the one burning) or one of the well's, and joins the
+##     line from the well nearest the fire to it: the first stands by the fire, the others every
+##     LINE_SPACING tiles back toward the well. Each bucket in the line brings water once every
+##     LINE_DRAW_TICKS (drawing it) plus LINE_PASS_TICKS a tile from the well, there and back
+##     (passed hand to hand), thrown on the weakest burning tile within THROW_REACH of the head
+##     of the line: each takes BUCKET_DOUSE off the tile's intensity. No line is longer than
+##     LINE_MAX tiles. Children and the old keep clear.
+##   Help: a household thinks HELP_OPINION better of each person who fights its house fire
+##     (once a fire).
+
+const ALARM_RANGE := 30.0
+const OLD_AGE := 55
+const BUCKET_DOUSE := 0.25
+const THROW_REACH := 2
+const HELP_OPINION := 5
+const LINE_DRAW_TICKS := 8  # about 30 seconds to haul a bucket up at a fire
+const LINE_PASS_TICKS := 1  # a tile, hand to hand (about 4 seconds)
+const LINE_SPACING := 2
+const LINE_MAX := 40.0
+
+
+## Raises the alarm for every burning tile no alarm covers yet that someone awake can see.
+static func raise_alarms(world: WorldState, tick: int) -> void:
+	var tiles := world.fires.keys()
+	tiles.sort()
+	for tile: Vector2i in tiles:
+		if not alarm_near(world, tile).is_empty():
+			continue
+		for pawn_id in world.people_ids():
+			var p: Pawn = world.people[pawn_id]
+			if sees_fire(world, p, tile):
+				world.alarms.append({"tile": tile, "tick": tick, "by": p.id, "helped": {}})
+				world.record_event({"type": "alarm", "tile": tile, "by": p.id})
+				world.stats["alarms"] = int(world.stats.get("alarms", 0)) + 1
+				_wake_within(world, tile)
+				break
+
+
+## Whether someone sees a burning tile: awake, within their sight range at the fire's light, and
+## in the same building or outdoors with a clear line (a burning roof shows over its walls).
+static func sees_fire(world: WorldState, p: Pawn, tile: Vector2i) -> bool:
+	if not p.alive or p.asleep:
+		return false
+	var r := Sight.range_for(p.attribute(Attributes.Id.PERCEPTION), 1.0, false)
+	if Vector2(p.tile).distance_to(Vector2(tile)) > r:
+		return false
+	var b := world.building_at(tile)
+	if b != null:
+		var there := world.building_at(p.tile)
+		if there == b:
+			return true
+		if there != null:
+			return false
+		return Sight.clear_line(world, p.tile, b.door_outside) or Vector2(p.tile).distance_to(Vector2(tile)) <= 3.0
+	return Sight.clear_line(world, p.tile, tile)
+
+
+static func _wake_within(world: WorldState, tile: Vector2i) -> void:
+	for pawn_id in world.people_ids():
+		var p: Pawn = world.people[pawn_id]
+		if p.alive and p.asleep and Vector2(p.tile).distance_to(Vector2(tile)) <= ALARM_RANGE:
+			JobSystem.abort(world, p)
+			p.asleep = false
+
+
+## The alarm someone at a tile hears, or {}.
+static func alarm_near(world: WorldState, tile: Vector2i) -> Dictionary:
+	for alarm: Dictionary in world.alarms:
+		if Vector2(alarm["tile"] as Vector2i).distance_to(Vector2(tile)) <= ALARM_RANGE:
+			return alarm
+	return {}
+
+
+static func _end_alarms(world: WorldState) -> void:
+	var still: Array[Dictionary] = []
+	for alarm: Dictionary in world.alarms:
+		var at: Vector2i = alarm["tile"]
+		for tile: Vector2i in world.fires:
+			if Vector2(tile).distance_to(Vector2(at)) <= ALARM_RANGE:
+				still.append(alarm)
+				break
+	world.alarms = still
+
+
+## Whether someone fights fires when the alarm goes: an adult, not yet old.
+static func fights(world: WorldState, p: Pawn) -> bool:
+	var age := p.age_years(world.clock.day_index())
+	return p.alive and age >= AIContext.ADULT_AGE and age < OLD_AGE
+
+
+## The burning tile within the alarm's range nearest a tile that a bucket can reach from
+## outside, and where to stand to throw: [target, stand], or [] if none.
+static func fire_to_fight(world: WorldState, alarm: Dictionary, from: Vector2i) -> Array:
+	var best: Array = []
+	var best_d := INF
+	var at: Vector2i = alarm["tile"]
+	var tiles := world.fires.keys()
+	tiles.sort()
+	for tile: Vector2i in tiles:
+		if Vector2(tile).distance_to(Vector2(at)) > ALARM_RANGE:
+			continue
+		var d := Vector2(tile).distance_squared_to(Vector2(from))
+		if d >= best_d:
+			continue
+		var stand := stand_by(world, tile, from)
+		if stand.x >= 0:
+			best_d = d
+			best = [tile, stand]
+	return best
+
+
+## Where to stand to throw water on a burning tile: an open, unburning tile outdoors within
+## THROW_REACH of it, nearest `from`. (-1, -1) if there's none.
+static func stand_by(world: WorldState, target: Vector2i, from: Vector2i) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var best_d := INF
+	for dy in range(-THROW_REACH, THROW_REACH + 1):
+		for dx in range(-THROW_REACH, THROW_REACH + 1):
+			var tile := target + Vector2i(dx, dy)
+			if world.fires.has(tile) or world.building_at(tile) != null or not world.pathfinder().is_walkable(tile):
+				continue
+			var d := Vector2(tile).distance_squared_to(Vector2(from))
+			if d < best_d or (d == best_d and (tile.y < best.y or (tile.y == best.y and tile.x < best.x))):
+				best_d = d
+				best = tile
+	return best
+
+
+## The well a bucket line for a fire draws from: the nearest the fire that someone may use. Or null.
+static func line_well(world: WorldState, p: Pawn, fire: Vector2i) -> Station:
+	var best: Station = null
+	var best_d := INF
+	for s in world.stations_of("well"):
+		if not world.ownership.check_use(world, p, s.subject(), world.clock.day_index())["allowed"]:
+			continue
+		var d := Vector2(fire).distance_squared_to(Vector2(s.tile))
+		if d < best_d:
+			best_d = d
+			best = s
+	return best
+
+
+## How often each bucket in a line brings water to the fire, in ticks, for a line `d` tiles long.
+static func line_ticks(d: float) -> int:
+	return LINE_DRAW_TICKS + 2 * roundi(d) * LINE_PASS_TICKS
+
+
+## Where the `slot`th person in a line stands: LINE_SPACING x slot tiles back from the head of
+## the line toward the well (an open outdoor tile not burning; else the head itself).
+static func line_spot(world: WorldState, head: Vector2i, well: Vector2i, slot: int) -> Vector2i:
+	var d := Vector2(well - head)
+	var steps := slot * LINE_SPACING
+	if slot <= 0 or d.length() < 1.0:
+		return head
+	var to := Vector2(head) + d.normalized() * minf(steps, d.length() - 1.0)
+	var tile := Vector2i(roundi(to.x), roundi(to.y))
+	if world.fires.has(tile) or world.building_at(tile) != null or not world.pathfinder().is_walkable(tile):
+		return head
+	return tile
+
+
+## One bucket from someone's place in a line: drawn at the well and thrown from the head of the
+## line on the weakest burning tile within THROW_REACH of it. "" or why not.
+static func line_throw(world: WorldState, p: Pawn, head: Vector2i) -> String:
+	var target := Vector2i(-1, -1)
+	var weakest := INF
+	var tiles := world.fires.keys()
+	tiles.sort()
+	for t: Vector2i in tiles:
+		if _reach(head, t) <= THROW_REACH and float(world.fires[t]["intensity"]) < weakest:
+			weakest = float(world.fires[t]["intensity"])
+			target = t
+	if target.x < 0:
+		return "the fire is out here"
+	var water: Array[ItemStack] = world.create_items(p.inventory, "water", 1, p.owner_key(), "recipe:draw_water")
+	world.consume_items(p.inventory, water[0], 1, "firefighting")
+	world.stats["buckets_thrown"] = int(world.stats.get("buckets_thrown", 0)) + 1
+	_thank(world, p, target)
+	douse(world, target, BUCKET_DOUSE)
+	return ""
+
+
+## Lowers a burning tile's intensity; it goes out below OUT_BELOW (burned out if it had burned
+## through half its fuel). Returns whether it went out.
+static func douse(world: WorldState, tile: Vector2i, amount: float) -> bool:
+	if not world.fires.has(tile):
+		return false
+	var f: Dictionary = world.fires[tile]
+	f["intensity"] = float(f["intensity"]) - amount
+	if float(f["intensity"]) >= OUT_BELOW:
+		return false
+	world.fires.erase(tile)
+	world.stats["put_out"] = int(world.stats.get("put_out", 0)) + 1
+	if int(f["fuel"]) * 2 < int(f["full"]):
+		burn_out(world, tile)
+	return true
+
+
+## Someone throws the bucket of water they carry on a burning tile within reach (the one asked
+## for, or else the fiercest within reach). "" or why not.
+static func throw_water(world: WorldState, p: Pawn, tile: Vector2i) -> String:
+	var water: ItemStack = null
+	for stack in p.inventory.stacks:
+		if stack.item_id == "water" and world.ownership.belongs_to(p, stack.owner):
+			water = stack
+			break
+	if water == null:
+		return "no water to throw"
+	var target := tile
+	if not world.fires.has(target) or _reach(p.tile, target) > THROW_REACH:
+		target = Vector2i(-1, -1)
+		var hottest := -1.0
+		var tiles := world.fires.keys()
+		tiles.sort()
+		for t: Vector2i in tiles:
+			if _reach(p.tile, t) <= THROW_REACH and float(world.fires[t]["intensity"]) > hottest:
+				hottest = float(world.fires[t]["intensity"])
+				target = t
+	if target.x < 0:
+		return "the fire is out"
+	world.consume_items(p.inventory, water, 1, "firefighting")
+	world.stats["buckets_thrown"] = int(world.stats.get("buckets_thrown", 0)) + 1
+	_thank(world, p, target)
+	douse(world, target, BUCKET_DOUSE)
+	return ""
+
+
+static func _reach(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+
+
+## The household whose building is burning thinks better of those who fight the fire (once a fire).
+static func _thank(world: WorldState, p: Pawn, tile: Vector2i) -> void:
+	var b := world.building_at(tile)
+	if b == null or b.household_id == 0 or b.household_id == p.household_id:
+		return
+	var alarm := alarm_near(world, tile)
+	if alarm.is_empty() or (alarm["helped"] as Dictionary).has(p.id):
+		return
+	(alarm["helped"] as Dictionary)[p.id] = true
+	var h: Household = world.households.get(b.household_id)
+	if h == null:
+		return
+	for member_id in h.member_ids:
+		var m: Pawn = world.people[member_id]
+		if m.alive:
+			OpinionSystem.change(world, m, p, HELP_OPINION)

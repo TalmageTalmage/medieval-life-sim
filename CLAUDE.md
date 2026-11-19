@@ -128,3 +128,4 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
   10. **After part 2e**: more trees near Hale Market (option a), built as part 2f.
   11. **After part 2f** (answered 2026-11-19): move on to part 3 (darkness and NPC torches), then 6e fire; the bakers going broke, town firewood at its cap and the seeds that still collapse wait for the 1c balance pass.
   12. **After part 3** (answered 2026-11-19): torches kept as built (option a: lit for any walk out in the dark, kept until bed); start 6e fire.
+  13. **After 6e1** (answered 2026-11-19): the alarm wakes sleepers within 30 tiles; adults form the bucket line, children and the old keep clear; a fighter needs a bucket (the household's or a well's), so the line is as long as the buckets; the spark rate stays at 0.02%/h until judged after 6e2; a burned house stays usable (only its contents lost) until Phase 3.

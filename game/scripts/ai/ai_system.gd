@@ -9,6 +9,9 @@ extends SimSystem
 
 const PERIOD_TICKS := 10
 const FAIL_COOLDOWN_TICKS := SimClock.TICKS_PER_HOUR
+## A fire can't wait an hour: a failed turn in the bucket line (someone took the bucket) is
+## tried again after 50 ticks (3 in-game minutes).
+const FIGHT_RETRY_TICKS := 50
 ## A starving person with no food in reach looks again this often (6 in-game minutes).
 const INTERRUPT_RECHECK_TICKS := 100
 const NeedsJobs := preload("res://scripts/ai/job_givers/needs_jobs.gd")
@@ -18,7 +21,7 @@ const MarketJobs := preload("res://scripts/ai/job_givers/market_jobs.gd")
 const FireJobs := preload("res://scripts/ai/job_givers/fire_jobs.gd")
 
 var givers: Array[JobGiver] = [
-	FireJobs.Escape.new(), FireJobs.KeepAway.new(),
+	FireJobs.Escape.new(), FireJobs.Fight.new(), FireJobs.KeepAway.new(), FireJobs.ReturnBucket.new(),
 	NeedsJobs.Sleep.new(), NeedsJobs.Eat.new(),
 	HouseholdJobs.Fuel.new(), HouseholdJobs.Cook.new(), HouseholdJobs.BarnGrain.new(), HouseholdJobs.Water.new(),
 	MarketJobs.Trip.new(), MarketJobs.Collect.new(), MarketJobs.Shopping.new(), MarketJobs.Dues.new(),
@@ -63,14 +66,14 @@ func run(world: WorldState, tick: int) -> void:
 			if int(p.ai_cooldowns.get("interrupt", 0)) > tick:
 				continue
 			best = choose(world, p, tick, claims, sites)
-			if best.is_empty() or not (best["kind"] in ["eat", "sleep", "escape", "keep_away"]):
+			if best.is_empty() or not (best["kind"] in ["eat", "sleep", "escape", "keep_away", "fight"]):
 				p.ai_cooldowns["interrupt"] = tick + INTERRUPT_RECHECK_TICKS
 				continue  # nothing better to drop everything for
 			JobSystem.abort(world, p)
 			p.job_failed = false
 		else:
 			if p.job_failed:
-				p.ai_cooldowns[p.job_kind] = tick + FAIL_COOLDOWN_TICKS
+				p.ai_cooldowns[p.job_kind] = tick + (FIGHT_RETRY_TICKS if p.job_kind == "fight" else FAIL_COOLDOWN_TICKS)
 				p.job_failed = false
 				var why := "%s: %s" % [p.job_kind, p.last_failure]
 				failure_counts[why] = int(failure_counts.get(why, 0)) + 1
@@ -150,6 +153,10 @@ static func with_torch(world: WorldState, p: Pawn, actions: Array, tick: int) ->
 ## fire drops everything, sleep included.
 static func _should_interrupt(world: WorldState, p: Pawn) -> bool:
 	if p.job_kind != "escape" and FireSystem.in_danger(world, p):
+		return true
+	# The fire alarm: adults within earshot drop what they're doing for the bucket line.
+	if not world.alarms.is_empty() and p.job_kind != "fight" and p.job_kind != "escape" \
+			and FireSystem.fights(world, p) and not FireSystem.alarm_near(world, p.tile).is_empty():
 		return true
 	if p.job_kind == "eat" or p.job_kind == "sleep" or p.asleep:
 		return false

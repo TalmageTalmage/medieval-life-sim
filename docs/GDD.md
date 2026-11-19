@@ -893,7 +893,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Opinion**: the victim's opinion of you −40, each witness's −15.
   - **Faction reputation**: −10 with the Barony once the report is made (poaching −15, stealing timber −10).
 - **NPC food theft**: the rule in §17, with a threshold of 15 for everyone.
-- **Fire alarm**: anyone who sees a fire raises the alarm, and everyone within 30 tiles hears it and responds.
+- **Fire alarm**: anyone who sees a fire raises the alarm, and everyone within 30 tiles hears it and responds: sleepers wake, adults form the bucket line, children and the old keep clear (§39).
 
 ## 38. Weather and light
 
@@ -960,9 +960,17 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Hearth, oven and forge sparks**: 0.02% per hour for each lit one, ×3 in a dry spell and ×(1 + wind strength). The spark sets the station's tile alight.
 - **Lightning**: summer storms come 10% of days, with 0–2 strikes each. A strike hits a random tile of the map and sets it alight with a chance of its flammability × (1 − wetness).
 
-**Keeping clear** (until the alarm and bucket lines, 6e2): anyone on or beside a burning tile, or inside a burning building, gets out at once, even from bed. A household whose home is burning keeps away from it until it's out.
+**Keeping clear**: anyone on a burning tile, or inside a burning building, gets out at once, even from bed. A household whose home is burning keeps away from it until it's out, unless they're in the bucket line.
 
-**Response** (step 6e2): NPCs raise the alarm, flee, or form **bucket lines**. Each bucket lowers a tile's intensity by 0.25.
+**The alarm and the bucket line**:
+- **The alarm**: anyone awake who sees a fire raises it. A burning building is seen from inside it, and from outdoors by anyone with a clear line to its door or within 3 tiles of it. Everyone within 30 tiles hears it, and sleepers wake. It lasts while anything within 30 tiles of where it was raised still burns.
+- **Who fights**: adults (14 to 54) who hear it. Children and anyone 55 or over keep clear.
+- **A bucket each**: a fighter needs a bucket: the household's (unless their home is the one burning) or one of the well's (each well has 2). With no bucket to be had they keep clear, so the line is as long as the buckets.
+- **The line**: it runs from the well nearest the fire to its head, an open tile outdoors within 2 tiles of the burning tile nearest that well. The first to join stands at the head, the others every 2 tiles back toward the well. No line is longer than 40 tiles.
+- **Water**: each bucket in the line brings water once every 30 seconds (hauling it up) plus 7 seconds a tile from the well (passed hand to hand, there and back). It's thrown on the weakest burning tile within 2 tiles of the head and lowers its intensity by 0.25. A tile put out with more than half its fuel left isn't burned out. When nothing within reach of the head burns, the line forms again where it still burns.
+- **Thanks**: a household thinks 5 better of each person who fights its house fire (once a fire).
+- **Afterwards**: borrowed buckets go back to the well.
+- **A bucket in hand**: someone carrying a bucket of water can also throw it on a burning tile within 2 tiles (the player's way to help, from 1b).
 
 **Losses**: destroyed items are recorded in the ledger with the cause "fire".
 
@@ -1010,6 +1018,8 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Spark chance | 0.02% per hour (×3 dry, ×1–2 wind) |
 | Summer storm chance | 10% per day |
 | Fire alarm hearing | 30 tiles |
+| Bucket line | a bucket each; one every 30 s + 7 s a tile from the well; −0.25 intensity; up to 40 tiles |
+| Fire fighters | ages 14–54 |
 | Autosave | on sleep, on quit, every 10 real min |
 
 ## 42. Phase 1 acceptance tests

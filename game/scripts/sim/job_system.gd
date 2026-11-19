@@ -38,6 +38,11 @@ extends SimSystem
 ##   {"type": "alms", "barn": station id, "qty": g}   at the lord's officer's: the household is given
 ##        that much of the lord's grain in the barn (see Obligations.give_alms)
 ##   {"type": "set_alight", "tile": Vector2i}   set a tile next to you alight with the lit torch in hand
+##   {"type": "throw_water", "tile": Vector2i}  throw the bucket of water you carry on a burning tile
+##        within 2 tiles (see FireSystem.throw_water)
+##   {"type": "bucket_line", "head": Vector2i, "every": ticks}   stand in a bucket line with your
+##        bucket: it brings water to the head of the line once every "every" ticks (see
+##        FireSystem.line_throw); done once nothing within reach of the head burns or the alarm ends
 ##   {"type": "hunt", "animal": id, "until": tick}   stalk an animal with a bow and shoot it
 ##        until it's dead (see Hunting); gives up at "until", when the light goes or the arrows run out
 ##   {"type": "wait", "ticks": n}
@@ -67,6 +72,7 @@ const LOAD_TICKS_PER_KG := 1.0
 const REPAIR_RESTORES := 0.5
 const LIGHT_TORCH_TICKS := 17  # about an in-game minute
 const SET_ALIGHT_TICKS := 1  # 3 seconds (GDD §36)
+const THROW_TICKS := 2  # a bucket thrown, about 7 seconds
 
 enum { CONTINUE, DONE, FAILED }
 
@@ -216,6 +222,28 @@ func _step(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 		"alms":
 			var problem := Obligations.give_alms(world, p, int(a["barn"]), int(a["qty"]))
 			return DONE if problem == "" else _fail(p, problem)
+		"throw_water":
+			if not a.has("end_tick"):
+				_hold(p, a, tick, THROW_TICKS)
+				return CONTINUE
+			if tick < int(a["end_tick"]):
+				return CONTINUE
+			var thrown := FireSystem.throw_water(world, p, a["tile"])
+			return DONE if thrown == "" else _fail(p, thrown)
+		"bucket_line":
+			if _tool(p, "bucket") == null:
+				return _fail(p, "no bucket")
+			if FireSystem.alarm_near(world, p.tile).is_empty():
+				return DONE
+			if not a.has("end_tick"):
+				_hold(p, a, tick, int(a["every"]))
+				return CONTINUE
+			if tick < int(a["end_tick"]):
+				return CONTINUE
+			if FireSystem.line_throw(world, p, a["head"]) != "":
+				return DONE
+			_hold(p, a, tick, int(a["every"]))
+			return CONTINUE
 		"set_alight":
 			if not a.has("end_tick"):
 				_hold(p, a, tick, SET_ALIGHT_TICKS)

@@ -184,3 +184,83 @@ func test_sleepers_wake_and_get_out_of_a_burning_house() -> void:
 	assert_false(p.asleep, "woken")
 	assert_false(home.contains(p.tile), "out of the house")
 	assert_true(p.alive)
+
+
+func test_whoever_sees_a_fire_raises_the_alarm_and_it_wakes_the_neighbours() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var watcher: Pawn = w.people[5]
+	watcher.tile = Vector2i(102, 106)  # outdoors, 4 tiles south of the cottage
+	var sleeper: Pawn = w.people[6]
+	sleeper.tile = Vector2i(110, 120)
+	sleeper.asleep = true
+	sleeper.actions = [{"type": "sleep", "until_rest": 95.0}]
+	var far: Pawn = w.people[7]
+	far.tile = Vector2i(200, 120)
+	far.asleep = true
+	FireSystem.ignite(w, Vector2i(101, 101), "test")
+	FireSystem.raise_alarms(w, w.clock.tick)
+	assert_eq(w.alarms.size(), 1, "the roof fire is seen from outside")
+	assert_eq(int(w.alarms[0]["by"]), watcher.id)
+	assert_false(sleeper.asleep, "woken within 30 tiles")
+	assert_true(far.asleep, "too far to hear it")
+	assert_false(FireSystem.alarm_near(w, Vector2i(110, 120)).is_empty())
+	assert_true(FireSystem.alarm_near(w, Vector2i(200, 120)).is_empty())
+
+
+func test_who_fights_fires() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var adult: Pawn = w.people[1]
+	assert_true(FireSystem.fights(w, adult), "an adult fights")
+	adult.birth_day = -60 * SimClock.DAYS_PER_YEAR
+	assert_false(FireSystem.fights(w, adult), "the old keep clear")
+	adult.birth_day = -10 * SimClock.DAYS_PER_YEAR
+	assert_false(FireSystem.fights(w, adult), "so do children")
+
+
+func test_a_bucket_of_water_and_the_thanks_for_it() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var tile := Vector2i(101, 102)
+	FireSystem.ignite(w, tile, "test")
+	w.fires[tile]["intensity"] = 0.6
+	var helper: Pawn = w.people[5]  # Dena, of the Wood household
+	helper.tile = Vector2i(101, 104)
+	assert_eq(FireSystem.throw_water(w, helper, tile), "no water to throw")
+	w.create_items(helper.inventory, "water", 1, helper.owner_key(), "test")
+	FireSystem.raise_alarms(w, w.clock.tick)
+	var owner: Pawn = w.people[1]
+	var before := OpinionSystem.opinion(w, owner, helper)
+	assert_eq(FireSystem.throw_water(w, helper, tile), "")
+	assert_near(float(w.fires[tile]["intensity"]), 0.35, 0.0001, "each bucket takes 0.25 off")
+	assert_eq(helper.inventory.count("water"), 0, "the water is used up")
+	assert_eq(OpinionSystem.opinion(w, owner, helper), before + FireSystem.HELP_OPINION, "the household thinks better of the helper")
+	assert_eq(w.ledger.verify().size(), 0, str(w.ledger.verify()))
+
+
+func test_the_bucket_line_saves_the_house() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var home: Building = s["home"]
+	var well := w.add_station("well", Vector2i(103, 108), Ownership.commons("hamlet"))
+	w.create_items(well.pile, "bucket", 2, Ownership.commons("hamlet"), "test")
+	var h: Household = s["h"]
+	w.create_items(h.stores, "bucket", 1, h.owner_key(), "test")
+	w.create_items(h.stores, "grain", 10000, h.owner_key(), "test")
+	for pawn_id in [1, 2, 4, 5]:
+		var p: Pawn = w.people[pawn_id]
+		p.ai_enabled = true
+		p.tile = Vector2i(98 + pawn_id, 106)
+	FireSystem.ignite(w, Vector2i(104, 102), "test")
+	var ticks := 0
+	while not w.fires.is_empty() and ticks < 2 * HOUR:
+		w.step()
+		ticks += 1
+	assert_true(w.fires.is_empty(), "the fire is out")
+	assert_false(home.burned, "the cottage stands")
+	assert_true(int(w.stats.get("buckets_thrown", 0)) >= 2, "%d buckets thrown" % int(w.stats.get("buckets_thrown", 0)))
+	assert_eq(h.stores.count("grain"), 10000, "the stores were saved")
+	w.run_ticks(HOUR)
+	assert_eq(well.pile.count("bucket"), 2, "the well's buckets are put back")
+	assert_eq(w.ledger.verify().size(), 0, str(w.ledger.verify()))
