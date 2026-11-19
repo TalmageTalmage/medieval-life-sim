@@ -4,7 +4,7 @@ Where the build stands and what each finished part found. The newest is at the t
 
 ## Now (2026-11-19)
 - **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is next.
-- **Tests**: 236 pass. Twin runs are clean (16 days: 36/36).
+- **Tests**: 241 pass. Twin runs are clean (16 days: 36/36).
 - **Balance** (60 days, seeds 1–8, `tests/headless_sim.gd`): 240 of 288 alive with fires, 248 with fires off. How it got there: 6d 116 → part 1 142 → part 2 144 → 2b 181 → 2c 210 → 2d 194 → 2e 212 → 2f 239 → part 3 248 → 6e1 (fire, no firefighting) 132 → 6e2 240. Runs swing by ±30 between builds, so compare totals over 8 seeds.
 - **Left for the 1c balance pass**: the first deaths are broke producers (smiths, bakers, town farm households, around days 33–45) while coin pools at the inn and the carter; town firewood sits at its 1.00f cap on every seed; the woodward's cottage burns most often and takes 190–350 firewood with it.
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage and coin in one report. Run it before and after any change that touches food, prices or work.
@@ -19,6 +19,13 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### Review fixes (PR #5)
+- **Prices**: a household with nobody left alive no longer marks its goods down (`mark_down_unsold`). A dead woodward's firewood used to drag the board's reference down 10% a day to the floor.
+- **The hunter**: venison butchered while the smokehouse is still smoking waits at the block for it; only what's short of a load goes home to roast. Before, a second deer killed within the 6 hours went home whole (15 kg) and mostly spoiled as roast.
+- **Bucket lines**: places are counted per line (per well), not across the map; a borrowed bucket goes back to the well whose bucket it is, not the nearest.
+- **Burned-out tiles** are forgotten once they can burn again (4 days), so `world.burnt` no longer grows forever.
+- **Batches of several loads** are as good as their worst load (no effect yet: smoked venison has no quality).
 
 ### 6e2: the alarm and bucket lines
 - **Code**: `FireSystem` and `ai/job_givers/fire_jobs.gd`.

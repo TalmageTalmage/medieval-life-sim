@@ -264,6 +264,30 @@ func test_the_hunter_hunts_while_the_herd_is_above_ten() -> void:
 	assert_eq(hunt_tasks.size(), 0, "10 deer: leave them be")
 
 
+func test_venison_waits_at_the_block_while_the_smokehouse_is_busy() -> void:
+	var w := WorldState.new(1)
+	var village := StartingVillage.build(w)
+	StartingPeople.populate(w, village)
+	var hunter: Household = village["hunter"]
+	var key := hunter.owner_key()
+	var who: Pawn = w.people[hunter.member_ids[0]]
+	w.clock.tick = 10 * HOUR
+	var block := JobScripts.household_station(w, hunter.id, "butchering_block")
+	var smokehouse := JobScripts.household_station(w, hunter.id, "smokehouse")
+	w.create_items(block.pile, "venison_raw", 15000, key, "test")
+	smokehouse.batch = {"recipe": "smoke_venison", "done_tick": w.clock.tick + 4 * HOUR, "owner": key,
+		"quality": ItemStack.NO_QUALITY, "loads": 3}
+	who.tile = hunter.home_tile
+	var TradeJobs := preload("res://scripts/ai/job_givers/trade_jobs.gd")
+	var offer := TradeJobs.Hunter.new().offer(AIContext.new(w, who, w.clock.tick, {}, {}))
+	assert_eq(str(offer.get("tag", "")), "hunter:%d:venison" % hunter.id)
+	var taken := 0
+	for a in offer["actions"]:
+		if a["type"] == "take" and a["item"] == "venison_raw":
+			taken += int(a["qty"])
+	assert_eq(taken, 3000, "only the part short of a load goes home; 3 loads wait for the smokehouse")
+
+
 func test_the_hunter_brings_home_a_deer_and_smokes_it() -> void:
 	var w := WorldState.new(1)
 	var village := StartingVillage.build(w)

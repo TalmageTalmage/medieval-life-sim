@@ -547,8 +547,10 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 			p.trait_multiplier(world.content, "xp_mult"))
 	if r.wait_hours > 0.0 and station != null:
 		# Another load into the batch this action began (the smokehouse takes several):
-		# the batch finishes wait_hours after the last one.
+		# the batch finishes wait_hours after the last one, as good as its worst load.
 		var loads := 1 if station.batch.is_empty() else int(station.batch.get("loads", 1)) + 1
+		if loads > 1 and quality != ItemStack.NO_QUALITY:
+			quality = mini(quality, int(station.batch.get("quality", quality)))
 		station.batch = {"recipe": r.id, "done_tick": tick + SimClock.hours_to_ticks(r.wait_hours), "owner": owner,
 			"quality": quality, "loads": loads}
 		a["loading"] = true

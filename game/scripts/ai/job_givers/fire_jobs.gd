@@ -81,14 +81,22 @@ class Fight extends JobGiver:
 		var slot := 0
 		for pawn_id in world.people_ids():
 			var other: Pawn = world.people[pawn_id]
-			if other != p and other.alive and other.job_kind == "fight":
+			if other != p and other.alive and other.job_kind == "fight" and _in_line(other, well.id):
 				slot += 1
 		actions.append(JobScripts.go(FireSystem.line_spot(world, head, well.tile, slot)))
-		actions.append({"type": "bucket_line", "head": head, "every": FireSystem.line_ticks(length)})
+		actions.append({"type": "bucket_line", "head": head, "every": FireSystem.line_ticks(length), "well": well.id})
 		return job(98.0, "fight:%d" % p.id, actions)
 
+	## Whether someone is in (or on the way to) the bucket line from a well.
+	static func _in_line(other: Pawn, well_id: int) -> bool:
+		for a in other.actions:
+			if a["type"] == "bucket_line" and int(a.get("well", 0)) == well_id:
+				return true
+		return false
 
-## A bucket borrowed from a well goes back to it once the fire is out.
+
+## A bucket borrowed from a well goes back to it once the fire is out: to the well whose
+## bucket it is (each settlement's commons well has its own).
 class ReturnBucket extends JobGiver:
 	func kind() -> String:
 		return "return_bucket"
@@ -98,10 +106,23 @@ class ReturnBucket extends JobGiver:
 			return {}
 		for stack in ctx.pawn.inventory.stacks:
 			if stack.item_id == "bucket" and Ownership.kind_of(stack.owner) == "commons":
-				var well := ctx.nearest_usable("well")
+				var well := _well_of(ctx, stack.owner)
 				if well == null:
 					return {}
 				var put := JobScripts.drop("station:%d" % well.id, "bucket")
 				put["stack"] = stack.id
 				return job(55.0, "return_bucket:%d" % ctx.pawn.id, [JobScripts.go(well.tile), put])
 		return {}
+
+	## The nearest well with the bucket's owner (its commons), or null.
+	static func _well_of(ctx: AIContext, owner: String) -> Station:
+		var best: Station = null
+		var best_d := INF
+		for s in ctx.world.stations_of("well"):
+			if ctx.world.ownership.owner_of(s.subject()) != owner:
+				continue
+			var d := Vector2(ctx.pawn.tile).distance_squared_to(Vector2(s.tile))
+			if d < best_d:
+				best_d = d
+				best = s
+		return best

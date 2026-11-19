@@ -233,6 +233,22 @@ func test_a_good_that_does_not_sell_is_marked_down() -> void:
 		0.000001, "never below cost")
 
 
+func test_a_household_with_nobody_left_alive_marks_nothing_down() -> void:
+	var w := WorldState.new(1)
+	var village := StartingVillage.build(w)
+	StartingPeople.populate(w, village)
+	var baker: Household = village["t_baker"]
+	w.create_items(baker.stores, "bread", 30, baker.owner_key(), "test")
+	w.clock.tick = 3 * SimClock.TICKS_PER_DAY + 5 * SimClock.TICKS_PER_HOUR
+	baker.sold = {}
+	for pawn_id in baker.member_ids:
+		w.kill(w.people[pawn_id], "test")
+	var before := w.price_of("bread", baker.settlement)
+	for i in 5:
+		HouseholdPlanner.mark_down_unsold(w, baker)
+	assert_eq(w.price_of("bread", baker.settlement), before, "a dead baker's bread doesn't drag the board down")
+
+
 func test_flour_is_not_food_for_alms() -> void:
 	var w := WorldState.new(1)
 	var village := StartingVillage.build(w)

@@ -325,3 +325,59 @@ func test_the_bucket_line_saves_the_house() -> void:
 	w.run_ticks(HOUR)
 	assert_eq(well.pile.count("bucket"), 2, "the well's buckets are put back")
 	assert_eq(w.ledger.verify().size(), 0, str(w.ledger.verify()))
+
+
+func test_a_burned_out_tile_is_forgotten_once_it_can_burn_again() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var tile := Vector2i(110, 110)
+	FireSystem.burn_out(w, tile)
+	assert_true(w.burnt.has(tile))
+	w.clock.tick += (FireSystem.BURNT_DAYS - 1) * SimClock.TICKS_PER_DAY
+	FireSystem.dry_out(w, w.clock.tick)
+	assert_true(w.burnt.has(tile), "still burned out")
+	w.clock.tick += SimClock.TICKS_PER_DAY
+	FireSystem.dry_out(w, w.clock.tick)
+	assert_false(w.burnt.has(tile), "it can burn again: forgotten")
+
+
+func test_a_borrowed_bucket_goes_back_to_its_own_well() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var own := w.add_station("well", Vector2i(103, 130), Ownership.commons("hamlet"))
+	var other := w.add_station("well", Vector2i(103, 108), Ownership.commons("hale_market"))
+	var p: Pawn = w.people[1]
+	p.tile = Vector2i(103, 106)
+	var bucket := w.create_items(p.inventory, "bucket", 1, Ownership.commons("hamlet"), "test")[0]
+	var FireJobs := preload("res://scripts/ai/job_givers/fire_jobs.gd")
+	var offer := FireJobs.ReturnBucket.new().offer(AIContext.new(w, p, w.clock.tick, {}, {}))
+	assert_false(offer.is_empty())
+	var to := ""
+	for a in offer["actions"]:
+		if a["type"] == "drop":
+			to = str(a["place"])
+	assert_eq(to, "station:%d" % own.id, "to the hamlet's well, not the nearer town well %d" % other.id)
+	assert_eq(int(offer["actions"][1]["stack"]), bucket.id)
+
+
+func test_each_bucket_line_counts_its_own_places() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var h: Household = s["h"]
+	var well := w.add_station("well", Vector2i(103, 112), Ownership.commons("hamlet"))
+	w.create_items(well.pile, "bucket", 2, Ownership.commons("hamlet"), "test")
+	FireSystem.ignite(w, Vector2i(104, 102), "test")
+	w.alarms.append({"tile": Vector2i(104, 102), "tick": w.clock.tick, "by": 0, "helped": {}})
+	var elsewhere: Pawn = w.people[4]  # in a line at some other well
+	elsewhere.job_kind = "fight"
+	elsewhere.actions = [{"type": "bucket_line", "head": Vector2i(10, 10), "every": 20, "well": well.id + 1000}]
+	var p: Pawn = w.people[2]
+	p.tile = Vector2i(103, 110)
+	var FireJobs := preload("res://scripts/ai/job_givers/fire_jobs.gd")
+	var offer := FireJobs.Fight.new().offer(AIContext.new(w, p, w.clock.tick, {}, {}))
+	assert_false(offer.is_empty())
+	var line: Dictionary = offer["actions"].back()
+	var spot: Dictionary = offer["actions"][offer["actions"].size() - 2]
+	assert_eq(int(line["well"]), well.id)
+	assert_eq(spot["to"], line["head"], "first in this line: at its head")
+	assert_true(h != null)

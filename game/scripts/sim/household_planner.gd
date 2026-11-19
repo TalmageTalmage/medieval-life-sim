@@ -643,13 +643,14 @@ static func profitable(world: WorldState, r: RecipeDef, settlement: String = "",
 ## UNSOLD_DAYS days, has some for sale and had no ask for it standing on its board, marks it
 ## down: the board's reference price drops as an unsold ask's would (a quarter a day for goods
 ## that spoil, a tenth otherwise), never below the trade's cost or 0.25x base. Its counter
-## price, 1.25x the reference, follows.
+## price, 1.25x the reference, follows. A household with nobody left alive marks nothing down.
 const UNSOLD_DAYS := 2
 
 
 static func mark_down_unsold(world: WorldState, h: Household) -> void:
 	var day := world.clock.day_index()
-	if day < UNSOLD_DAYS or not world.market.has_board(h.settlement) or not h.plan.has("fuel"):
+	if day < UNSOLD_DAYS or not world.market.has_board(h.settlement) or not h.plan.has("fuel") \
+			or not Services.is_going(world, h):
 		return
 	var key := h.owner_key()
 	for item_id in STOCK_SPACE.get(h.role, {}):

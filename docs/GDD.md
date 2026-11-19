@@ -726,7 +726,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **The hunter's planner**: hunts while the herd is above 10, and only while his venison (smoked, salted, raw, in the smokehouse, and any carcass) is below its target: 2 days of his own meals, plus what he keeps for sale while selling it pays.
 - **The hunter's day**:
   - **Hunting**: in daylight, with at least 3 hours of his work day left, no meat still waiting, and the firewood to smoke a deer at home (6 beyond the 3 kept for his hearth; otherwise he gathers deadwood first). He goes after the nearest deer and gives up after 4 hours or at the end of his work day.
-  - **After the kill**: he carries the carcass (40 kg) to his butchering block, butchers it, and smokes the venison in 3 loads at once, bringing the firewood from home. The 3 kg left over, less than a load, goes home and is roasted at once (raw venison keeps a day, roast two). The smoked venison goes home to his shop.
+  - **After the kill**: he carries the carcass (40 kg) to his butchering block, butchers it, and smokes the venison in 3 loads at once, bringing the firewood from home. The 3 kg left over, less than a load, goes home and is roasted at once (raw venison keeps a day, roast two). The smoked venison goes home to his shop. Venison butchered while the smokehouse is still busy waits at the block for it, all but what's less than a load.
   - **Arrows**: he picks up those that can be found again, and buys arrows at the woodward's counter when he's down to 12 (up to 20). The woodward keeps up to 16 arrows, made at his workbench.
   - **His Strength**: at least 6, so he can carry a carcass with his bow and arrows.
 
@@ -819,7 +819,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Bids**: up to 2.5× reference at full urgency, within the coin the household has free. Coin promised in unpaid deals isn't free.
   - **Asks**: normally 1.05× reference, 0.9× with a large surplus (4 lots or more), +15% if Greedy, ±5% for opinion.
   - **Sellers compete**: goods that didn't sell yesterday are asked for 10% less than yesterday's ask (25% less for goods that spoil), down to 0.25× base.
-  - **Prices follow sales**: a trade with some of a board good for sale that has sold none of it for 2 days, and had no ask for it on the board (less than a lot to offer), marks it down the same way: the board's reference price drops 10% a day (25% for goods that spoil), never below its cost or 0.25× base, and its counter price (1.25× the reference) follows.
+  - **Prices follow sales**: a trade with some of a board good for sale that has sold none of it for 2 days, and had no ask for it on the board (less than a lot to offer), marks it down the same way: the board's reference price drops 10% a day (25% for goods that spoil), never below its cost or 0.25× base, and its counter price (1.25× the reference) follows. A household with nobody left alive marks nothing down.
   - **Never below cost**: a trade never asks (at the board or the counter) less than what its inputs cost at its board's prices plus 10%, through the steps it does itself (a baker's flour and dough). Its check that making something pays looks through the same chain, so bread follows grain and fuel.
   - **Asks by place**: each ask names where the goods are (the seller's stores, a station's pile or the barn).
 - **Deals**:
@@ -970,7 +970,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Water**: each bucket in the line brings water once every 30 seconds (hauling it up) plus 7 seconds a tile from the well (passed hand to hand, there and back). It's thrown on the weakest burning tile within 6 tiles of the head that a bucket can reach (within 2 tiles of an open tile outdoors), and lowers its intensity by 0.25. When nothing within reach of the head burns, the line forms again where it still burns.
 - **Soaked**: a tile put out with more than half its fuel left isn't burned out, and for an hour it burns no better than wet grass (0.1), so the fire beside it doesn't set it alight again at once.
 - **Thanks**: a household thinks 5 better of each person who fights its house fire (once a fire).
-- **Afterwards**: borrowed buckets go back to the well.
+- **Afterwards**: borrowed buckets go back to the well they came from.
 - **A bucket in hand**: someone carrying a bucket of water can also throw it on a burning tile within 2 tiles (the player's way to help, from 1b).
 
 **Losses**: destroyed items are recorded in the ledger with the cause "fire".

@@ -356,6 +356,7 @@ class Innkeeper extends JobGiver:
 ## where it fell to his butchering block, butchers it, and smokes the venison: the smokehouse
 ## takes a whole deer's worth at once (4 loads of 4 kg, 2 firewood each, from home). The rest,
 ## less than a load, goes home to be roasted, and the smoked venison goes home to his shop.
+## Venison butchered while the smokehouse is busy waits at the block for it, all but the rest.
 ## He picks up arrows that can be found again. A hunt starts only in daylight with a few hours
 ## of the work day left, with no meat still waiting, and with the firewood to smoke a deer at
 ## home (otherwise he gathers deadwood first); he gives it up after HUNT_HOURS or at the day's end.
@@ -421,13 +422,15 @@ class Hunter extends JobGiver:
 			var n := mini(smokehouse.pile.count("venison_smoked", key), floori(ctx.room_kg() * 1000.0))
 			if n > 0:
 				return job(57.0, "hunter:%d:smoked" % hid, haul_home(ctx, smokehouse, "venison_smoked", n))
-		# Venison at the block: into the smokehouse, a load at a time, or home to roast.
+		# Venison at the block: into the smokehouse, a load at a time, or home to roast. While the
+		# smokehouse is busy, whole loads wait at the block for it; only the rest goes home.
 		var raw := block.pile.count("venison_raw", key)
 		if raw > 0 and ctx.is_free("hunter:%d:venison" % hid):
 			var smoke: Variant = _smoke(ctx, block, smokehouse, raw)
 			if smoke != null:
 				return job(57.0, "hunter:%d:venison" % hid, smoke)
-			var n := mini(raw, floori(ctx.room_kg() * 1000.0))
+			var spare := raw % VENISON_LOAD_G if _smokehouse_busy(smokehouse) else raw
+			var n := mini(spare, floori(ctx.room_kg() * 1000.0))
 			if n > 0:
 				return job(56.0, "hunter:%d:venison" % hid, haul_home(ctx, block, "venison_raw", n))
 		# Arrows that can be found again.
@@ -472,7 +475,7 @@ class Hunter extends JobGiver:
 	## Actions to smoke the venison at the block (stocking the smokehouse with firewood from
 	## home first), or null if the smokehouse can't take a load now.
 	static func _smoke(ctx: AIContext, block: Station, smokehouse: Station, raw: int) -> Variant:
-		if smokehouse == null or not smokehouse.batch.is_empty() or smokehouse.user_id != 0:
+		if smokehouse == null or _smokehouse_busy(smokehouse):
 			return null
 		var key := ctx.household.owner_key()
 		var def := ctx.db.workstation(smokehouse.def_id)
@@ -496,6 +499,10 @@ class Hunter extends JobGiver:
 		actions.append(JobScripts.go(smokehouse.tile))
 		actions.append({"type": "work", "recipe": "smoke_venison", "station": smokehouse.id, "count": loads})
 		return actions
+
+	## Whether the smokehouse is smoking a batch or someone is loading it.
+	static func _smokehouse_busy(smokehouse: Station) -> bool:
+		return smokehouse != null and (not smokehouse.batch.is_empty() or smokehouse.user_id != 0)
 
 	## The nearest tile where the household's goods of a kind lie on the ground, or (-1, -1).
 	static func _nearest_on_ground(ctx: AIContext, item_id: String) -> Vector2i:

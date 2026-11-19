@@ -126,11 +126,16 @@ static func _ground_wet(world: WorldState) -> bool:
 	return (w.rains_today() and world.clock.tick >= w.rain_from) or w.dry_days == 1
 
 
-## Tiles soaked by the bucket line dry out after SOAKED_HOURS.
+## Tiles soaked by the bucket line dry out after SOAKED_HOURS, and a burned-out tile is
+## forgotten once it can burn again (BURNT_DAYS).
 static func dry_out(world: WorldState, tick: int) -> void:
 	for tile: Vector2i in world.soaked.keys():
 		if int(world.soaked[tile]) <= tick:
 			world.soaked.erase(tile)
+	var day := world.clock.day_index()
+	for tile: Vector2i in world.burnt.keys():
+		if day - int(world.burnt[tile]) >= BURNT_DAYS:
+			world.burnt.erase(tile)
 
 
 static func _pile_has(world: WorldState, tile: Vector2i, item_id: String) -> bool:
