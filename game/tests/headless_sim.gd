@@ -87,6 +87,8 @@ func _initialize() -> void:
 		for role in alms:
 			given.append("%s %.0f kg" % [role, int(alms[role]) / 1000.0])
 		print("Alms of the lord's grain: %s" % ("none" if given.is_empty() else ", ".join(given)))
+		print("Dark: %d rounds of work begun in the dark, %d torches lit" % [int(worlds[0].stats.get("dark_work_rounds", 0)),
+			int(worlds[0].stats.get("torches_lit", 0))])
 
 	if csv_path != "":
 		var file := FileAccess.open(csv_path, FileAccess.WRITE)

@@ -8,8 +8,13 @@ extends RefCounted
 ##            Skill 5 makes mostly Plain, 10 Plain to Good, 15 mostly Good, 20 Fine to Masterwork.
 ##   XP:      10 per hour of work, times the recipe's difficulty and the primary attribute factor.
 ##            Skill 10 takes about 2 years of full-time work, skill 20 about 6.
+##   Dark:    work begun where the light is below 0.3 takes 1.5x as long and comes out a little
+##            worse (quality value -0.05). A torch in hand or a fire nearby adds light (Light).
 
 const XP_PER_HOUR := 10.0
+const DARK_BELOW := 0.3
+const DARK_WORK_MULT := 1.5
+const DARK_QUALITY_PENALTY := 0.05
 const UNSKILLED_LEVEL := 10  # recipes with no skill run at normal speed
 const QUALITY_BANDS := [0.2, 0.55, 0.75, 0.9]
 

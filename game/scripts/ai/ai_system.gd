@@ -24,7 +24,7 @@ var givers: Array[JobGiver] = [
 	HouseholdJobs.Dress.new(),
 	TradeJobs.Farmer.new(), TradeJobs.Woodward.new(), TradeJobs.Baker.new(), TradeJobs.Smith.new(),
 	TradeJobs.Innkeeper.new(), TradeJobs.Hunter.new(),
-	HouseholdJobs.Deadwood.new(), HouseholdJobs.Rest.new(),
+	HouseholdJobs.Deadwood.new(), HouseholdJobs.Torches.new(), HouseholdJobs.Rest.new(),
 ]
 
 ## Dev statistics (not part of the world's state): jobs taken by kind, and
@@ -78,7 +78,7 @@ func run(world: WorldState, tick: int) -> void:
 		p.job_sites = []
 		if best.is_empty():
 			continue
-		p.actions = best["actions"]
+		p.actions = with_torch(world, p, best["actions"], tick)
 		p.job = best["tag"]
 		p.job_kind = best["kind"]
 		job_counts[p.job_kind] = int(job_counts.get(p.job_kind, 0)) + 1
@@ -104,6 +104,44 @@ func choose(world: WorldState, p: Pawn, tick: int, claims: Dictionary, sites: Di
 			best = offer
 			best["kind"] = kind
 	return best
+
+
+## Torches after dark (GDD §4): someone setting out from home when the sky is dark (light
+## below 0.3) lights a torch first, at the household's lit hearth, if the household has
+## one. It's kept burning for the next trip out (a torch burns 2 hours once lit) and put out
+## at home before bed, or once it's light.
+static func with_torch(world: WorldState, p: Pawn, actions: Array, tick: int) -> Array:
+	var h: Household = world.households.get(p.household_id)
+	if h == null or h.home_tile.x < 0 or not h.is_at_home(p.tile):
+		return actions
+	var leaves := false
+	for a in actions:
+		if a["type"] == "move" and not h.is_at_home(a["to"]):
+			leaves = true
+			break
+	var dark := world.weather.sky_light(tick) < WorkRules.DARK_BELOW
+	if p.has_lit_torch(tick):
+		var to_bed := false
+		for a in actions:
+			to_bed = to_bed or a["type"] == "sleep"
+		if dark and not to_bed:
+			return actions
+		return [{"type": "douse_torch"}] + actions
+	if not leaves or not dark:
+		return actions
+	var key := h.owner_key()
+	var carried := p.inventory.count("torch", key) > 0
+	if not carried and h.stores.count("torch", key) <= 0:
+		return actions
+	var hearth: Station = null
+	for s in world.stations_of("hearth"):
+		if s.household_id == h.id and s.fuel_hours > 0.0:
+			hearth = s
+			break
+	if hearth == null:
+		return actions
+	# Lit at the hearth, from one carried or from the household's stores (JobSystem._light_torch).
+	return [JobScripts.go(hearth.tile), {"type": "light_torch", "optional": true}] + actions
 
 
 ## Starving or collapsing people stop whatever else they're doing.

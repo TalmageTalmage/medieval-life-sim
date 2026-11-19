@@ -166,6 +166,28 @@ class Deadwood extends JobGiver:
 			JobScripts.go(ctx.household.home_tile), JobScripts.drop("home:%d" % ctx.household.id, "firewood")])
 
 
+## Torches (GDD §4): a household keeps TORCHES_KEPT at home for walks after dark, made at
+## its lit hearth from a bundle of firewood (2 torches), unless it's short of fuel.
+class Torches extends JobGiver:
+	const TORCHES_KEPT := 2
+	const FIREWOOD_SPARE := 3
+
+	func kind() -> String:
+		return "torches"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_adult() or not ctx.has_home() or not ctx.is_daytime() or ctx.fuel_rationing():
+			return {}
+		var tag := "torches:%d" % ctx.household.id
+		if ctx.home_count("torch") >= TORCHES_KEPT or ctx.home_count("firewood") < FIREWOOD_SPARE or not ctx.is_free(tag):
+			return {}
+		for hearth in ctx.home_stations("hearth"):
+			if hearth.fuel_hours > 0.5:
+				return job(48.0, tag, [JobScripts.go(hearth.tile),
+					{"type": "work", "recipe": "make_torches", "station": hearth.id, "count": 1}])
+		return {}
+
+
 class Rest extends JobGiver:
 	func kind() -> String:
 		return "rest"

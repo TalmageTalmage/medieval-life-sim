@@ -300,7 +300,15 @@ func _work(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 			return _fail(p, problem)
 		if station != null:
 			station.user_id = p.id
-		_hold(p, a, tick, WorkRules.work_ticks(r, _skill_level(p, r), p.speed_factor()))
+		var ticks := WorkRules.work_ticks(r, _skill_level(p, r), p.speed_factor())
+		# In the dark, work is slower and a little worse (GDD §4): a torch or a fire nearby helps.
+		if Light.at(world, p.tile, tick) < WorkRules.DARK_BELOW:
+			a["dark"] = true
+			ticks = roundi(ticks * WorkRules.DARK_WORK_MULT)
+			world.stats["dark_work_rounds"] = int(world.stats.get("dark_work_rounds", 0)) + 1
+		else:
+			a.erase("dark")
+		_hold(p, a, tick, ticks)
 		return CONTINUE
 	if tick < int(a["end_tick"]):
 		return CONTINUE
@@ -489,7 +497,10 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 	var quality := ItemStack.NO_QUALITY
 	for item_id in outputs:
 		if world.content.item(item_id).has_quality:
-			quality = WorkRules.quality_tier(WorkRules.quality_value(_skill_level(p, r), WorkRules.roll(world.rng.stream("work"))))
+			var value := WorkRules.quality_value(_skill_level(p, r), WorkRules.roll(world.rng.stream("work")))
+			if a.get("dark", false):
+				value -= WorkRules.DARK_QUALITY_PENALTY
+			quality = WorkRules.quality_tier(value)
 			break
 	if r.tool != "":
 		_tool(p, r.tool).durability -= 1
@@ -926,6 +937,7 @@ func _light_torch(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 	if _consume(world, p, at_fire, "torch", 1, "burned:torch") > 0:
 		return _fail(p, "the torch was gone")
 	p.torch_until = tick + SimClock.hours_to_ticks(world.content.item("torch").burn_hours)
+	world.stats["torches_lit"] = int(world.stats.get("torches_lit", 0)) + 1
 	return DONE
 
 

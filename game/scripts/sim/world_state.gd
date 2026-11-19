@@ -55,6 +55,8 @@ var animals: Dictionary = {}
 ## later). Newest last.
 var events: Array[Dictionary] = []
 const MAX_EVENTS := 500
+## Dev counters (work done in the dark, torches lit...), not part of the world's state.
+var stats: Dictionary = {}
 
 var _systems: Array[Dictionary] = []  # {"system": SimSystem, "period": int, "offset": int}
 var _people_ids_cache: Array[int] = []
