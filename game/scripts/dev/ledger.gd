@@ -103,3 +103,13 @@ func close_day(day: int) -> Dictionary:
 
 func get_state() -> Dictionary:
 	return {"totals": totals, "today": today}
+
+
+func set_state(state: Dictionary) -> void:
+	totals = state["totals"]
+	today = state["today"]
+
+
+## The closed days' flows, for the dev tools (saved, but not part of the hash).
+func set_history(days: Array) -> void:
+	history.assign(days)

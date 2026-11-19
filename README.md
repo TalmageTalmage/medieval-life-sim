@@ -9,7 +9,7 @@ The Godot 4.7.2 project is in [game/](game/).
 |---|---|
 | `tools\run.cmd` | Opens the game: the Phase 1 map with a free dev camera and the dev HUD |
 | `tools\test.cmd` | Runs every unit test headlessly (exit code 1 on failure) |
-| `tools\sim.cmd --days=60 --twin` | Simulates 60 days headlessly, checking the ledger and that two worlds from the same seed hash identically |
+| `tools\sim.cmd --days=60 --twin` | Simulates 60 days headlessly, checking the ledger and that two worlds from the same seed hash identically. Add `--reload` to save the world to a file and load it back halfway through every day (with `--twin`, the twin runs on without saving, so the run checks that saving loses nothing) |
 | `tools\survey.cmd` | The balance survey: runs seeds 1–4 for 60 days each and prints the alive counts every 10 days, who died when and why, the staple price ranges, what spoiled and who holds the coin, then a summary table. Options: `--seeds=1-4` (or `1,3,7`), `--days=N`, `--every=N`, `--no-dry-loss` (dry spells cost the wheat nothing), `--deaths` (list every death). Takes a few minutes |
 | `tools\budget.cmd` | Writes [docs/economy-budget.md](docs/economy-budget.md): every household's coin income, costs and work for one normal year at base prices. Try other prices with `--price=grain:1.2,bread:1.1 --summary` |
 | `tools\edit.cmd` | Opens the project in the Godot editor |
@@ -34,6 +34,7 @@ game/scripts/entities/  people (Pawn), item stacks, inventories, households
 game/scripts/strategy/  factions
 game/scripts/world/     terrain, chunks, the world map, streaming, floating origin, placeholder tiles
 game/scripts/worldgen/  the world plan and chunk generator
+game/scripts/save/      saving and loading a world (SaveManager)
 game/scripts/dev/       dev tools: state hash, ledger, camera, HUD, overlays
 game/tests/             unit tests (tests/unit), the test runner and the headless sim runner
 ```
@@ -44,5 +45,6 @@ game/tests/             unit tests (tests/unit), the test runner and the headles
 - Each midnight, the world records a SHA-256 hash of its whole state and checks the conservation ledger.
 - Chunks are generated from the seed on demand, on any thread, in any order; only tiles changed since generation are stored.
 - Rendering uses a floating origin; the simulation uses integer tile coordinates.
+- A save (`SaveManager`) holds a header (format, version, content hash, seed, date), the whole simulation state and only the map tiles changed since generation. A loaded world hashes the same, saves to the same bytes and runs on exactly as the saved one would have. Every piece of world state needs a `get_state()` (hashed and saved) and a matching `from_state()` or `set_state()`, and holds plain data with ids, never object references. Saves are zstd-compressed and written to a temporary file first, then moved into place. A save from a newer version won't load; one made with different content loads with a warning.
 - Item quantities are whole numbers: grams for goods sold by weight (grain, flour, venison, salt), pieces for everything else. Prices are per kg or per piece, as in the design doc.
 - Each content file's id matches its file name. `tools\test.cmd` checks every reference, that every made item has a recipe, and that every item has a use.

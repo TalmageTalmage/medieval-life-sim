@@ -3,8 +3,8 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-19)
-- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is next.
-- **Tests**: 241 pass. Twin runs are clean (16 days: 36/36).
+- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is under way: 7a (saving and loading) is done; 7b (the save in the game, dev snapshots) and 7c (the starting state) wait on D20 and D21.
+- **Tests**: 248 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
 - **Balance** (60 days, seeds 1–8, `tests/headless_sim.gd`): 240 of 288 alive with fires, 248 with fires off. How it got there: 6d 116 → part 1 142 → part 2 144 → 2b 181 → 2c 210 → 2d 194 → 2e 212 → 2f 239 → part 3 248 → 6e1 (fire, no firefighting) 132 → 6e2 240. Runs swing by ±30 between builds, so compare totals over 8 seeds.
 - **Left for the 1c balance pass**: the first deaths are broke producers (smiths, bakers, town farm households, around days 33–45) while coin pools at the inn and the carter; town firewood sits at its 1.00f cap on every seed; the woodward's cottage burns most often and takes 190–350 firewood with it.
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage and coin in one report. Run it before and after any change that touches food, prices or work.
@@ -19,6 +19,15 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 7a: saving and loading
+- **Code**: `save/save_manager.gd` (`SaveManager`); `WorldState.get_save_state` / `from_save_state`; a `from_state` or `set_state` beside every `get_state` (pawns, households, inventories, stations, buildings, animals, the cart, factions, the market, ownership, services, the ledger, the map, the systems).
+- **A save**: a header (format, version, content hash, seed, tick, date, alive count), then the world's whole state: the hashed state plus the dev records (the ledger's daily flows, the daily hashes, dev counters, AI job statistics). The map is generated again from the seed and only changed tiles are stored (none change in a normal run yet). Godot's own variant encoding, so ints, floats to the last bit, vectors and the order of every dictionary come back exactly. zstd-compressed, written to a temporary file and moved into place (a finished temporary file is read if the move didn't happen).
+- **Checks**: a newer version or something that isn't a save won't load; different content loads with a warning (D19).
+- **Fixes on the way**: the cart's route (`path`) and stops weren't in its state: now hashed and saved (daily hashes change from this build; behaviour doesn't).
+- **Tests** (`test_save.gd`, 7): a round trip mid-afternoon gives the same hash and re-saves to the same bytes; a loaded world runs on for a day and a half with the same daily hashes; the file round trip with its header; only changed tiles saved; no object references anywhere in the state; refusals; the content warning.
+- **The headless sim's `--reload`**: saves to a file and loads back halfway through every day, then goes on with the loaded world; with `--twin` the twin runs unsaved.
+- **Results**: 60 days on seed 2, saved and reloaded every day: twin ok on all 60 days, ledger clean, 36 of 36 alive (the same as without saving). 16 days on seed 1: the same, 36/36. Saves are 60–90 KB and take about 25 ms to write and 22 ms to load.
 
 ### Review fixes (PR #5)
 - **Prices**: a household with nobody left alive no longer marks its goods down (`mark_down_unsold`). A dead woodward's firewood used to drag the board's reference down 10% a day to the floor.

@@ -210,3 +210,9 @@ static func _no(crime: String, reason: String) -> Dictionary:
 
 func get_state() -> Dictionary:
 	return {"records": records, "grants": grants, "next_grant": _next_grant}
+
+
+func set_state(state: Dictionary) -> void:
+	records = state["records"]
+	grants = state["grants"]
+	_next_grant = int(state["next_grant"])

@@ -10,7 +10,12 @@ extends SceneTree
 ##   --churn      add a test system that changes random tiles every in-game hour
 ##   --empty      skip the starting village (households, stations, trees, stores)
 ##   --csv=path   write one row of stats per day
-## Exit code 1 if the ledger finds unexplained changes or the twin worlds diverge.
+##   --reload     save the world to a file and load it back halfway through every day, then go on
+##                with the loaded world (with --twin, the twin runs on unsaved: a saving check)
+## Exit code 1 if the ledger finds unexplained changes, the twin worlds diverge or a reload
+## doesn't give back the same state.
+
+const RELOAD_PATH := "user://headless_reload.save"
 
 const TileChurnSystem := preload("res://tests/support/tile_churn_system.gd")
 
@@ -23,11 +28,13 @@ func _initialize() -> void:
 	var churn := args.has("churn")
 	var empty := args.has("empty")
 	var csv_path := str(args.get("csv", ""))
+	var reload := args.has("reload")
 
 	var worlds: Array[WorldState] = [_make_world(seed_value, churn, empty)]
 	if twin:
 		worlds.append(_make_world(seed_value, churn, empty))
-	print("Headless sim: seed %d, %d days%s%s" % [seed_value, days, ", twin check" if twin else "", ", tile churn" if churn else ""])
+	print("Headless sim: seed %d, %d days%s%s%s" % [seed_value, days, ", twin check" if twin else "",
+		", tile churn" if churn else "", ", saved and reloaded every day" if reload else ""])
 
 	var failures := PackedStringArray()
 	var deaths := PackedStringArray()
@@ -40,7 +47,15 @@ func _initialize() -> void:
 	for d in days:
 		var ticks := worlds[0].ticks_until_next_day()
 		var t0 := Time.get_ticks_usec()
-		worlds[0].run_ticks(ticks)
+		var reload_note := ""
+		if reload:
+			worlds[0].run_ticks(ticks / 2)
+			var reloaded := _reload(worlds[0], failures)
+			reload_note = "  " + str(reloaded["note"])
+			worlds[0] = reloaded["world"]
+			worlds[0].run_ticks(ticks - ticks / 2)
+		else:
+			worlds[0].run_ticks(ticks)
 		var ms := (Time.get_ticks_usec() - t0) / 1000.0
 		var world := worlds[0]
 		var day := world.clock.day_index() - 1
@@ -55,7 +70,8 @@ func _initialize() -> void:
 			else:
 				note = "  twin ok"
 		var per_sec := ticks / maxf(ms / 1000.0, 0.000001)
-		print("  %-24s hash %s  %7.1f ms  (%.0f ticks/s)%s" % [SimClock.date_string_for_day(day), StateHash.short(day_hash), ms, per_sec, note])
+		print("  %-24s hash %s  %7.1f ms  (%.0f ticks/s)%s%s" % [SimClock.date_string_for_day(day), StateHash.short(day_hash), ms, per_sec,
+			note, reload_note])
 		if not world.people.is_empty():
 			print("      " + _village_line(world))
 			for e in world.events:
@@ -119,6 +135,35 @@ func _initialize() -> void:
 		for failure in failures:
 			print("FAIL: %s" % failure)
 		quit(1)
+
+
+## Saves the world to a file and loads it back: {"world": the loaded world (or the same one if
+## loading failed), "note": the save's size and time}. A loaded world must hash the same and
+## save to the same bytes.
+func _reload(world: WorldState, failures: PackedStringArray) -> Dictionary:
+	var when := "%s %s" % [world.clock.date_string(), world.clock.time_string()]
+	var t0 := Time.get_ticks_usec()
+	var error := SaveManager.save_world(world, RELOAD_PATH)
+	var save_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	if error != OK:
+		failures.append("%s: saving failed (error %d)" % [when, error])
+		return {"world": world, "note": "SAVE FAILED"}
+	var size_kb := FileAccess.get_file_as_bytes(RELOAD_PATH).size() / 1024.0
+	t0 = Time.get_ticks_usec()
+	var result := SaveManager.load_world(RELOAD_PATH)
+	var load_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	if result["world"] == null:
+		failures.append("%s: loading failed: %s" % [when, result["error"]])
+		return {"world": world, "note": "LOAD FAILED"}
+	var loaded: WorldState = result["world"]
+	var note := "save %.0f KB, %.0f ms, load %.0f ms" % [size_kb, save_ms, load_ms]
+	if loaded.compute_hash() != world.compute_hash():
+		failures.append("%s: the loaded world hashes differently" % when)
+		note += "  RELOAD MISMATCH"
+	elif SaveManager.to_bytes(loaded) != SaveManager.to_bytes(world):
+		failures.append("%s: the loaded world saves to different bytes" % when)
+		note += "  RELOAD BYTES DIFFER"
+	return {"world": loaded, "note": note}
 
 
 func _make_world(seed_value: int, churn: bool, empty: bool) -> WorldState:

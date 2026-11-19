@@ -7,7 +7,23 @@ Design calls waiting on the designer, and the ones already made.
 Each open question lists its options with the recommended one first. Values marked **starting value** are in the game now and stay until you decide.
 
 ## Open
-None. The next questions come with step 7.
+
+### D19. A save made with different content
+Content (items, recipes, workstations...) changes all the time in dev builds. Each save records a hash of the content it was made with.
+- **a (recommended, starting value)**: load it with a warning. Content that was removed can still break the loaded world. Revisit before release.
+- **b**: refuse to load it.
+- **c**: refuse, unless the game is started with `--force`.
+
+### D20. The save in the dev game (part 7b)
+GDD §3: one save slot per world, written on sleep, on quit and every 10 real minutes, and no loading of earlier states. Sleep, quitting to a menu and dying come with the player in 1b.
+- **a (recommended)**: the dev game autosaves on quit and every 10 real minutes to one slot per seed, and continues that world only when started with `--continue`. A plain start makes a new world, as now, so screenshots and `--advance-hours` keep working. Dev snapshots too: F5 takes one, F9 goes back to it. The full no-reload rule (always continue, no other way back) comes with 1b's menu.
+- **b**: the GDD rule now: starting the game always continues the seed's world, and `--new` starts over.
+- **c**: no autosave until 1b; only the dev snapshots.
+
+### D21. Where a household's stores are (part 7c)
+Today a household's stores are one inventory at its home tile, reachable from anywhere in the home. The code noted that containers would be placed in step 7.
+- **a (recommended)**: keep them as they are until Phase 2 brings bulk and containers. Theft in 1c can target "the stores of the house at this tile"; walls already hide it.
+- **b**: put a stores chest (a station) in each home now and keep the stores in its pile, so the stores are a thing at a tile that can later be locked, carried off or burned on its own.
 
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).

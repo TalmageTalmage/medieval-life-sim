@@ -71,5 +71,26 @@ static func freight_fee(kg: float) -> int:
 
 func get_state() -> Dictionary:
 	return {"id": id, "household": household_id, "tile": tile, "next": move_next, "progress": move_progress,
-		"inventory": inventory.get_state(), "at": at, "heading": heading, "path_index": path_index,
-		"driver": driver_id, "passengers": passenger_ids, "last_departure": last_departure_hour, "mule_fed": mule_fed}
+		"inventory": inventory.get_state(), "stops": stops, "at": at, "heading": heading, "path": path,
+		"path_index": path_index, "driver": driver_id, "passengers": passenger_ids, "last_departure": last_departure_hour,
+		"mule_fed": mule_fed}
+
+
+static func from_state(s: Dictionary) -> Cart:
+	var c := Cart.new()
+	c.id = int(s["id"])
+	c.household_id = int(s["household"])
+	c.tile = s["tile"]
+	c.move_next = s["next"]
+	c.move_progress = float(s["progress"])
+	c.inventory = Inventory.from_state(s["inventory"])
+	c.stops = s["stops"]
+	c.at = str(s["at"])
+	c.heading = str(s["heading"])
+	c.path.assign(s["path"])
+	c.path_index = int(s["path_index"])
+	c.driver_id = int(s["driver"])
+	c.passenger_ids.assign(s["passengers"])
+	c.last_departure_hour = float(s["last_departure"])
+	c.mule_fed = bool(s["mule_fed"])
+	return c

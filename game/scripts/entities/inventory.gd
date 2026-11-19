@@ -109,3 +109,13 @@ func get_state() -> Dictionary:
 	for stack in stacks:
 		states.append(stack.get_state())
 	return {"capacity_kg": capacity_kg if capacity_kg != INF else -1.0, "stacks": states}
+
+
+## An inventory rebuilt from get_state(), its stacks in the same order (loading a save).
+static func from_state(state: Dictionary) -> Inventory:
+	var inv := Inventory.new()
+	var capacity := float(state["capacity_kg"])
+	inv.capacity_kg = INF if capacity < 0.0 else capacity
+	for stack_state in state["stacks"]:
+		inv.stacks.append(ItemStack.from_state(stack_state))
+	return inv

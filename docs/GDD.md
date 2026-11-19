@@ -53,6 +53,8 @@ Roughly 1300–1450, Europe-inspired, low-fantasy, with no magic. The technology
   - Sleeping, waiting and riding fast-forward the world, and are interrupted by danger, by someone addressing you, or by a fire alarm.
   - There's no other speed-up. Dev builds also have 1–100× speed and single-tick stepping.
 - **Saving: no reloading.** Each world has one save slot, written on sleep, on quit, and every 10 real minutes. There's no manual save and no loading of earlier states. Dev builds have separate snapshots.
+  - **What a save holds**: the seed, the whole simulation state, and only the map tiles that differ from what the seed generates. Loading generates the map again from the seed and puts the changes back, and the world goes on exactly as it would have without the save.
+  - **Versions**: a save from a newer version of the game won't load. One made with different content (items, recipes...) loads with a warning (*starting value*, D19).
 - **Aging**:
   - Ages follow the calendar.
   - Adulthood comes at 14, and most people die between 40 and 60.
