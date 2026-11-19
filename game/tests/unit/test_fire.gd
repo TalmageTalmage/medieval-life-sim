@@ -277,6 +277,29 @@ func test_a_tile_put_out_with_water_stays_soaked_for_an_hour() -> void:
 	assert_near(FireSystem.flammability(w, tile), 0.9, 0.0001, "thatch again")
 
 
+func test_a_household_whose_bucket_burned_draws_with_the_wells() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var h: Household = s["h"]
+	var well := w.add_station("well", Vector2i(103, 108), Ownership.commons("hamlet"))
+	w.create_items(well.pile, "bucket", 2, Ownership.commons("hamlet"), "test")
+	w.create_items(h.stores, "grain", 5000, h.owner_key(), "test")
+	w.create_items(h.stores, "firewood", 20, h.owner_key(), "test")
+	assert_eq(h.stores.count("bucket"), 0, "no bucket at home")
+	var p: Pawn = w.people[1]
+	p.ai_enabled = true
+	p.tile = h.home_tile
+	var ticks := 0
+	while h.stores.count("water") <= 0 and ticks < 4 * HOUR:
+		w.step()
+		ticks += 1
+	assert_true(h.stores.count("water") > 0, "water fetched")
+	w.run_ticks(HOUR / 10)
+	assert_eq(well.pile.count("bucket"), 2, "the well's bucket left at the well")
+	assert_eq(p.inventory.count("bucket"), 0)
+	assert_eq(w.ledger.verify().size(), 0, str(w.ledger.verify()))
+
+
 func test_the_bucket_line_saves_the_house() -> void:
 	var s := _scene()
 	var w: WorldState = s["w"]

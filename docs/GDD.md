@@ -567,7 +567,7 @@ Last year's harvest is in store, and the fields are ploughed but not yet sown.
   - **Smith**: 30 iron bars.
   - **General shop**: 80 kg salt, 40 linen strips, 10 tunics, 10 hoods, 4 cloaks, 10 pairs of shoes, 2 packs.
 - **Tools and clothing**: everyone has clothing and their trade's tools.
-- **Buckets**: one per household, plus 2 at each well.
+- **Buckets**: one per household, plus 2 at each well. A household without a bucket of its own (one lost in a fire) draws water with one of the well's and leaves it there.
 - **Food check**:
   - **Hamlet**: about 360 meals in store, against about 200 needed before the harvest.
   - **Town**: about 720 meals, against about 540.

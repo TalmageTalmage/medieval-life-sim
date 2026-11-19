@@ -56,18 +56,29 @@ class Water extends JobGiver:
 			return {}
 		var bucket: Variant = ctx.fetch_tool("bucket")
 		var well := ctx.nearest_usable("well")
-		if bucket == null or well == null:
+		if well == null:
+			return {}
+		# With no bucket of its own (one burned, say), the household draws with one of the well's
+		# and leaves it there.
+		var borrow := bucket == null
+		if borrow and well.pile.count("bucket") <= 0:
 			return {}
 		var n := mini(target - have, maxi(floori((ctx.room_kg() - 1.0) / 10.0), 1))
 		var home := "home:%d" % ctx.household.id
+		var at_well := "station:%d" % well.id
 		var actions: Array = []
-		actions.append_array(bucket)
+		if not borrow:
+			actions.append_array(bucket)
 		actions.append(JobScripts.go(well.tile))
+		if borrow:
+			actions.append(JobScripts.take(at_well, "bucket", 1))
 		actions.append({"type": "work", "recipe": "draw_water", "station": well.id, "count": n})
-		actions.append(JobScripts.take("station:%d" % well.id, "water", n))
+		actions.append(JobScripts.take(at_well, "water", n))
+		if borrow:
+			actions.append(JobScripts.drop(at_well, "bucket"))
 		actions.append(JobScripts.go(ctx.household.home_tile))
 		actions.append(JobScripts.drop(home, "water"))
-		if not (bucket as Array).is_empty():
+		if not borrow and not (bucket as Array).is_empty():
 			actions.append(JobScripts.drop(home, "bucket"))
 		return job(64.0, "water:%d" % ctx.household.id, actions)
 
