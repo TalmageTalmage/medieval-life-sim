@@ -111,6 +111,8 @@ func refresh() -> void:
 	_since = 0.0
 	if not is_open():
 		return
+	if not _on_tile.has(ref):
+		_on_tile.clear()  # followed a link off the clicked tile: its list no longer applies
 	var head := "[b]Inspector[/b]   %s" % Inspector.esc(Inspector.title(world, ref))
 	head += "      [url=back]back[/url]" if not _back.is_empty() else ""
 	head += "   [url=close]close[/url]"

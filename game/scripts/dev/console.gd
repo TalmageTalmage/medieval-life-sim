@@ -17,15 +17,17 @@ extends RefCounted
 
 const SPAWN_CAUSE := "dev_spawn"
 const FIRE_CAUSE := "dev"
-const MAX_ADVANCE_DAYS := 60
+## `advance` runs on the game's thread, about 3 s a day of game time: longer runs belong to
+## the headless sim.
+const MAX_ADVANCE_DAYS := 10
 
 const HELP := {
 	"help": "help [command]: the commands, or one in full",
-	"advance": "advance N[m|h|d]: run the world on N minutes, hours (the default) or days, now",
+	"advance": "advance N[m|h|d]: run the world on N minutes, hours (the default) or days, now (up to 10 days; the window waits, about 3 s a day)",
 	"until": "until hh:mm: run the world on to the next hh:mm",
 	"pause": "pause: pause or unpause",
 	"speed": "speed 1-100: run at 1x, 2x, 5x, 10x, 25x, 50x or 100x",
-	"tp": "tp <who> <where>: move someone there at once (they drop what they were doing)",
+	"tp": "tp <who> <where>: move someone there at once, indoors or out (they drop what they were doing; not a carter driving on the road)",
 	"look": "look <where>: point the camera there",
 	"follow": "follow <who>: follow someone with the camera",
 	"inspect": "inspect <who|where|ref>: open the inspector (e.g. inspect item:grain)",
@@ -35,7 +37,7 @@ const HELP := {
 	"spawn": "spawn <item> [amount] [to <who|household|where>]: create goods (in kg or pieces; default 1) in someone's hands, a household's stores, a station's pile or on the ground (default: what the inspector shows, else the ground under the camera). The ledger records them as dev_spawn",
 	"kill": "kill <who>: they die (cause: dev)",
 	"heal": "heal <who>: hunger, rest and health back to 100",
-	"set": "set <who> hunger|rest|health <0-100>",
+	"set": "set <who> hunger|rest|health <0-100> (health 0 kills, as kill does)",
 	"overlay": "overlay <fertility|ownership|fire|light|paths|reputation|off>: show a map overlay (F4 steps through them)",
 	"dashboard": "dashboard [hamlet|town]: open or close the economy dashboard (F6), or open it on a settlement",
 	"hash": "hash: the world's state hash now",
@@ -159,21 +161,25 @@ static func _teleport(world: WorldState, args: PackedStringArray, context: Dicti
 	var tile: Vector2i = where["tile"]
 	if not p.alive:
 		return _fail("%s is dead." % p.full_name())
-	if not world.pathfinder().is_walkable(tile):
+	if not can_stand(world, tile):
 		return _fail("Nobody can stand at %s." % _tile_text(tile))
-	# Someone riding gets off first (stopping the ride does that); a driver mid-road can't.
-	for cart_id in world.carts:
-		if (world.carts[cart_id] as Cart).riders().has(p.id):
-			JobSystem.abort(world, p)
-	for cart_id in world.carts:
-		if (world.carts[cart_id] as Cart).riders().has(p.id):
-			return _fail("%s is on the cart and can't get off here." % p.full_name())
+	# A passenger gets off where the cart is (stopping the ride does that); the driver can't
+	# leave the cart on the road.
+	var cart := CartSystem.riding(world, p)
+	if cart != null and cart.driver_id == p.id and cart.at == "":
+		return _fail("%s is driving the cart on the road; try again once it stops." % p.full_name())
 	JobSystem.abort(world, p)
 	p.tile = tile
 	p.move_next = tile
 	p.move_progress = 0.0
 	_record(world, "tp %s %s" % [p.id, _tile_text(tile)])
 	return {"ok": true, "text": "%s is now at %s" % [p.full_name(), _tile_text(tile)], "ui": {"look": tile}}
+
+
+## Whether a person can stand on a tile: one that can be walked outdoors, or any floor tile
+## inside a building (the outdoor pathfinder counts buildings as solid).
+static func can_stand(world: WorldState, tile: Vector2i) -> bool:
+	return world.map.tile_in_bounds(tile) and (world.pathfinder().is_walkable(tile) or world.building_at(tile) != null)
 
 
 static func _look(world: WorldState, args: PackedStringArray, context: Dictionary) -> Dictionary:
@@ -272,7 +278,11 @@ static func _set_need(world: WorldState, args: PackedStringArray, context: Dicti
 	if who.has("error"):
 		return _fail(who["error"])
 	var p: Pawn = who["pawn"]
+	if not p.alive:
+		return _fail("%s is dead." % p.full_name())
 	var value := clampf(args[2].to_float(), 0.0, 100.0)
+	if args[1].to_lower() == "health" and value <= 0.0:
+		return _kill(world, PackedStringArray([str(p.id)]), context, line)
 	p.set(args[1].to_lower(), value)
 	_record(world, line)
 	return _ok("%s: %s %.0f" % [p.full_name(), args[1].to_lower(), value])
@@ -444,7 +454,13 @@ static func find_place(world: WorldState, text: String, context: Dictionary = {}
 			var camera: Vector2 = context.get("camera", Vector2(world.plan.hamlet_center))
 			return {"tile": Vector2i(roundi(camera.x), roundi(camera.y))}
 		"this":
-			var area := Inspector.area_of(world, str(context.get("selected", "")))
+			var ref := str(context.get("selected", ""))
+			var id := ref.get_slice(":", 1).to_int()
+			if ref.begins_with("household:") and world.households.has(id):
+				return {"tile": (world.households[id] as Household).home_tile}
+			if ref.begins_with("building:") and world.buildings.has(id):
+				return {"tile": (world.buildings[id] as Building).door_inside}
+			var area := Inspector.area_of(world, ref)
 			if area.size == Vector2i.ZERO:
 				return {"error": "The inspector isn't showing a place."}
 			return {"tile": area.position}

@@ -16,7 +16,7 @@ var _header: RichTextLabel
 var _charts: Array[DashboardChart] = []
 var _table: RichTextLabel
 var _since := 0.0
-var _charted_days := -1
+var _charted_day := -2
 var _charted_settlement := ""
 
 
@@ -104,13 +104,15 @@ func refresh(force: bool) -> void:
 	var sampled := world.economy_history.size()
 	_header.text = "[font_size=18][b]Economy[/b][/font_size]   %s      [url=close]close[/url] (F6)\n[color=#9b9890]%s %s. One sample a night: %d day%s so far. Hover over a chart for a day's values.[/color]" % [
 		"   ".join(links), world.clock.date_string(), world.clock.time_string(), sampled, "" if sampled == 1 else "s"]
-	if force or sampled != _charted_days or settlement != _charted_settlement:
+	# Charts again after each new sample (by its day: the history stops growing at 120 days).
+	var last_day := int(world.economy_history[sampled - 1]["day"]) if sampled > 0 else -1
+	if force or last_day != _charted_day or settlement != _charted_settlement:
 		_chart()
 	_table.text = EconomyStats.report(world, settlement)
 
 
 func _chart() -> void:
-	_charted_days = world.economy_history.size()
+	_charted_day = int(world.economy_history[world.economy_history.size() - 1]["day"]) if not world.economy_history.is_empty() else -1
 	_charted_settlement = settlement
 	var days := EconomyStats.days(world)
 	var prices: Array[Dictionary] = []

@@ -65,7 +65,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 
 ## Status (2026-11-19)
 - **Phase 1a's steps 1–8 are done**: through 6 (weather, crops, spoilage, light and sight, deer, fire, with the food-margin follow-ups), 7 (saving and the starting state) and 8 (the dev tools: 8a inspector, 8b console, 8c map overlays, 8d economy dashboard). Its balance goal waits for the 1c balance pass. **Next, by the PLAN: Phase 1b, the player side.**
-- 277 tests pass. Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload.
+- 279 tests pass. Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload.
 - **Balance**: 60-day runs, seeds 1–8, end with 240 of 288 alive (248 with fires off). The first deaths are broke producers (smiths, bakers, town farm households); that and town firewood at its cap wait for the 1c balance pass. The winter check: seed kept in 30 of 32 farm-winters, but town households mostly lack their winter fuel (D22: left for 1c). Details in `docs/STATUS.md`.
 - **No open decisions**: D1–D23 are answered (`docs/DECISIONS.md`).
 - **Before starting a part**, read its section of `docs/STATUS.md` and any open decision it touches.

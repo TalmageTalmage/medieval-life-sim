@@ -37,7 +37,7 @@ func test_advance_and_until_run_the_world_on() -> void:
 	_run(world, "advance 1d")
 	assert_eq(world.clock.day_index(), 2)
 	assert_false(_run(world, "advance soon")["ok"])
-	assert_false(_run(world, "advance 61d")["ok"])
+	assert_false(_run(world, "advance 11d")["ok"], "at most 10 days: the window waits while it runs")
 	assert_eq(int(world.stats.get("dev_commands", 0)), 0, "running time on isn't a change to the world")
 
 
@@ -199,3 +199,44 @@ func test_finding_people_and_places() -> void:
 	assert_eq(DevConsole.find_place(world, "here", {"camera": Vector2(10.4, 20.6)})["tile"], Vector2i(10, 21))
 	assert_eq(DevConsole.find_place(world, "12, 34")["tile"], Vector2i(12, 34))
 	assert_true(DevConsole.find_place(world, "-3,4").has("error"), "off the map")
+
+
+func test_teleport_indoors_and_the_cart() -> void:
+	var world := _village(10)
+	var baker := _person(world, "baker")
+	var h: Household = world.households[baker.household_id]
+	var other := _person(world, "smith")
+	var result := _run(world, "tp %d %s" % [other.id, h.name])
+	assert_true(result["ok"], result["text"])
+	assert_eq(other.tile, h.home_tile, "into the Baxters' house")
+	assert_true(world.building_at(other.tile) != null)
+	baker.tile = h.home_tile
+	assert_true(_run(world, "tp %d %d" % [_person(world, "farmer").id, baker.id])["ok"], "to someone indoors")
+	var b := world.building_at(h.home_tile)
+	assert_eq(DevConsole.find_place(world, "this", {"selected": "building:%d" % b.id})["tile"], b.door_inside)
+	assert_eq(DevConsole.find_place(world, "this", {"selected": "household:%d" % h.id})["tile"], h.home_tile)
+	# The carter driving on the road can't be taken off the cart; nothing changes.
+	var cart: Cart = world.carts[world.carts.keys()[0]]
+	for i in 200:
+		if cart.at == "" and cart.driver_id != 0:
+			break
+		world.run_ticks(SimClock.TICKS_PER_HOUR / 4)
+	assert_true(cart.at == "" and cart.driver_id != 0, "the cart sets out within two days")
+	var driver: Pawn = world.people[cart.driver_id]
+	var before := world.compute_hash()
+	result = _run(world, "tp %d hamlet" % driver.id)
+	assert_false(result["ok"], "the driver stays on the cart")
+	assert_true(str(result["text"]).contains("driving"), result["text"])
+	assert_eq(world.compute_hash(), before, "and nothing changed")
+	for pawn_id in cart.passenger_ids.duplicate():
+		assert_true(_run(world, "tp %d hamlet" % pawn_id)["ok"], "a passenger gets off")
+		assert_false(cart.riders().has(int(pawn_id)))
+
+
+func test_set_health_to_nothing_kills() -> void:
+	var world := _village(11)
+	var p := _person(world, "smith")
+	assert_true(_run(world, "set %d health 0" % p.id)["ok"])
+	assert_false(p.alive)
+	assert_eq(p.death_cause, "dev")
+	assert_false(_run(world, "set %d hunger 50" % p.id)["ok"], "not on the dead")

@@ -141,19 +141,24 @@ static func report(world: WorldState, settlement: String) -> String:
 	lines.append("[/table]")
 
 	lines.append("")
-	lines.append("[b]Coin[/b] (held now, and the change over the last %d day%s)" % [shown_days, "" if shown_days == 1 else "s"])
-	var before := {}
+	# The change is between midnights, the same closed days as the goods' flows (once there are
+	# enough: the first day has no sample before it).
 	var history := world.economy_history
-	if not history.is_empty():
-		var old: Dictionary = history[maxi(history.size() - FLOW_DAYS, 0)]
-		before = (old["settlements"] as Dictionary).get(settlement, {}).get("coin", {})
+	var span := mini(history.size() - 1, FLOW_DAYS)
+	var before := {}
+	var after := {}
+	if span > 0:
+		before = (history[history.size() - 1 - span]["settlements"] as Dictionary).get(settlement, {}).get("coin", {})
+		after = (history[history.size() - 1]["settlements"] as Dictionary).get(settlement, {}).get("coin", {})
+	lines.append("[b]Coin[/b] (held now%s)" % (", and the change over the last %d day%s to midnight" % [span, "" if span == 1 else "s"]
+		if span > 0 else ""))
 	var coin: Dictionary = entry["coin"]
 	var order := coin.keys()
 	order.sort_custom(func(a: int, b: int) -> bool: return int(coin[a]) > int(coin[b]) or (int(coin[a]) == int(coin[b]) and a < b))
 	var parts := PackedStringArray()
 	for household_id in order:
 		var h: Household = world.households[household_id]
-		var change := int(coin[household_id]) - int(before.get(household_id, coin[household_id]))
+		var change := int(after.get(household_id, 0)) - int(before.get(household_id, after.get(household_id, 0)))
 		parts.append("%s %df%s" % [h.name, int(coin[household_id]), " (%+d)" % change if change != 0 else ""])
 	lines.append(", ".join(parts))
 	for faction_id in world.factions:

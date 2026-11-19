@@ -225,6 +225,13 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var typed := event as InputEventKey
+	if typed != null and console.is_open() and not (typed.keycode >= KEY_F1 and typed.keycode <= KEY_F12):
+		return  # typing belongs to the console; only the F keys still work
+	if dashboard.is_open() and (event.is_action_pressed(&"inspector_close") or event.is_action_pressed(&"inspector_back")):
+		if event.is_action_pressed(&"inspector_close"):
+			dashboard.toggle()  # Esc closes the dashboard, not the inspector behind it
+		return
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 		var at := origin.render_to_tile(overlays.get_global_mouse_position())

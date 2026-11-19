@@ -84,6 +84,9 @@ func _input(event: InputEvent) -> void:
 	elif key.physical_keycode == KEY_ESCAPE and is_open():
 		toggle()
 		get_viewport().set_input_as_handled()
+	elif is_open() and not _line.has_focus() and not (key.keycode >= KEY_F1 and key.keycode <= KEY_F12):
+		# A click elsewhere (an inspector link) took the keyboard: typing goes back to the console.
+		_line.grab_focus()
 
 
 func _submit(line: String) -> void:

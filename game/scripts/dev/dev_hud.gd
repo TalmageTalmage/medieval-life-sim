@@ -5,9 +5,9 @@ extends CanvasLayer
 
 const HELP := "WASD / arrows: pan    mouse wheel: zoom    middle-drag: pan\n" \
 	+ "Space: pause    .  step one tick    1-7: speed 1x 2x 5x 10x 25x 50x 100x\n" \
-	+ "F1: this help    F2: chunk borders    F3: follow the watched person    F4: the next map overlay\n" \
-	+ "F5: take a dev snapshot    F6: the economy dashboard    F9: go back to it (the autosave is written on quit and every 10 minutes)\n" \
-	+ "Left click: inspect what's there (links go further)    Backspace: back    Esc: close the inspector\n" \
+	+ "F1: this help    F2: chunk borders    F3: follow the watched person    F4: the next map overlay    F6: the economy dashboard\n" \
+	+ "F5: take a dev snapshot    F9: go back to the snapshot (the autosave is written on quit and every 10 minutes)\n" \
+	+ "Left click: inspect what's there (links go further)    Backspace: back    Esc: close the dashboard or the inspector\n" \
 	+ "` (left of 1): the console (help lists its commands)"
 
 var _status: Label
