@@ -570,10 +570,11 @@ Last year's harvest is in store, and the fields are ploughed but not yet sown.
   - **General shop**: 80 kg salt, 40 linen strips, 10 tunics, 10 hoods, 4 cloaks, 10 pairs of shoes, 2 packs.
 - **Tools and clothing**: everyone has clothing and their trade's tools.
 - **Buckets**: one per household, plus 2 at each well (the hunter's own well included). A household without a bucket of its own (one lost in a fire) draws water with one of the well's and leaves it there.
-- **Food check**:
-  - **Hamlet**: about 360 meals in store, against about 200 needed before the harvest.
-  - **Town**: about 720 meals, against about 540.
+- **Food check** (meals the households could make from their stores, seed corn kept back; the harvest comes about 10 days in, at 2 meals a day each):
+  - **Hamlet**: about 370 meals in store (and the lord's 20 kg reserve, 40 more), against about 200 needed before the harvest for its 9 people (10 with the player).
+  - **Town**: about 800 meals, against about 540 for its 27.
   - The town is the tighter of the two.
+- **Day 1's first plans**: the households plan before the first dawn, so their first orders can already strike deals on the boards (in seed 1, the hamlet baker buys 10 firewood from the woodward, to be fetched on day 1), and the steward hands the manor's household its coin from the lord's (110f in seed 1).
 
 ## 27. The year
 
@@ -1030,7 +1031,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Determinism**: two headless runs from the same seed give identical daily hashes.
 - **Ledger**: zero unexplained item or coin changes.
 - **Stability**: a 60-day run with no player. Both settlements survive, prices stay in bounds, the deer stay above 4, and the forest isn't cut bare.
-- **Planner**: in a normal year every household keeps its seed and has its winter fuel in stock by the start of winter.
+- **Planner**: in a normal year every household keeps its seed and has its winter fuel in stock by the start of winter (fuel bought and waiting to be fetched counts; the 10% margin doesn't). The headless sim and the survey check this at the start of each winter.
 - **Trade**:
   - The hamlet sells grain to the town and buys tools and salt.
   - The two boards' grain prices stay within about 1.3× of each other.

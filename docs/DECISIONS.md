@@ -7,7 +7,12 @@ Design calls waiting on the designer, and the ones already made.
 Each open question lists its options with the recommended one first. Values marked **starting value** are in the game now and stay until you decide.
 
 ## Open
-None.
+
+### D22. Town households don't have their winter fuel in by the start of winter
+The GDD's planner check (§42): in a normal year every household keeps its seed and has its winter fuel in stock by the start of winter. 7c checks it at the start of each winter (survey, 60 days, seeds 1–8, 32 winters). Seed is kept in 30 of 32 farm-winters. Winter fuel isn't: only 6–13 of 14 households have it in the first winter, and it's the town households that fall short almost every winter (the three farm households, the smith, the town baker, sometimes the manor, shop, inn and carter). Two runs reach a winter when no household has it (seed 5 year 3, seed 8 year 4). The hamlet is short only in those collapses. This is the town firewood problem already left for the 1c balance pass (D15, D18), now with a measure.
+- **a (recommended)**: leave it for the 1c balance pass and use the winter check as its measure there. Step 7 ends here and step 8 (the inspector, console, overlays, economy dashboard) is next.
+- **b**: a follow-up part now (7d): find why (the woodward's output, the carter's loads, the price cap, the town's bids) and fix the town's winter fuel before step 8.
+- **c**: a small planner change now: households start buying toward winter in summer, not autumn, so the stock builds over 8 days instead of 4; then look again.
 
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).

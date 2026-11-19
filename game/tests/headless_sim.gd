@@ -42,6 +42,7 @@ func _initialize() -> void:
 	var alms := {}  # household role -> grams given
 	var fire_starts := {}  # cause -> count
 	var burned_buildings := PackedStringArray()
+	var winters := PackedStringArray()
 	var rows := PackedStringArray(["day,date,end_tick,hash,sim_ms,ticks_per_sec,modified_tiles,chunks_generated,ledger_problems"])
 	var started := Time.get_ticks_usec()
 	for d in days:
@@ -74,6 +75,11 @@ func _initialize() -> void:
 			note, reload_note])
 		if not world.people.is_empty():
 			print("      " + _village_line(world))
+			if world.clock.season() == SimClock.Season.WINTER and world.clock.day_of_season() == 1:
+				var ready := "Winter readiness, year %d: %s" % [world.clock.year(),
+					HouseholdPlanner.winter_readiness_text(HouseholdPlanner.winter_readiness(world))]
+				winters.append(ready)
+				print("      " + ready)
 			for e in world.events:
 				if int(e["tick"]) < day * SimClock.TICKS_PER_DAY:
 					continue
@@ -117,6 +123,8 @@ func _initialize() -> void:
 		print("Dark: %d rounds of work begun in the dark, %d torches lit" % [int(worlds[0].stats.get("dark_work_rounds", 0)),
 			int(worlds[0].stats.get("torches_lit", 0))])
 		print("Fire: %s" % _fire_summary(worlds[0], fire_starts, burned_buildings))
+		for line in winters:
+			print(line)
 
 	if csv_path != "":
 		var file := FileAccess.open(csv_path, FileAccess.WRITE)

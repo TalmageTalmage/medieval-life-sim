@@ -3,8 +3,8 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-19)
-- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is under way: 7a (saving and loading) and 7b (the save in the game, dev snapshots) are done; 7c (the starting state; D21: stores stay as they are) is next.
-- **Tests**: 248 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
+- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is under way: 7a (saving and loading), 7b (the save in the game, dev snapshots) and 7c (the starting state checked; the winter check) are done. D22 (town winter fuel) is open.
+- **Tests**: 250 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
 - **Balance** (60 days, seeds 1–8, `tests/headless_sim.gd`): 240 of 288 alive with fires, 248 with fires off. How it got there: 6d 116 → part 1 142 → part 2 144 → 2b 181 → 2c 210 → 2d 194 → 2e 212 → 2f 239 → part 3 248 → 6e1 (fire, no firefighting) 132 → 6e2 240. Runs swing by ±30 between builds, so compare totals over 8 seeds.
 - **Left for the 1c balance pass**: the first deaths are broke producers (smiths, bakers, town farm households, around days 33–45) while coin pools at the inn and the carter; town firewood sits at its 1.00f cap on every seed; the woodward's cottage burns most often and takes 190–350 firewood with it.
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage and coin in one report. Run it before and after any change that touches food, prices or work.
@@ -19,6 +19,16 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 7c: the starting state
+- **Starting state checked against GDD §26** (`test_village.gd`): every holder's goods row by row (before the people arrive: their first plans can already strike deals), the lord's grain, working fund and coffer, the seed for every field tile, the buckets; day 1 is 06:00 in spring with the fields ploughed and unsown; last year's grain and smoked venison aged through the winter; everyone dressed, every household with its trade's tools; the food check.
+- **The food check, corrected in the GDD**: the hamlet has about 370 meals in store (and the lord's 20 kg) against about 200 needed before the harvest; the town about 800 against about 540 (the GDD said 360 and 720).
+- **Found**: the households' first plans, before the first dawn, already trade (seed 1: the hamlet baker buys 10 firewood from the woodward) and the steward hands the manor's household 110f of the lord's coin. Noted in the GDD.
+- **The planner check** (GDD §42; `HouseholdPlanner.winter_readiness`): at the start of each winter, has each household kept its seed and got its winter's fuel in stock (its stores, fuel bought and waiting, its hearths; against its hearths' burning to the end of winter, without the 10% margin)? The headless sim prints it each winter and at the end; the survey prints it per seed and a "ready each winter" column.
+- **Results** (survey, 60 days, seeds 1–8; unchanged otherwise: 23, 36, 32, 31, 23, 28, 36, 31 alive, 240, ledgers clean):
+  - Seed kept in 30 of 32 farm-winters (Croft 73 of 75 kg once, Bond 28 of 50 kg once).
+  - Households ready each winter: 6/14 10/11 7/11 5/10; 13/14 8/14 10/14 9/14; 13/14 10/14 8/13 7/13; 10/14 9/14 8/13 8/12; 8/14 11/14 0/10 0/8; 6/14 9/14 7/12 7/11; 11/14 9/14 9/14 9/14; 11/14 9/14 5/14 0/12.
+  - The town households are short almost every winter: the farm households (Akerman, Bond, Wheeler: often 0–8 of 20), the smith and the town baker; sometimes the manor (6–26 of 40), shop, inn and carter. The hamlet is short only in the two regional collapses (seed 5 year 3, seed 8 year 4: no household ready). See D22.
 
 ### 7b: the save in the game and dev snapshots (D20)
 - **Autosave** (`main.gd`): the world goes to its seed's slot (`SaveManager.slot_path`: `user://saves/world-<seed>/autosave.save`) when the game quits, however it quits, and every 10 real minutes (`SaveManager.AUTOSAVE_SECONDS`), unless nothing has happened since the last save. Off for screenshot runs, `--empty` and `--no-save`.
