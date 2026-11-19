@@ -520,22 +520,36 @@ static func venison_held(world: WorldState, h: Household) -> int:
 ## too little coin to buy a day's grain (or a lot of it, the least the board sells) asks the lord's officer (the reeve, or the steward at the
 ## manor) and is given a day's grain from the lord's barn in its settlement: 1 kg a member.
 ## Not the lord's own household or his officers. Returns the grams to ask for (0: none).
-static func alms_wanted(world: WorldState, h: Household, plan: Dictionary) -> int:
+static func alms_wanted(world: WorldState, h: Household, plan: Dictionary, free_coin: float = NAN) -> int:
 	if h.role in ["manor", "reeve"]:
 		return 0
+	if is_nan(free_coin):
+		free_coin = float(plan["coin"]["have"]) - float(plan["coin"]["committed"])
 	var members := int(plan["members"])
 	var day_meals := members * MEALS_PER_DAY
 	if eatable_meals(world, h) >= day_meals:
 		return 0  # food at hand (what's bought but not yet home may never come)
 	var day_grain_g := ceili(day_meals / GRAIN_MEALS_PER_KG) * 1000
 	var smallest_buy := maxi(day_grain_g, world.content.item("grain").bulk_lot)  # grain comes by the lot
-	if float(plan["coin"]["have"]) - float(plan["coin"]["committed"]) >= world.price_of("grain", h.settlement) * smallest_buy:
+	if free_coin >= world.price_of("grain", h.settlement) * smallest_buy:
 		return 0
 	var barn := settlement_barn(world, h.settlement)
 	var officer := Obligations.officer_of(world, h.settlement)
 	if barn == null or officer == null or not Services.is_going(world, officer):
 		return 0
 	return mini(day_grain_g, barn.pile.count("grain", Ownership.faction(h.faction_id)))
+
+
+## The alms the household can ask for now (grams of grain; 0 once given today): what its plan
+## asked for at dawn, or, if it has run short since, what it would ask for now. Alms come before
+## theft (GDD §10), so they're not left until the next dawn.
+static func alms_due(world: WorldState, h: Household) -> int:
+	if h.plan.is_empty() or h.plan.get("alms_given", false):
+		return 0
+	var planned := int(h.plan.get("alms", 0))
+	if planned > 0:
+		return planned
+	return alms_wanted(world, h, h.plan, float(world.market.free_coin(world, h.owner_key())))
 
 
 ## How urgent a shortage is, from the days of supply left: 0 at 4 or more days, 1 at none.

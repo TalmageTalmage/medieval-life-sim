@@ -9,10 +9,13 @@ extends SceneTree
 ##   --every=N         print the alive count every N days (default 10)
 ##   --no-dry-loss     summer dry spells cost the wheat nothing (for comparing with and without)
 ##   --deaths          list every death (default: the first 6 of each seed)
+##   --no-theft        nobody steals food (for comparing with and without the theft rule)
 ## Exit code 1 if any seed's ledger finds unexplained changes.
 
 const STAPLES := ["grain", "bread", "firewood"]
 const DEATHS_SHOWN := 6
+
+var _no_theft := false
 
 
 func _initialize() -> void:
@@ -21,12 +24,13 @@ func _initialize() -> void:
 	var days := str(args.get("days", "60")).to_int()
 	var every := maxi(1, str(args.get("every", "10")).to_int())
 	var all_deaths := args.has("deaths")
+	_no_theft = args.has("no-theft")
 	if args.has("no-dry-loss"):
 		for plant_id in ContentDB.shared().plants:
 			(ContentDB.shared().plant(str(plant_id)) as PlantDef).dry_spell_yield_loss = 0.0
 
-	print("Survey: seeds %s, %d days each%s" % [", ".join(seeds.map(func(s): return str(s))), days,
-		", no dry-spell losses" if args.has("no-dry-loss") else ""])
+	print("Survey: seeds %s, %d days each%s%s" % [", ".join(seeds.map(func(s): return str(s))), days,
+		", no dry-spell losses" if args.has("no-dry-loss") else "", ", no food theft" if _no_theft else ""])
 	var started := Time.get_ticks_usec()
 	var results: Array[Dictionary] = []
 	for seed_value in seeds:
@@ -37,13 +41,14 @@ func _initialize() -> void:
 	print("")
 	print("Summary (%d days)" % days)
 	# The winter marks go last: their width grows with the number of winters run.
-	print("  seed  alive  first death  hamlet grain  town grain  town bread  ledger    ready each winter")
+	print("  seed  alive  first death  hamlet grain  town grain  town bread  alms  thefts  ledger    ready each winter")
 	var failed := false
 	for r in results:
 		var first: String = "-" if (r["deaths"] as Array).is_empty() else "day %d" % int(r["deaths"][0]["day"])
-		print("  %4d  %2d/%2d  %-11s  %-12s  %-10s  %-10s  %-8s  %s" % [r["seed"], r["alive"], r["people"], first,
+		print("  %4d  %2d/%2d  %-11s  %-12s  %-10s  %-10s  %4d  %6s  %-8s  %s" % [r["seed"], r["alive"], r["people"], first,
 			_range_text(r["prices"], "hamlet", "grain"), _range_text(r["prices"], "hale_market", "grain"),
-			_range_text(r["prices"], "hale_market", "bread"), "clean" if (r["ledger"] as Array).is_empty() else "PROBLEMS",
+			_range_text(r["prices"], "hale_market", "bread"), r["alms"], "%d/%d" % [r["thefts_seen"], r["thefts"]],
+			"clean" if (r["ledger"] as Array).is_empty() else "PROBLEMS",
 			" ".join(r["winter_marks"])])
 		if not (r["ledger"] as Array).is_empty():
 			failed = true
@@ -59,6 +64,9 @@ func _initialize() -> void:
 func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 	var world := WorldState.new(seed_value)
 	StartingPeople.populate(world, StartingVillage.build(world))
+	if _no_theft:
+		for pawn_id in world.people_ids():
+			(world.people[pawn_id] as Pawn).theft_threshold = -1.0
 	var t0 := Time.get_ticks_usec()
 	var alive_by_day := PackedInt32Array()
 	var deaths: Array[Dictionary] = []
@@ -110,6 +118,8 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 	return {"seed": seed_value, "days": days, "every": every, "people": world.people.size(), "alive": alive_now,
 		"alive_by_day": alive_by_day, "deaths": deaths, "winters": winters, "winter_marks": winter_marks, "prices": prices, "coin": coin,
 		"spoiled": _spoiled_text(world, all_days), "ledger": world.ledger_problems.duplicate(),
+		"thefts": int(world.stats.get("thefts", 0)), "thefts_seen": int(world.stats.get("thefts_seen", 0)),
+		"alms": int(world.stats.get("alms", 0)),
 		"seconds": (Time.get_ticks_usec() - t0) / 1000000.0}
 
 
@@ -139,6 +149,7 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 	for line in r["winters"]:
 		print("  winter " + str(line))
 	print("  spoiled: " + ("nothing" if str(r["spoiled"]) == "" else str(r["spoiled"])))
+	print("  alms given %d times; food thefts %d (%d seen)" % [r["alms"], r["thefts"], r["thefts_seen"]])
 	var coin_parts := PackedStringArray()
 	var coin: Array = r["coin"]
 	for i in mini(5, coin.size()):

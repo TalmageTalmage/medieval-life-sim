@@ -250,9 +250,11 @@ class Alms extends JobGiver:
 	func offer(ctx: AIContext) -> Dictionary:
 		if not ctx.is_adult() or not ctx.has_home() or not ctx.is_daytime():
 			return {}
-		var qty := int(ctx.plan().get("alms", 0))
 		var tag := "alms:%d" % ctx.household.id
-		if qty <= 0 or ctx.plan().get("alms_given", false) or not ctx.is_free(tag):
+		if not ctx.is_free(tag):
+			return {}
+		var qty := HouseholdPlanner.alms_due(ctx.world, ctx.household)
+		if qty <= 0:
 			return {}
 		var officer := Obligations.officer_of(ctx.world, ctx.household.settlement)
 		var barn := HouseholdPlanner.settlement_barn(ctx.world, ctx.household.settlement)

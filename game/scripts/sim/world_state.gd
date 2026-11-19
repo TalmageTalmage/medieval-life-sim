@@ -323,10 +323,14 @@ func price_of(item_id: String, settlement: String = "") -> float:
 
 
 ## A crime, recorded with everyone who saw it happen (GDD §37: crimes are known only if
-## witnessed). Witnesses report it in Phase 1c.
-func record_crime(pawn: Pawn, crime: String, subject: String) -> void:
-	record_event({"type": "crime", "crime": crime, "pawn": pawn.id, "tile": pawn.tile, "subject": subject,
-		"witnesses": Sight.witnesses(self, pawn, pawn.tile)})
+## witnessed), and any details (a theft's "place" and "goods"). Returns the record. Witnesses
+## report it in 9b.
+func record_crime(pawn: Pawn, crime: String, subject: String, details: Dictionary = {}) -> Dictionary:
+	var event := {"type": "crime", "crime": crime, "pawn": pawn.id, "tile": pawn.tile, "subject": subject,
+		"witnesses": Sight.witnesses(self, pawn, pawn.tile)}
+	event.merge(details)
+	record_event(event)
+	return event
 
 
 func record_event(event: Dictionary) -> void:

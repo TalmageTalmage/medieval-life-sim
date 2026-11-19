@@ -100,13 +100,14 @@ static func officer_of(world: WorldState, settlement: String) -> Household:
 
 
 ## Alms (GDD §33): the pawn, at the lord's officer's, is given up to `qty` of the lord's grain
-## in the barn there for its household, as its plan asked (once a day). "" or why not.
+## in the barn there for its household, as its plan asked or as it now needs (once a day;
+## HouseholdPlanner.alms_due). "" or why not.
 static func give_alms(world: WorldState, p: Pawn, barn_id: int, qty: int) -> String:
 	var h: Household = world.households.get(p.household_id)
 	if h == null:
 		return "has no household"
-	var alms: int = h.plan.get("alms", 0)
-	if alms <= 0 or h.plan.get("alms_given", false):
+	var alms := HouseholdPlanner.alms_due(world, h)
+	if alms <= 0:
 		return "no alms due"
 	var officer := officer_of(world, h.settlement)
 	if officer == null or not Services.is_going(world, officer):
@@ -123,6 +124,7 @@ static func give_alms(world: WorldState, p: Pawn, barn_id: int, qty: int) -> Str
 	Shops._hand_over(world, barn.pile, barn.pile, "grain", n, lord, h.owner_key())
 	h.plan["alms_given"] = true
 	world.record_event({"type": "alms", "household": h.id, "grain_g": n})
+	world.stats["alms"] = int(world.stats.get("alms", 0)) + 1
 	return ""
 
 

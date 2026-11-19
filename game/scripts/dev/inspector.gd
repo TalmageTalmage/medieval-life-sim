@@ -337,7 +337,13 @@ static func _pawn(world: WorldState, p: Pawn, lines: PackedStringArray) -> void:
 	var crimes := PackedStringArray()
 	for e in world.events:
 		if e["type"] == "crime" and int(e["pawn"]) == p.id:
-			crimes.append("%s of %s at %s (%s)" % [e["crime"], esc(str(e["subject"])), _when(int(e["tick"])),
+			var what := esc(str(e["subject"]))
+			if e.has("goods"):  # a theft: what was taken, and whose it was
+				var goods := PackedStringArray()
+				for item_id: String in e["goods"]:
+					goods.append("%s %s" % [world.content.item(item_id).format_quantity(int(e["goods"][item_id])), item_id])
+				what = "%s from %s" % [", ".join(goods), _owner_link(world, str(e["subject"]))]
+			crimes.append("%s of %s at %s (%s)" % [e["crime"], what, _when(int(e["tick"])),
 				"seen by %d" % (e["witnesses"] as Array).size() if not (e["witnesses"] as Array).is_empty() else "unseen"])
 	if not crimes.is_empty():
 		lines.append("[b]Crimes[/b]   " + "; ".join(crimes))

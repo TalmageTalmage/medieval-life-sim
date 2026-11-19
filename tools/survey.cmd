@@ -3,6 +3,7 @@ rem Balance survey: runs several seeds for N days and prints who's alive, who di
 rem Usage: tools\survey.cmd [--seeds=1-4] [--days=60] [--every=10] [--no-dry-loss] [--deaths]
 rem   --no-dry-loss  summer dry spells cost the wheat nothing (to compare with and without)
 rem   --deaths       list every death, not just the first few of each seed
+rem   --no-theft     nobody steals food (to compare with and without the theft rule)
 rem 60 days x 4 seeds takes a few minutes.
 setlocal
 if not defined GODOT set "GODOT=C:\Godot\Godot_v4.7.2-stable_win64_console.exe"

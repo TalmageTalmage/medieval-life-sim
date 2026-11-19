@@ -37,6 +37,9 @@ extends SimSystem
 ##   {"type": "douse_torch"}            put out the torch in hand (what's left of it is lost)
 ##   {"type": "alms", "barn": station id, "qty": g}   at the lord's officer's: the household is given
 ##        that much of the lord's grain in the barn (see Obligations.give_alms)
+##   {"type": "steal", "place": ref, "items": {item: qty}}   take someone else's food there, which
+##        becomes the household's (the NPC food theft rule, see Theft); fails "watched" if the thief
+##        thinks someone sees them and isn't desperate
 ##   {"type": "set_alight", "tile": Vector2i}   set a tile next to you alight with the lit torch in hand
 ##   {"type": "throw_water", "tile": Vector2i}  throw the bucket of water you carry on a burning tile
 ##        within 2 tiles (see FireSystem.throw_water)
@@ -222,6 +225,9 @@ func _step(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 		"alms":
 			var problem := Obligations.give_alms(world, p, int(a["barn"]), int(a["qty"]))
 			return DONE if problem == "" else _fail(p, problem)
+		"steal":
+			var stolen := Theft.steal(world, p, str(a["place"]), a["items"])
+			return DONE if stolen == "" else _fail(p, stolen)
 		"throw_water":
 			if not a.has("end_tick"):
 				_hold(p, a, tick, THROW_TICKS)

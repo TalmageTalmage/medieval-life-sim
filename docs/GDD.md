@@ -802,7 +802,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Taste** (the stand-in for Mood): a tasty food is worth 0.5f more a meal to a household, times its head's comfort spending (Frugal 0.5, Spendthrift 2). So venison at up to 0.5f a meal more than bread is still bought.
   - **Can't cook**: a household with food it can't cook (under a day of fuel and less than a day of ready food) also bids for a day's bread.
 - **Short of coin**: a household that can't pay its urgent bid for a whole lot bids all it has for one lot, down to 0.75× the reference price.
-- **Alms**: a household with less than a day's food at home that it can eat or cook at its hearth (ready food, grain with its seed corn, raw meat; not flour or dough, which need the oven; food bought but not yet carried home doesn't count) and too little coin to buy a day's grain, or a lot of it if that's more (the least the board sells), asks the lord's officer (the reeve, or the steward at the manor) and is given a day's grain from the lord's barn in its settlement: 1 kg a member, once a day, while the lord has grain there. Not the lord's own household or his officers. Someone goes to the officer's home to ask, then fetches it from the barn.
+- **Alms**: a household with less than a day's food at home that it can eat or cook at its hearth (ready food, grain with its seed corn, raw meat; not flour or dough, which need the oven; food bought but not yet carried home doesn't count) and too little coin to buy a day's grain, or a lot of it if that's more (the least the board sells), asks the lord's officer (the reeve, or the steward at the manor) and is given a day's grain from the lord's barn in its settlement: 1 kg a member, once a day, while the lord has grain there. Not the lord's own household or his officers. Someone goes to the officer's home to ask, then fetches it from the barn. The planner checks at dawn, and a household that runs short later in the day asks then, so alms always come before theft (§10).
 - **Where to buy**:
   1. The local board or shops.
   2. A carter order, if the other settlement's last known price × 1.1 plus freight is cheaper.
@@ -897,7 +897,15 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Consequences**:
   - **Opinion**: the victim's opinion of you −40, each witness's −15.
   - **Faction reputation**: −10 with the Barony once the report is made (poaching −15, stealing timber −10).
-- **NPC food theft**: the rule in §17, with a threshold of 15 for everyone.
+- **NPC food theft**: the rule in §17, with a threshold of 15 for everyone. In Phase 1 *(starting values, D26)*:
+  - **No food**: under a meal the household can eat now: ready food, or, if it can cook (its hearth lit, or fuel for it at home), ready food, grain and raw meat together. Food bought and not yet carried home counts, since it's coming.
+  - **No alms**: the household has none to ask for today (§33): given already, or none to be had.
+  - **Can't buy any**: its coin, less what it owes on open deals, is under the cheapest meal for sale in its settlement: a meal at the inn (2f), a meal of ready food at a counter or stall, or the smallest lot of food on the board (grain only if it can cook).
+  - **Believes no one sees it**: nobody awake outside its own household that the thief can see from where it steals. Who really saw it is settled by the light rules (§4), so a thief can be seen by someone it didn't see. Its own household doesn't count: they won't give it away.
+  - **What**: a day's food for its household (2 meals a member), ready food first, then grain if it can cook, from the nearest home or station pile in its settlement with a meal or more of someone else's food. It carries the food home, where it becomes the household's: Phase 1 doesn't follow stolen goods (taking them back comes with confrontation in Phase 2).
+  - **When it's watched**: it gives up and tries again an hour later; at Hunger 5 or below it steals anyway.
+  - **In the dark**: a thief lights no torch, and puts out one it carries.
+  - **What witnesses think**: each witness outside the thief's household −15, one of the household robbed −40, at once. Reporting comes in step 9b.
 - **Fire alarm**: anyone who sees a fire raises the alarm, and everyone within 30 tiles hears it and responds: sleepers wake, adults form the bucket line, children and the old keep clear (§39).
 
 ## 38. Weather and light

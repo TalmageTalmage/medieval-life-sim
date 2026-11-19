@@ -173,19 +173,24 @@ game/tests/            GUT tests + headless_sim.gd
 
 - **Done when**: a 60-day headless run keeps both settlements stable, two runs from the same seed hash identically, the ledger is clean, and saving and loading gives back the same state.
 
-**1b — The player side.**
+**The order from here (D24, 2026-11-19)**: the player side waits until the whole economy is built and balanced. Phase 1c's economy work comes first (steps 9–12, run and checked without a player), then economy content pulled forward from later phases (D25), and only then 1b and the checks that need the player.
+
+**1c — A living economy and the success test** (before 1b). Steps 9 onward, each split into parts with a check-in after each:
+9. **Theft and witnesses**: 9a the NPC food theft rule (GDD §17, §37); 9b witnesses report to the reeve or the steward, with the opinion and faction reputation changes.
+10. **NPC routines**: what the daily round still lacks, to be settled as a question when the step starts (the GDD has no spec yet).
+11. **The balance pass**: the hamlet runs a small grain surplus, the town a small deficit, and they trade. With it: the town's winter fuel (D22), the broke producers who die first, town firewood at its cap, and the stability checks of GDD §42.
+12. **The success test, without the player**: burning the hamlet's barn spikes local prices. Households with coin buy from Hale Market and those without ration, eat their seed and steal, and the town's price rises too, with no scripting. With it, the scripted consequence tests.
+- **Done when**: the burned-barn test passes and the §42 checks that don't need the player pass.
+
+**Economy content from later phases** (after step 12; which, and in what order, is D25). Each addition gets its own balance check before the next.
+
+**1b — The player side** (after the economy).
 - **Your character**: the fixed lodger start, with WASD movement and interaction.
 - **Actions**: timed actions, the bow (hold to draw, release), torches and *set alight*.
 - **Trading and travel**: the trade panel (counter, board, services, stalls), riding the cart.
 - **Time, saving and death**: pause, sleep and wait; the no-reload autosave; on death, take over another resident or start a new world.
 - **Interface**: the HUD, a simple inventory, the crafting panel.
-- **Done when**: a manual checklist passes: walk to town, buy retail and bulk, ride the cart, gather deadwood and sell it, hunt with a bow, bake using the oven service, sleep, pause, quit and continue.
-
-**1c — A living economy and the success test.**
-- **Behavior**: full NPC routines and the NPC food theft rule. Witnesses report to the reeve or steward.
-- **Tuning**: a balance pass so the hamlet runs a small grain surplus, the town runs a small deficit, and they trade.
-- **Tests**: the scripted consequence tests and replay of a recorded play session.
-- **Done when**: burning the hamlet's barn spikes local prices. Households with coin buy from Hale Market and those without ration, eat their seed and steal, and the town's price rises too, with no scripting. All the Phase 1 checks pass.
+- **Done when**: a manual checklist passes: walk to town, buy retail and bulk, ride the cart, gather deadwood and sell it, hunt with a bow, bake using the oven service, sleep, pause, quit and continue. Then the last of 1c: replaying a recorded play session to the same hash.
 
 **Deferred: to be designed later**
 - Mood, Warmth, Thirst, Hygiene
@@ -273,4 +278,4 @@ game/tests/            GUT tests + headless_sim.gd
 No early cut: the first release comes after all phases (1–9) are done. Each phase ends with a playable internal build that passes its checks.
 
 ## Next action
-Finish reviewing `docs/GDD.md` v0.4 with you, then start Phase 1a, step 1. Godot 4.7.2 is installed at `C:\Godot\Godot_v4.7.2-stable_win64.exe`, with `_console.exe` for headless runs.
+Phase 1c, step 9a: the NPC food theft rule (see the order above and docs/STATUS.md).
