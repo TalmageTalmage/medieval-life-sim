@@ -1,0 +1,115 @@
+# Status
+
+Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
+
+## Now (2026-11-19)
+- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is next.
+- **Tests**: 236 pass. Twin runs are clean (16 days: 36/36).
+- **Balance** (60 days, seeds 1–8, `tests/headless_sim.gd`): 240 of 288 alive with fires, 248 with fires off. How it got there: 6d 116 → part 1 142 → part 2 144 → 2b 181 → 2c 210 → 2d 194 → 2e 212 → 2f 239 → part 3 248 → 6e1 (fire, no firefighting) 132 → 6e2 240. Runs swing by ±30 between builds, so compare totals over 8 seeds.
+- **Left for the 1c balance pass**: the first deaths are broke producers (smiths, bakers, town farm households, around days 33–45) while coin pools at the inn and the carter; town firewood sits at its 1.00f cap on every seed; the woodward's cottage burns most often and takes 190–350 firewood with it.
+- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage and coin in one report. Run it before and after any change that touches food, prices or work.
+
+## The food margin (as found in 6a–6c; the follow-ups below answered it)
+- **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
+- **After 6a, with dry-spell losses**: the region has no spare grain. 60 days end with 7 (seed 1, a 30% year), 26 (seed 2, 6–8% losses), 12 (seed 3) and 15 (seed 4) of 36 alive. The market works (grain bids reach 3–4f/kg); there is simply no grain left before harvest.
+- **After 6b, spoilage made it worse** (60 days, seeds 1–4):
+  - With dry spells: 13, 9, 9, 9 alive (before 6b: 7, 26, 12, 15). Without dry-spell losses: 24, 24, 7, 13 (before: 30, 17, 19, 31).
+  - Per 60 days about 100–300 loaves, 85–180 pottage (leftovers of 2-meal batches) and, in collapsing runs, 20–230 unthreshed sheaves spoil: roughly 60 kg of grain a year before the sheaves, most of the margin. Bread is the biggest item (bakers and the carter).
+  - Town bread runs dearer (2–2.7f around days 8–14, before 1.6–1.8f) because it can't pile up.
+  - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
+
+## Done
+
+### 6e2: the alarm and bucket lines
+- **Code**: `FireSystem` and `ai/job_givers/fire_jobs.gd`.
+- **Alarm** (`raise_alarms`, `world.alarms`): anyone awake who sees a fire (a burning building from inside, or from outdoors with a clear line to its door or within 3 tiles) raises it; everyone within 30 tiles hears it and sleepers wake; it lasts while anything within 30 tiles of it burns. `AISystem._should_interrupt` drops other work for it (adults).
+- **Bucket line** (`Fight` at 98, the `bucket_line` action): adults 14–54 (`fights`); each takes a bucket (the household's unless that home is burning, else one of the line's well's) and stands in the line from the well nearest the fire (`line_well`) to its head (`fire_to_fight`, `stand_by`), every 2 tiles back (`line_spot`). Each bucket brings water every `8 + 2 × length` ticks (`line_ticks`: 30 s to haul it up, 7 s a tile there and back), thrown by `line_throw` on the weakest burning tile within 6 tiles of the head (`HEAD_RANGE`) reachable from outdoors: −0.25 intensity (water created and consumed through the ledger, "firefighting"). No line over 40 tiles. Children and the old keep clear. `ReturnBucket` (55) takes well buckets back; `_thank` +5 opinion once a fire.
+- **Soaked** (`world.soaked`, in the hash): a tile put out with water has flammability 0.1 for an hour, so the fire beside it doesn't relight it at once. Without this the line only chased re-lit tiles.
+- **Fixes found on the way**: fire jobs never stop for a torch (the town bakers on seed 1 walked to their burning hearth to light one); an interrupt that picks the same kind of job leaves it running (starving people restarted their escape every round); a household without a bucket draws water with one of the well's and leaves it there (`HouseholdJobs.Water`; no recipe makes buckets, so a household whose bucket burned could never cook again: this was most of the fires' cost).
+- **`throw_water`** (a bucket of water in hand, within 2 tiles) stays for the player in 1b.
+- **Results** (60 days, 8 seeds, with the hunter's well buckets): 23, 36, 32, 31, 23, 28, 36, 31 alive: 240 (without them: 243; with fires off: 248, the part 3 numbers exactly; 6e1 without firefighting: 132). 46 fires (2–8 a run), 11 burned a household's building (6e1: 35 of 37; the hunter's homestead now never burns, was 4 of 8), 0 killed by fire, 5 deaths in a household after its home burned (6e1: 75), about 2,000 buckets thrown. The woodward's cottage burns most often and its fires take 190–350 firewood with them. Day 60 prices: town grain 0.30–0.60f, town bread 0.57–4.40f, town firewood at its 1.00f cap on every seed; hamlet grain 0.30–0.39f, firewood 0.11f. 16 days: 36/36, 3 fires, 2 cottages burned (Woodwards, Smiths), clean twin.
+- **Spark rate**: half the rate (0.01%/h, measured before the bucket fix) gave 24 fires and 178 alive against 185 at the full rate on the same build: the run-to-run swing is bigger than the rate's effect.
+
+### 6e1: fire (no firefighting yet)
+- **Built**: `sim/fire_system.gd` (`FireSystem`, a step every 10 ticks): `world.fires` (tile → kind, intensity, fuel), `world.burnt` (tile → day burned out), `world.dropped_torches`, `Building.burned`. Flammability by kind (thatch 0.9 for any thatched building, straw 1.0, grain in the open 0.5, grass/meadow/pasture/standing wheat/forest floor 0.6 dry or 0.1 wet, trees burn 60 min); spread `fl × intensity × wind bias × (1 − wetness) × 0.06` to 8 neighbors; rain −0.25 intensity a step; burn-out destroys goods (not coin or metal) through the ledger ("fire"), crops, trees, deadwood; 60% burned → building burned; people on a burning tile lose 3 × intensity health a step. Starts: hearth/oven/forge sparks 0.02%/h (×3 dry spell, ×(1 + wind)), lightning strikes, dropped torches (on collapse or death; 25% a minute), the `set_alight` action (arson crime on others' buildings or fields). Burning tiles light 4 tiles (`Light.sources`). Keeping clear: `ai/job_givers/fire_jobs.gd` (`Escape` at 200 interrupts anything, sleep included, when on/beside a fire or inside a burning building; `KeepAway` at 95 while the home burns). Dev view: flames, charred tiles and buildings, hover readout; the headless sim prints each fire's start and a fire summary.
+- **Results** (60 days, 8 seeds, no firefighting): 22, 24, 12, 9, 19, 15, 28, 3 alive: 132 (part 3: 248). 3–6 fires a run, all hearth sparks; each burns a thatched house down in about 15 minutes, with its stores; none spread past its building (dirt yards); nobody died in a fire, but the lost stores starve households later. No lightning or torch fires happened. 16 days: 36/36, one house fire (the Carters' on day 14).
+
+### Part 3: darkness and NPC torches
+- **Built**: work begun below light 0.3 takes 1.5× as long and loses 0.05 of quality value (`WorkRules.DARK_*`, in `JobSystem._work`; the action keeps `"dark"`); households keep 2 torches (`HouseholdJobs.Torches`, score 48, make_torches at the lit hearth, not when fuel-rationing); `AISystem.with_torch` lights one at the home hearth before a job that leaves home while the sky is below 0.3, keeps it for the next trip, and douses it before bed or once it's light. Dev counters in `WorldState.stats` (not hashed); the headless sim prints dark work rounds and torches lit.
+- **Results** (60 days, 8 seeds): 33, 34, 30, 16, 32, 31, 36, 36 alive: 248 (2f: 239). The hunter lives on all 8. About 400–620 rounds of work begun in the dark and 530–920 torches lit per run (about 9 bundles of firewood a day across the region). 16 days: 36/36, 302 torches, 81 dark rounds.
+
+### Follow-up part 2f: a stand of trees by Hale Market
+- **Built** (D14, option a): a stand of 100 trees in the forest north of Hale Market (`StartingVillage.TOWN_STAND`, thinning out as exp(-d/30) around a spot 12 tiles inside the forest edge above the square), so townsfolk have deadwood near home; 350 trees in all.
+- **Results** (60 days, 8 seeds): 32, 19, 36, 32, 31, 22, 34, 33 alive: 239 (2e: 212). Seed 3 keeps all 36. First deaths come at days 35–59, mostly the bakers' households (Baxter in the hamlet, Pistor in town), broke. Town firewood still ends at its cap (1.00f) on every seed; the stand helps through gathering, not the price.
+
+### Follow-up part 2e: fields back halfway, comforts and a better table
+- **Built** (D13, option c): fields back halfway (hamlet 300 tiles, town 600 in strips of 200; seed 75 and 150 kg); comforts spend half the spare coin (`COMFORT_SHARE` 0.5, was 0.25) and what clothes, inn meals and the tool don't use goes on a better table (`TABLE_DAYS` 2: smoked venison if a shop in the settlement has it, else bread; not for the hunter or bakers).
+- **Results** (60 days, 8 seeds): 32, 34, 27, 26, 14, 27, 21, 31 alive: 212 (2d: 194; 2c: 210). The hunter lives on 7 of 8.
+- **Left**: a town farm household (the Bonds, on 6 of 8) dies first, around days 31–50, broke and **with grain in the barn** (seed 8: 165 kg) but **no firewood**: its grain won't sell even at the floor price, and town firewood costs 3–4× base. Forest near the town is sparse (trees thin out with distance from the woodward's yard), so there's little deadwood to gather there.
+
+### Follow-up part 2d: prices follow sales
+- **Built**: prices follow sales (`HouseholdPlanner.mark_down_unsold`, at dawn before planning: a trade with a board good for sale, none sold in 2 days and no ask of its own standing → the board's reference drops like an unsold ask, 25% a day if it spoils, 10% otherwise, not below its cost or 0.25× base); alms count only food eatable or cookable now (`eatable_meals`: ready food, grain with seed, raw meat; not flour or dough).
+- **Results** (60 days, 8 seeds): 32, 15, 26, 29, 26, 10, 30, 26 alive: 194 (2c: 210; the swing between runs is large). Bread prices are sane again (0.28–0.70f). The town baker is first to die on 1 of 8 (was 7 of 8).
+- **What's left: coin**. The first deaths are now broke producers: town farm households (Bond, Akerman), the bakers, the shop, the smith, all with 0–1f, while coin pools (the inn died with 896f, the carter with 312f on seed 6, after the farmers were gone and no grain was grown). Grain sits at its floor price all year with the bigger fields, so farmers earn almost nothing; town firewood stays at 3–4× base.
+
+### Follow-up part 2c: ready food too dear
+- **Built**: ready food too dear (user's option a): when the chosen ready food's meal (less taste) costs over 3× a pottage meal cooked at home (`HouseholdPlanner.pottage_meal_cost`: half a kg of grain plus 1/32 of a firewood bundle; `READY_FOOD_DEAR`), households that can cook buy grain for all their meals.
+- **Results** (60 days, 8 seeds): 32, 18, 29, 29, 14, 27, 32, 29 alive: 210 (2b: 181). The hunter lives on 6 of 8.
+- **New first casualty**: the town baker's household dies first on 7 of 8 seeds (days 28–36, broke). With grain at its floor, pottage costs about 0.18f a meal, so bread at 1.38f is "too dear" and nobody buys it; the baker keeps less than a lot (8) beyond his own use, so he never posts an ask and bread's reference price never falls (seed 7: no bread sold days 14–28). He starves with 2 kg of flour he can't bake (no firewood for the oven) that the alms rule counts as food.
+
+### Follow-up part 2b: alms, tools back, the carter's news
+- **Built**: alms (`HouseholdPlanner.alms_wanted`, `Obligations.officer_of` / `give_alms`, the `alms` action, `MarketJobs.Alms` at 68: less than a day's food at home, seed counted, and coin short of a day's grain or a lot of it, whichever is more → a day's grain, 1 kg a member, from the lord's barn via the reeve or the manor, once a day); owners take back tools from a forge whose household is gone (`Services.is_going`, `can_be_done`; `repairer` skips a dead smith); the carter brings news (`CarterTrade.bring_news`: his settlement's households know the other board as he saw it); venison through the carter only when food urgency is below 0.5 (it takes a day or two). The headless sim prints alms given by trade.
+- **Results** (60 days, dry spells on, 8 seeds): 32, 6, 21, 27, 28, 28, 24, 15 alive: 181 (part 2: 144; part 1: 142; 6d: 116). The hunter lives on 7 of 8. First deaths come later (days 31–40, were 21–33). Alms: 10–90 kg a run, mostly to the smith.
+- **Left**: town bread sits at its 4.40f cap for most of years 2–3 and town firewood at 3–4× base while grain is at its floor: town households (the smith, farm households, even the manor) starve with coin, because they still buy half their meals as bread whatever it costs. The smith still dies on most seeds, later. Farm households go broke (grain at the floor price).
+
+### Follow-up part 2: bigger fields and venison through the carter
+- **Built** (survival not better): fields are about a third bigger (hamlet 351 tiles, town 697: `WorldPlan`, strips 233/232/232, seed 0.25 kg a tile in the starting stores); venison through the carter (`HouseholdPlanner.ready_food`: venison seen on the other board in the last 2 days counts at (price + freight) / 0.9 and is bid at that on the household's own board; `_bid` takes a reference); the headless sim lists who died, when, of what and with what coin.
+- **Results** (60 days, dry spells on, 8 seeds): 32, 0, 13, 11, 14, 27, 24, 23 alive: 144 (part 1: 142; 6d: 116). Grain is now plentiful: at its floor price (0.30f/kg) in both settlements from the first winter.
+- **The real cause of the collapses**: the smith's household is the first to die on all 8 seeds (days 21–33, with 0–1f): no income (tools sell rarely, repairs are few) while coin pools elsewhere (the inn died with 860f on seed 2). Then the woodward's axe, left at the dead smith's forge for repair (seed 2, day 21), never comes back and no tools can be bought: no felling, firewood drains over the next winter, and households starve with coin and cheap grain (no fuel to cook). Farm households go broke too, selling grain at the floor price. Town bread sits at its 4.40f cap from year 2.
+- **Venison through the carter barely happens**: on seed 1, town households bid for 5 kg once in 24 days and none was traded in town; they rarely saw the hamlet board within the last 2 days.
+- **Hunter**: dies in 4 of 8 runs, in the same collapses.
+
+### Follow-up part 1: food changes
+- **Built**: pottage keeps 24 h (`pottage.tres`); bread is baked to sales (`HouseholdPlanner.sales_target`: 1.5 days of what the household sold over the last 3 days, on boards, counter and stall, at least a lot, at most the space; `Household.sold`, noted in `Market._make_deal` and `Shops.buy`; goods keeping ≤ 4 days only); taste stand-in (`mood_tags`: venison smoked/salted/roast "tasty", bread "plain", pottage "dull"; `HouseholdPlanner.taste_extra`: 0.5f a meal for tasty food × the head's comfort spending, used in `ready_food_to_buy`); the hunter hunts for his own table (2 days of venison) even when selling doesn't pay.
+- **Results** (60 days, dry spells on, 8 seeds): 21, 15, 20, 27, 12, 13, 18, 16 alive (6d: 14, 24, 12, 15, 10, 20, 10, 11): 142 against 116 in total, but seeds swing a lot. Pottage spoiled 2–10 per run (was 75–150); bread about 15% less (80–282 loaves). The hunter's coin at day 60 is 30–82 where he lives (6d: 3–25); venison sells in the hamlet, never in town (the carter doesn't carry it). The hunter dies in 3 of 8 runs (6d: 2 of 8), each time in a regional firewood collapse (hamlet firewood at its 4× cap), unable to cook or smoke. The 16-day twin run: 36/36, clean.
+- **Tried and reverted**: counting unfilled board bids into the bread target (town bread hit its cap on seed 2): fewer survivors (73 against 83 on seeds 1–4).
+- **Bread still spoiling**, seed 4 by holder: the hamlet baker 79, the carter 75 (bought to resell in town), the manor 64 (lots of 8 for 5 people), the rest small.
+
+### 6d: deer and hunting
+- **Deer** (`entities/animal.gd`, `sim/fauna_system.gd`): 16 on the map in 4 groups, only on forest floor. They graze, wander a few tiles about every half hour, and run 20 tiles (8 tiles/s) from anyone awake outdoors within `(8 − Stealth) × light`, or when shot at; then stay alert half an hour. Wounds heal in a day. Spring births at 05:00: +25% a year spread over the 4 spring days, cap 24, none below 4. Arrows in a deer are its inventory (the ledger counts them).
+- **Hunting** (`sim/hunting.gd`, the `hunt` action): close in to 10 tiles, draw (1.2 s × (1 − 0.025 × Archery)), shoot by GDD §36 (C2 damage factors; half damage at 40 tiles). Half the arrows break; the rest land by the deer or stay in it. The kill leaves a carcass where it fell: the hunter's with the licence, else the lord's plus a poaching crime with witnesses (`Ownership.check_right`).
+- **The hunter** (`TradeJobs.Hunter`): hunts while the plan's agenda says so (herd > 10 and venison held below target, `HouseholdPlanner.venison_held`), in daylight with 3 h of work left, no meat waiting and 9 firewood at home; carries the carcass to the block, butchers, smokes 3 loads at once (the smokehouse now takes up to 4 loads: `WorkstationDef.batch_loads`), takes the 3 kg left home where the cook roasts it at once (`Cook` roasts raw venison first); picks up arrows; buys arrows at the woodward's counter below 12. His Strength is at least 6 (a carcass with his bow).
+- **Also**: the woodward makes arrows (stock space 16, at the workbench, puts the knife back after). Ready food is bread or smoked venison, whichever is cheaper a meal on the household's board, venison only if some was left unsold there yesterday or a shop has it (`HouseholdPlanner.ready_food_to_buy`).
+- **Results** (60 days, dry spells on): 14, 24, 12, 15 of 36 alive (before 6d: 13, 9, 9, 9). The herd ends at 21–24; 6–7 deer killed in 60 days (about 1.7 a year, against the GDD's ~4); 220–260 meals of venison eaten; the hunter is alive at day 60 on all four seeds. The 16-day run: 36/36 alive, 1 deer killed.
+- **Venison barely sells in a normal year**: bread is cheaper a meal than smoked venison at its cost floor (about 2.26f/kg, 1.13f a meal), and the carter never brings any to town because town households only bid for it once it's on their board. The hunter feeds himself, but his coin runs down (to 1–25f by day 60).
+- **Confirmed by the user**: the smokehouse's 4 loads; wander chance and radius, the 20-tile run and the half-hour alert; wounds healing in a day; NPCs shooting from 10 tiles and not below sky light 0.5; half damage at 40 tiles; the hunter's Strength of 6; the woodward making arrows (16 kept, the hunter buying at 12, up to 20). Not asked: the hunter's firewood rule.
+
+### 6c: light and sight
+- **Code**: `sim/light.gd` and `sim/sight.gd`, worked out on demand.
+- **Light**: the sky outdoors, half of it indoors; a lit hearth, an oven or forge in use, and a lit torch add light fading evenly to 0 at their radius; it adds up to 1. Walls stop it (a building's fire lights only that building; buildings shade the outdoors).
+- **Sight**: `(8 + Perception) x light`, min 2, doubled for a torch carrier; only the awake; walls block it (same building or a clear outdoor line).
+- **Witnesses**: `WorldState.record_crime` stores who saw it (`"witnesses"` on the crime event). Reporting, opinions and reputation come in 1c. No crimes happen in a normal year yet.
+- **Torches**: `Pawn.torch_until`. JobSystem actions `light_torch` (at a lit fire, 1 min, uses the torch up through the ledger, burns 2 h) and `douse_torch`. NPCs use them since part 3 (D6); the player in 1b.
+- **Dev view**: the night map glows where fires and torches add light (`dev/light_layer.gd`, additive, on its own canvas layer); hover starts with the tile's light and sight range; people with a lit torch hold a flame.
+- **Behaviour is unchanged**: the 16-day run's daily lines match 6b exactly (hashes differ only by the new pawn field).
+- **Finding**: in winter about a third of outdoor time is in the dark, mostly walking: about 14 h of actual work in the dark over the 4 winter days (seed 1). See D5 (answered: part 3).
+
+### 6b: spoilage
+- **Code**: `sim/spoilage_system.gd` (hourly) ages every perishable stack wherever it is; winter and the barn (`WorkstationDef.spoil_rate` 0.5) each halve the rate; spoiled batches are destroyed through the ledger ("spoiled"). Batches merge only within 10% of their life (`ItemStack.MERGE_SPAN`) and inventories keep them oldest first, so everything uses the oldest first. Starting food has aged through the winter.
+- **AI changes for it**:
+  - Cooks cook for the members who'd eat now (`AIContext.eaters_now`), not a standing pot.
+  - The inn tapers its meals for sale towards closing and has no reserve of its own.
+  - Bakers knead only a whole bakeable batch.
+  - A perishable's stock for sale starts at one lot and drops by what spoiled on the household in the last 3 days (`Household.spoiled`).
+  - Unsold perishable asks drop 25% a day (not 10%).
+- **Tried and reverted**: the carter not trading bread (it starved the town of bread); a 3x spoilage cut and selling stale goods below cost (no less waste, no better survival).
+
+### 6a: weather, daylight, temperature and crops
+- **Code**: `sim/weather.gd` (state and questions: sky light, temperature, rain, dry spells, wind, moon) and `sim/weather_system.gd` (draws each day at midnight).
+- `FloraSystem` is now hourly: frost kills unharvested wheat, summer dry-spell days cut the yield (7.5% a day, to 70%).
+- Rain slows walking on dirt.
+
+### Steps 1–5 and the balance pass
+- Steps 1–5 as in PLAN.md.
+- **Balance pass**: one clearing price at dawn, never selling below cost, forest regrowth, banked hearths, 5 bundles a log, comforts split 40/40/20, and non-farm households eat about half bread.
+- `docs/economy-budget.md` (from `tools\budget.cmd`) is stale since this pass (4 bundles a log, unbanked hearths).

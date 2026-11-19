@@ -1,0 +1,33 @@
+# Decisions
+
+Design calls waiting on the designer, and the ones already made.
+
+**How to answer**: write your choice under the question, or just say "D3: b" in a session. Claude then moves the question to **Decided** with the answer and a date, and updates `docs/GDD.md` to match. Claude adds new questions here as they come up, rather than at the end of a report only.
+
+Each open question lists its options with the recommended one first. Values marked **starting value** are in the game now and stay until you decide.
+
+## Open
+None. The next questions come with step 7.
+
+## Decided
+- **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).
+- **D2. Rain chances** (2026-11-18): a, keep 35 / 20 / 40 / 30%.
+- **D3. How long bread keeps** (2026-11-18): b, bread keeps 3 days and bakers bake to what they sold recently (1.5 days of the last 3 days' sales, confirmed after part 1).
+- **D4. Pottage overnight** (2026-11-18): a, pottage keeps 24 hours, still 2-meal batches.
+- **D5. Darkness and work** (2026-11-18): below light 0.3, work is about 1.5× slower and its quality a little lower (−0.05); walking is unchanged; a torch or a fire nearby lifts the light. Built in part 3.
+- **D6. NPC torches** (2026-11-18): an NPC lights a torch for walks outdoors after dark when the household has one; households keep a few, made at the hearth. After part 3 (2026-11-19): kept as built (lit for any walk out in the dark, kept until bed).
+- **D7. Light values** (2026-11-18): b, keep all three (indoors half the sky; light fades evenly to 0 at the radius; a banked hearth gives full light).
+- **D8. Venison and food mood** (2026-11-18, asked for by the user): a taste stand-in now, with no Mood stat: foods get mood tags (venison and roast "tasty", bread "plain", pottage "dull"), and households pay up to 0.5f a meal extra for tasty food (confirmed after part 1). When Mood is designed, the same tags feed it.
+- **D9. Kept as built after 6d** (2026-11-18): the 6d deer and hunting values, the smokehouse's 4 loads, the hunter's Strength of 6 and the woodward's arrows.
+- **D10. After follow-up part 1** (2026-11-18): the food-margin lever is bigger fields (about +30–40%, yield stays 4:1); venison to town: town households count venison they know is on the hamlet's board (price ×1.1 plus freight) and bid for it on their own board.
+- **D11. After follow-up part 2** (2026-11-18): alms from the lord (a day's grain from the lord's barn for a household with no food and no coin; the rationing order becomes eat less, buy, eat seed, alms, then theft in 1c); owners take back tools left for a repair that can't happen; keep the bigger fields for now; the carter brings news of the other board (a stand-in for Phase 2 rumors).
+- **D12. After follow-up parts 2b–2d** (2026-11-18 and 19): ready food too dear (over 3× a pottage meal) means buying grain instead (a); a board good that hasn't sold in 2 days drops in price like an unsold ask; alms count only food eatable or cookable now.
+- **D13. After follow-up part 2d** (2026-11-19): c, fields back halfway (hamlet 300 tiles, town 600), comforts spend half the spare coin and the rest goes on a better table.
+- **D14. After follow-up part 2e** (2026-11-19): a, a stand of trees in the forest by Hale Market.
+- **D15. After follow-up part 2f** (2026-11-19): move on to part 3 (darkness and NPC torches), then 6e fire; the bakers going broke, town firewood at its cap and the seeds that still collapse wait for the 1c balance pass.
+- **D16. After part 3** (2026-11-19): a, torches kept as built; start 6e fire.
+- **D17. After 6e1** (2026-11-19): the alarm wakes sleepers within 30 tiles; adults form the bucket line, children and the old keep clear; a fighter needs a bucket (the household's or a well's), so the line is as long as the buckets; a burned house stays usable (only its contents lost) until Phase 3.
+- **D18. After 6e2** (2026-11-19): the spark rate stays at 0.02% an hour (a); the hunter's own well gets 2 buckets like the others (a); the woodward's firewood burning with his cottage waits for the 1c balance pass (a); the bucket-line numbers are confirmed: a bucket every 30 s plus 7 s a tile from the well, the head reaching 6 tiles, a soaked tile at 0.1 for an hour, lines up to 40 tiles, a burning house seen from outdoors along a clear line to its door or within 3 tiles (a).
+- **Phase 1 balance pass** (before 2026-11-18): one clearing price at dawn; households never sell below cost; the forest regrows; hearths are banked at night; 5 bundles of firewood a log; comforts split 40/40/20; non-farm households eat about half bread.
+- **Tried and reverted in 6b**: the carter not trading bread (it starved the town of bread); a 3x spoilage cut, and selling stale goods below cost (no less waste, no better survival).
+- **Earlier, wider decisions**: see "Decisions so far" in PLAN.md.
