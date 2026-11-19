@@ -399,7 +399,7 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	var horizon := maxi(next_harvest_day(world, h) - day, 1) if farm else BUYER_FOOD_DAYS
 	var daily_meals := members * MEALS_PER_DAY
 	var need := daily_meals * horizon
-	var have := food_meals(world, h, seed_g) + _meals_in_goods(world, incoming)
+	var have := food_meals(world, h, seed_g) + meals_in_goods(world, incoming)
 	var ratio := have / need
 	var ration := "normal"
 	if ratio < MINIMAL_RATION_BELOW:
@@ -775,7 +775,7 @@ static func sales_target(world: WorldState, h: Household, item_id: String, space
 
 
 ## Meals in a set of goods {item: qty}, cooked the usual way.
-static func _meals_in_goods(world: WorldState, goods: Dictionary) -> float:
+static func meals_in_goods(world: WorldState, goods: Dictionary) -> float:
 	var meals := 0.0
 	for item_id in goods:
 		var qty := int(goods[item_id])

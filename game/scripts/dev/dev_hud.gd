@@ -5,11 +5,14 @@ extends CanvasLayer
 
 const HELP := "WASD / arrows: pan    mouse wheel: zoom    middle-drag: pan\n" \
 	+ "Space: pause    .  step one tick    1-7: speed 1x 2x 5x 10x 25x 50x 100x\n" \
-	+ "F1: this help    F2: chunk borders    F3: follow the watched person\n" \
-	+ "F5: take a dev snapshot    F9: go back to it (the autosave is written on quit and every 10 minutes)"
+	+ "F1: this help    F2: chunk borders    F3: follow the watched person    F4: the next map overlay    F6: the economy dashboard\n" \
+	+ "F5: take a dev snapshot    F9: go back to the snapshot (the autosave is written on quit and every 10 minutes)\n" \
+	+ "Left click: inspect what's there (links go further)    Backspace: back    Esc: close the dashboard or the inspector\n" \
+	+ "` (left of 1): the console (help lists its commands)"
 
 var _status: Label
 var _help_panel: Control
+var _legend: RichTextLabel
 
 
 func _ready() -> void:
@@ -20,6 +23,18 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 6)
 	add_child(box)
 	_status = _add_panel(box)
+	_legend = RichTextLabel.new()
+	_legend.bbcode_enabled = true
+	_legend.fit_content = true
+	_legend.custom_minimum_size = Vector2(640, 0)
+	_legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_legend.add_theme_font_size_override("normal_font_size", 14)
+	var legend_panel := _add_panel(box).get_parent()
+	var placeholder := legend_panel.get_child(0)
+	legend_panel.remove_child(placeholder)
+	placeholder.queue_free()
+	legend_panel.add_child(_legend)
+	legend_panel.visible = false
 	var help := _add_panel(box)
 	help.text = HELP
 	_help_panel = help.get_parent()
@@ -27,6 +42,13 @@ func _ready() -> void:
 
 func set_status(text: String) -> void:
 	_status.text = text
+
+
+## The map overlay's legend (BBCode); empty hides it.
+func set_legend(text: String) -> void:
+	if _legend.text != text:
+		_legend.text = text
+	_legend.get_parent().visible = text != ""
 
 
 func toggle_help() -> void:

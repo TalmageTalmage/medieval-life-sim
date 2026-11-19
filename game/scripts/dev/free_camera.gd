@@ -11,6 +11,8 @@ const ZOOM_MAX := 2.0
 const ZOOM_STEP := 1.15
 const REBASE_DISTANCE_TILES := 64.0
 
+## Off while the console is open, so typing doesn't pan the camera.
+var keys_enabled := true
 var origin: FloatingOrigin
 var focus_tile := Vector2.ZERO
 var bounds := Rect2()  # tile-space limits for focus_tile
@@ -36,7 +38,7 @@ func view_rect() -> Rect2:
 func _process(delta: float) -> void:
 	if origin == null:
 		return
-	var dir := Input.get_vector(&"cam_left", &"cam_right", &"cam_up", &"cam_down")
+	var dir := Input.get_vector(&"cam_left", &"cam_right", &"cam_up", &"cam_down") if keys_enabled else Vector2.ZERO
 	if dir != Vector2.ZERO:
 		focus_tile += FloatingOrigin.iso_inverse(dir * PAN_SPEED_PX * delta / zoom.x)
 	_apply()

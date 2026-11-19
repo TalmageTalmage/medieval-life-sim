@@ -68,6 +68,10 @@ const MAX_EVENTS := 500
 var stats: Dictionary = {}
 ## What didn't fit when this world was loaded from a save (from_save_state); empty otherwise.
 var load_warnings := PackedStringArray()
+## One sample of each settlement per closed day, oldest first, for the economy dashboard
+## (EconomyStats.sample; not part of the state, but saved).
+var economy_history: Array[Dictionary] = []
+const ECONOMY_DAYS := 120
 
 var _systems: Array[Dictionary] = []  # {"system": SimSystem, "period": int, "offset": int}
 var _people_ids_cache: Array[int] = []
@@ -80,6 +84,7 @@ var ai: AISystem
 var _station_at: Dictionary = {}  # tile -> station id
 var _stations_by_def: Dictionary = {}  # def id -> Array[Station] in id order
 var _building_at: Dictionary = {}  # floor tile -> building id
+var _inventory_places: Dictionary = {}  # inventory instance id -> settlement (a cache)
 var _pathfinder: Pathfinder = null
 
 
@@ -442,14 +447,17 @@ func kill(pawn: Pawn, cause: String) -> void:
 ## Creates items from nothing (worldgen, a recipe's output, a harvest, a dev spawn) into
 ## an inventory. Items with durability come as separate stacks of one, at full durability.
 ## Returns the stacks they ended up in.
+## Durable items (stacks of one) remember where they came from (D23): the cause, the day,
+## who made them (`maker`, if anyone) and where (`at`).
 func create_items(inventory: Inventory, item_id: String, qty: int, owner: String, cause: String,
-		quality: int = ItemStack.NO_QUALITY) -> Array[ItemStack]:
+		quality: int = ItemStack.NO_QUALITY, maker: Pawn = null, at: Vector2i = Vector2i(-1, -1)) -> Array[ItemStack]:
 	var out: Array[ItemStack] = []
 	var d := content.item(item_id)
 	if d == null or qty <= 0:
 		push_error("create_items: bad item '%s' or quantity %d" % [item_id, qty])
 		return out
 	ledger.created(item_id, qty, cause)
+	ledger.note_place(settlement_of_inventory(inventory), Ledger.CREATED, item_id, qty)
 	if d.is_stackable():
 		out.append(inventory.add(ItemStack.new(ids.next("stack"), item_id, qty, owner, quality)))
 	else:
@@ -457,20 +465,66 @@ func create_items(inventory: Inventory, item_id: String, qty: int, owner: String
 			var s := ItemStack.new(ids.next("stack"), item_id, 1, owner, quality)
 			s.durability = d.max_durability
 			s.max_durability = d.max_durability
+			s.made = {"cause": cause, "day": clock.day_index(), "by": maker.id if maker != null else 0,
+				"at": at if at.x >= 0 or maker == null else maker.tile}
 			out.append(inventory.add(s))
 	return out
 
 
 ## Uses up part or all of a stack (eaten, burned, a recipe input).
 func consume_items(inventory: Inventory, stack: ItemStack, qty: int, cause: String) -> void:
+	ledger.note_place(settlement_of_inventory(inventory), Ledger.CONSUMED, stack.item_id, qty)
 	_remove_items(inventory, stack, qty)
 	ledger.consumed(stack.item_id, qty, cause)
 
 
 ## Destroys part or all of a stack (fire, spoilage, worn out).
 func destroy_items(inventory: Inventory, stack: ItemStack, qty: int, cause: String) -> void:
+	ledger.note_place(settlement_of_inventory(inventory), Ledger.DESTROYED, stack.item_id, qty)
 	_remove_items(inventory, stack, qty)
 	ledger.destroyed(stack.item_id, qty, cause)
+
+
+## The settlement a tile belongs to: the nearer of the hamlet and Hale Market (Phase 1 has two).
+func settlement_at(tile: Vector2i) -> String:
+	var to_hamlet := Vector2(tile).distance_squared_to(Vector2(plan.hamlet_center))
+	var to_town := Vector2(tile).distance_squared_to(Vector2(plan.town_square.get_center()))
+	return "hamlet" if to_hamlet <= to_town else "hale_market"
+
+
+## The settlement whose goods an inventory holds: a person's or household's own, a station's
+## household's (or where it stands), the ground's and the cart's and an animal's by where they
+## are. For the economy dashboard's flows and stock; cached, and worked out again for an
+## inventory it hasn't seen (a new pile on the ground).
+func settlement_of_inventory(inventory: Inventory) -> String:
+	var key := inventory.get_instance_id()
+	if not _inventory_places.has(key):
+		_inventory_places.clear()
+		for pawn_id in people:
+			var p: Pawn = people[pawn_id]
+			var h: Household = households.get(p.household_id)
+			_inventory_places[p.inventory.get_instance_id()] = h.settlement if h != null else settlement_at(p.tile)
+		for household_id in households:
+			var h: Household = households[household_id]
+			_inventory_places[h.stores.get_instance_id()] = h.settlement
+		for station_id in stations:
+			var s: Station = stations[station_id]
+			var owner: Household = households.get(s.household_id)
+			_inventory_places[s.pile.get_instance_id()] = owner.settlement if owner != null else settlement_at(s.tile)
+		for tile: Vector2i in ground:
+			_inventory_places[(ground[tile] as Inventory).get_instance_id()] = settlement_at(tile)
+		# The cart and animals move: they're looked up where they are each time.
+		for cart_id in carts:
+			_inventory_places[(carts[cart_id] as Cart).inventory.get_instance_id()] = "cart:%d" % cart_id
+		for animal_id in animals:
+			_inventory_places[(animals[animal_id] as Animal).inventory.get_instance_id()] = "animal:%d" % animal_id
+	var place := str(_inventory_places.get(key, ""))
+	if place.begins_with("cart:"):
+		return settlement_at((carts[place.get_slice(":", 1).to_int()] as Cart).tile)
+	if place.begins_with("animal:"):
+		var a: Animal = animals.get(place.get_slice(":", 1).to_int())
+		return settlement_at(a.tile) if a != null else ""
+	return place
 
 
 ## Moves up to qty of an item from one inventory to another, keeping its owner.
@@ -633,7 +687,8 @@ func _carts_state() -> Dictionary:
 func get_save_state() -> Dictionary:
 	var state := get_hash_state()
 	state["dev"] = {"ledger_history": ledger.history, "ledger_problems": ledger_problems,
-		"daily_hashes": daily_hashes, "stats": stats, "job_counts": ai.job_counts, "failure_counts": ai.failure_counts}
+		"daily_hashes": daily_hashes, "stats": stats, "job_counts": ai.job_counts, "failure_counts": ai.failure_counts,
+		"ledger_places_today": ledger.places_today, "economy_history": economy_history}
 	return state
 
 
@@ -727,6 +782,8 @@ func _load_state(s: Dictionary) -> void:
 		stats = dev["stats"]
 		ai.job_counts = dev["job_counts"]
 		ai.failure_counts = dev["failure_counts"]
+		ledger.places_today = dev.get("ledger_places_today", {})
+		economy_history.assign(dev.get("economy_history", []))
 	_people_ids_dirty = true
 	_animal_ids_dirty = true
 
@@ -767,6 +824,9 @@ func _end_day() -> void:
 	for problem in ledger.verify():
 		ledger_problems.append("%s: %s" % [SimClock.date_string_for_day(finished_day), problem])
 	ledger.close_day(finished_day)
+	economy_history.append(EconomyStats.sample(self, finished_day))
+	while economy_history.size() > ECONOMY_DAYS:
+		economy_history.pop_front()
 	var day_hash := compute_hash()
 	daily_hashes.append(day_hash)
 	day_ended.emit(finished_day, day_hash)

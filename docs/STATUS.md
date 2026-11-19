@@ -3,8 +3,8 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-19)
-- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is done: 7a (saving and loading), 7b (the save in the game, dev snapshots) and 7c (the starting state checked; the winter check). Step 8 (the inspector, console, overlays and economy dashboard) is next.
-- **Tests**: 255 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
+- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is done: 7a (saving and loading), 7b (the save in the game, dev snapshots) and 7c (the starting state checked; the winter check). Step 8 (dev tools) is done: 8a the inspector, 8b the console, 8c the map overlays and 8d the economy dashboard. That completes Phase 1a's build steps; its 60-day stability goal waits for the 1c balance pass. Next by the PLAN: Phase 1b (the player side).
+- **Tests**: 279 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
 - **Balance** (60 days, seeds 1–8, `tests/headless_sim.gd`): 240 of 288 alive with fires, 248 with fires off. How it got there: 6d 116 → part 1 142 → part 2 144 → 2b 181 → 2c 210 → 2d 194 → 2e 212 → 2f 239 → part 3 248 → 6e1 (fire, no firefighting) 132 → 6e2 240. Runs swing by ±30 between builds, so compare totals over 8 seeds.
 - **Left for the 1c balance pass**: town households without their winter fuel at the start of winter (D22; the winter check in the survey is the measure); the first deaths are broke producers (smiths, bakers, town farm households, around days 33–45) while coin pools at the inn and the carter; town firewood sits at its 1.00f cap on every seed; the woodward's cottage burns most often and takes 190–350 firewood with it.
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage and coin in one report. Run it before and after any change that touches food, prices or work.
@@ -19,6 +19,60 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### Review fixes (PR #7)
+- **`tp` indoors**: the outdoor pathfinder counts buildings as solid, so teleporting to a household or to someone indoors always failed. People can now be put on any floor tile inside a building (`DevConsole.can_stand`), and "this" as a place is a household's home tile or a building's door.
+- **The cart**: teleporting a carter driving on the road is refused before anything changes (it used to take them off and leave the cart driving on with nobody). A passenger gets off where the cart is.
+- **`set <who> health 0`** kills as `kill` does (cause "dev"; it used to be "starvation" on the next tick), and `set` refuses the dead.
+- **Keys**: while the console is open, typing goes to it even after a click elsewhere (an inspector link took the keyboard, and digits, Space and Backspace reached the game); only the F keys reach the game. With the dashboard open, Esc closes it and Backspace does nothing (they acted on the inspector behind it). The help reads "F9: go back to the snapshot".
+- **`advance`** runs on the game's thread, about 3 s a day: it now takes up to 10 days (was 60, a few minutes' wait); longer runs belong to the headless sim.
+- **The dashboard**: its charts redraw after each new sample by the sample's day (they froze once the 120-day history was full); a household's coin change is between midnights over the same closed days as the goods' flows (it was a day short). The inspector's "On that tile" list clears once a link leads off the tile.
+- **Left as it is**: a save made before 8d, loaded mid-day, has no record of where that day's flows happened, so the dashboard's "today" undercounts until midnight.
+- **Tests** (`test_console.gd`, 2 more): teleporting into a house and someone indoors, the driver on the road refused with the world unchanged, a passenger let off; `set` health 0 and the dead; `advance` capped at 10 days.
+
+### 8d: the economy dashboard
+- **Code**: `dev/economy_stats.gd` (`EconomyStats`: the nightly sample, the series, flows by settlement, the report table); `dev/dashboard_panel.gd` and `dev/dashboard_chart.gd` (the panel and its line charts). F6 or the console's `dashboard [hamlet|town]`.
+- **Where the numbers come from**:
+  - **Samples**: at each midnight `WorldState.economy_history` gets one sample per settlement: who's alive, its goods (everything its households, their people and their stations hold, and its ground), each household's coin; and the lord's coin. 120 days kept; saved, not hashed.
+  - **Flows by settlement**: beside each ledger record, `Ledger.note_place` notes the settlement whose goods it happened in (`WorldState.settlement_of_inventory`: a person's or household's own settlement, a station's household's or where it stands, the ground's, the cart's and the deer's by where they are; `settlement_at` takes the nearer of the two). Each closed day keeps its "places" beside its "flows". Saved, not hashed.
+  - **Prices**: the boards' own history.
+- **The panel**: four charts per settlement (the board's grain, bread and firewood prices; the living; the households' coin; food in store in days at 2 meals a day, seed corn included) and a table: goods in stock, made, used and lost over the last 7 days, and the board price; each household's coin with its change over the week; the lord's coffer; the dead. Hover for a day's values.
+- **Charts**: one y-axis from zero; at most three series, in the first three colours of a palette validated for colour blindness and contrast on the panel's surface (`#1a1a19`: blue, orange, aqua; all pairs pass); a legend and end values with two or more series; text in neutral ink.
+- **Seen in seed 1 over 8 days**: the hamlet's grain falls 1.20 to 0.47f as the harvest comes in and its food dips to about 11 days before it; the town's firewood climbs from 0.25 to its 1.00f cap and its bread to 1.52f; the Mercers gain 101f in the week, the Smiths lose 41f.
+- **Cost**: the 16-day twin run takes 50 s, as before.
+- **Tests** (`test_economy.gd`, 3): every ledger event lands in one known settlement, and the settlements' flows add up to the ledger's, every day; the samples add up to the world (people, and every item held); the report, and reading it changes nothing; the samples and today's flows by place survive a save.
+
+### 8c: the map overlays
+- **Code**: `dev/map_overlay.gd` (`MapOverlay.colors`: each tile's colour in a mode over an area, from the world, changing nothing; the legends); `dev/overlays.gd` paints them: each chunk on view into a 32x32 image (a pixel a tile) drawn skewed onto the diamond grid, repainted in turn within 8 ms a frame and again every half second; routes and reputation markers drawn over the top. The overlays moved to a canvas layer of their own above the night's tint. F4 steps through them, the console has `overlay <mode>`, `--overlay=mode` starts with one; the HUD shows a legend.
+- **The modes**:
+  - **Fertility**: Phase 1 has no soil fertility of its own (the GDD names "fertile plains" only), so this shows what the land gives: fields ploughed, growing (deeper as they grow), ripe, and red as a dry spell takes yield; the forest's trees, saplings and deadwood.
+  - **Ownership**: buildings, stations, fields (their holders) and the forest (the lord's), a colour per owner; the legend names the owners on view.
+  - **Fire**: burning (by intensity), burned out, soaked, and how readily everything else would burn.
+  - **Light**: light added by hearths, ovens, forges, fires and torches; the blue where it's too dark to work well (below 0.3).
+  - **Paths**: what can't be walked (water, walls), roads, rough ground (fields, forest), and the rest of every walk and the cart's route.
+  - **Reputation**: a marker on each person, red to green by their standing with their own faction.
+  - Provinces and the level of detail come with the phases that bring them.
+- **Cost**: 1-5 ms a chunk (fire is the dearest); a round over the 14 chunks on view at zoom 0.25 is about 70 ms, spread over frames.
+- **Tests** (`test_overlays.gd`, 5): every mode paints only its area, shows something round the hamlet, has a legend and changes nothing; ownership (homes, fields, the forest, colours stable and distinct); fertility through a crop's life and a dry spell; fire, light (lit hearths at night, the dark outside) and paths (water, walls, road); the console's `overlay`.
+
+### 8b: the console, and D23
+- **Code**: `dev/console.gd` (`DevConsole.run`: one typed line in, `{"ok", "text", "ui"}` out, so every command is tested headless); `dev/console_panel.gd` (the panel: ` opens and closes it, Enter runs, Up and Down for earlier commands, Esc closes; the camera's keys are off while it's open). `--console="a;b"` runs commands at the start (and opens the panel).
+- **Commands**: time (`advance N[m|h|d]` up to 60 days, `until hh:mm`, `pause`, `speed`); people and places (`tp`, `look`, `follow`, `inspect`); the world (`rep`, `fire`, `fire out`, `drought`, `spawn`, `kill`, `heal`, `set` hunger, rest or health); `hash`; `help`.
+- **Through the world's own rules**: spawned goods are created through the ledger with the cause `dev_spawn` (the ledger stays clean); fires start through `FireSystem.ignite` with the cause "dev"; teleporting stops the person's job (`JobSystem.abort`), goes indoors or out, and refuses water and a carter driving on the road; a drought (`Weather.drought_until`, saved with the weather) makes each day's draws as usual and then takes the rain away, so the wind and moon go on as they would have; the dry spell starts at once. Every command that changes the world is recorded as an event (`{"type": "dev"}`) and counted (`stats.dev_commands`, shown on the HUD).
+- **D23** (answered a): tools, clothing and weapons record where they came from when they're created (`ItemStack.made`: the cause, the day, the maker and the tile; saved with the stack, only on durable goods). The inspector shows it on the stack ("Made: forge knives by Walter Smith at the forge on day 2", or "the starting stock"); bulk goods point to their item's ledger history. GDD §28.
+- **Tests** (`test_console.gd`, 8; `test_inspector.gd`, 1 more): time; the view commands change nothing; spawning through the ledger (clean at midnight too); teleporting; reputation, kill, heal and needs; fire and putting it out; the drought (no rain for 10 days, saved, the other draws unchanged); finding people and places; a durable item's maker.
+
+### 8a: the inspector
+- **Code**: `dev/inspector.gd` (`Inspector`: the text, with links, for any reference: "pawn:12", "household:3", "building:5", "station:9", "animal:4", "cart:1", "tile:x,y", "settlement:hamlet", "faction:barony_of_hale", "item:grain", "stack:123"); `dev/inspector_panel.gd` (the panel on the right: left click, links, Backspace back, Esc closes, rebuilt 4 times a second); `dev/describe.gd` (the hover text, moved out of `main.gd` so both use it); `AISystem.offers` and `AISystem.claims_and_sites` (shared with the AI's own choosing). `--inspect=x,y` or `--inspect=pawn:12` opens it on start (for screenshots); a yellow outline marks what's inspected.
+- **What it shows**:
+  - **A person**: needs, attributes, skills with xp, traits, what they carry and wear (each stack a link), the action queue, every job giver's answer as the AI would score it now (best first; `>` is what it would pick; the givers that offer nothing; any cooling down after a failure), opinions, reputation, what they own and claim, the rights they hold (by grant: to them, their household, their settlement's residents, their faction, everyone) and their crimes.
+  - **A household**: members, coin, places (buildings, stations, the cart), stores, shop, plan, dues, the boards it knows, what it owns and its grants.
+  - **Buildings, stations, the cart, animals, tiles**: owner, what's inside or on it, fuel and batch, the pile; a tile's terrain, light, fire state, tree, deadwood, field and ground.
+  - **A settlement**: households with their living members and coin, the population, the board. **The faction**: leader, coin, subjects, what it owns and the grants it issued.
+  - **An item type**: its definition, the recipes making and using it, board prices, where all of it is now (by holder) and the ledger's record (all time; made, used and lost by cause today and over the last 7 days). **A stack**: owner, quality, durability, freshness, worth, holder.
+- **Inspecting changes nothing**: the AI's scores come from the same job givers, which neither draw random numbers nor change the world (checked: a world inspected all over every hour for 30 hours hashes the same as its twin).
+- **Tests** (`test_inspector.gd`, 5): every kind of thing opens with its sections; a crawl of 400 references from the settlements and the faction finds no broken link and reaches every kind; the AI breakdown's first entry is what `AISystem.choose` picks, for everyone; inspecting changes nothing; a tile's targets come most specific first.
+- **Not yet**: an item's production history beyond the ledger's record by type (D23).
 
 ### Review fixes (PR #6)
 - **The save file**: Godot's compressed files write out only when closed, and close() reports nothing, so a full disk could leave a cut-short save that then replaced the good one. Saves now go through `SaveManager._pack`: a 4-byte mark, the data's size and its compressed size, then the zstd data, written to the temporary file and read back byte for byte before it's moved into place. A file cut short won't load ("not a whole save"); a save that can't be written leaves the old one as it was. (Reading back through Godot's compressed reader was tried first: a cut file still decoded, sometimes from stale memory.) Saves in the first format (Godot's compressed file) are still read when they can be.

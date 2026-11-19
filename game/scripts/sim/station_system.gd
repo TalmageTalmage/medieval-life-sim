@@ -41,5 +41,5 @@ static func _finish_batch(world: WorldState, s: Station) -> void:
 	for item_id in r.outputs:
 		var quality: int = s.batch["quality"] if world.content.item(item_id).has_quality else ItemStack.NO_QUALITY
 		world.create_items(s.pile, item_id, r.outputs[item_id] * int(s.batch.get("loads", 1)), str(s.batch["owner"]),
-			"recipe:" + r.id, quality)
+			"recipe:" + r.id, quality, null, s.tile)
 	s.batch = {}
