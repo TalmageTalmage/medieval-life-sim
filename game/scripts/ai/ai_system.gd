@@ -12,6 +12,7 @@ const FAIL_COOLDOWN_TICKS := SimClock.TICKS_PER_HOUR
 ## A fire can't wait an hour: a failed turn in the bucket line (someone took the bucket) is
 ## tried again after 50 ticks (3 in-game minutes).
 const FIGHT_RETRY_TICKS := 50
+const FIRE_KINDS := ["escape", "keep_away", "fight"]
 ## A starving person with no food in reach looks again this often (6 in-game minutes).
 const INTERRUPT_RECHECK_TICKS := 100
 const NeedsJobs := preload("res://scripts/ai/job_givers/needs_jobs.gd")
@@ -66,9 +67,10 @@ func run(world: WorldState, tick: int) -> void:
 			if int(p.ai_cooldowns.get("interrupt", 0)) > tick:
 				continue
 			best = choose(world, p, tick, claims, sites)
-			if best.is_empty() or not (best["kind"] in ["eat", "sleep", "escape", "keep_away", "fight"]):
+			if best.is_empty() or not (best["kind"] in ["eat", "sleep", "escape", "keep_away", "fight"]) \
+					or best["kind"] == p.job_kind:
 				p.ai_cooldowns["interrupt"] = tick + INTERRUPT_RECHECK_TICKS
-				continue  # nothing better to drop everything for
+				continue  # nothing better to drop everything for (or the same again: carry on)
 			JobSystem.abort(world, p)
 			p.job_failed = false
 		else:
@@ -83,7 +85,8 @@ func run(world: WorldState, tick: int) -> void:
 		p.job_sites = []
 		if best.is_empty():
 			continue
-		p.actions = with_torch(world, p, best["actions"], tick)
+		# Getting away from a fire or fighting one doesn't wait for a torch (the fire gives light).
+		p.actions = best["actions"] if best["kind"] in FIRE_KINDS else with_torch(world, p, best["actions"], tick)
 		p.job = best["tag"]
 		p.job_kind = best["kind"]
 		job_counts[p.job_kind] = int(job_counts.get(p.job_kind, 0)) + 1

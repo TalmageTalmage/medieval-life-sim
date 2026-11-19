@@ -186,6 +186,29 @@ func test_sleepers_wake_and_get_out_of_a_burning_house() -> void:
 	assert_true(p.alive)
 
 
+func test_the_starving_get_out_at_night_without_stopping_for_a_torch() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var home: Building = s["home"]
+	var h: Household = s["h"]
+	w.clock.tick = SimClock.TICKS_PER_DAY + HOUR  # 01:00, dark
+	var hearth := w.add_station("hearth", Vector2i(102, 101), Ownership.household(1), 1)
+	hearth.fuel_hours = 4.0
+	w.create_items(h.stores, "torch", 2, h.owner_key(), "test")
+	var p: Pawn = w.people[1]
+	p.ai_enabled = true
+	p.tile = Vector2i(103, 101)
+	p.hunger = 5.0  # starving: the AI looks again every round
+	FireSystem.ignite(w, hearth.tile, "test")
+	for i in 300:
+		w.step()
+		if not home.contains(p.tile):
+			break
+	assert_false(home.contains(p.tile), "out of the house")
+	assert_true(p.alive)
+	assert_eq(p.torch_until, 0, "no torch lit at the burning hearth")
+
+
 func test_whoever_sees_a_fire_raises_the_alarm_and_it_wakes_the_neighbours() -> void:
 	var s := _scene()
 	var w: WorldState = s["w"]

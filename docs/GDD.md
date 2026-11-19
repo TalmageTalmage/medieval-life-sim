@@ -70,7 +70,7 @@ Roughly 1300–1450, Europe-inspired, low-fantasy, with no magic. The technology
   - **Walls block sight** as they block light: someone indoors is seen only by those in the same building, and outdoors a building between two people hides them from each other.
 - **Darkness**: stealth works better in the dark, while work and aiming get harder. NPCs sleep at night, so there are few witnesses.
   - **Work in the dark**: a round of work begun where the light is below 0.3 takes 1.5× as long and comes out a little worse (its quality value −0.05). Walking is unaffected. A torch in hand, or a fire nearby, lifts the light above 0.3.
-  - **Torches**: households keep 2 torches at home, made at their lit hearth (a bundle of firewood makes 2), unless they're short of fuel. Someone setting out from home while the sky is dark lights one first at the hearth; it burns 2 hours and is kept for the next trip out, and put out at home before bed or once it's light.
+  - **Torches**: households keep 2 torches at home, made at their lit hearth (a bundle of firewood makes 2), unless they're short of fuel. Someone setting out from home while the sky is dark lights one first at the hearth (not when getting away from a fire or going to fight one); it burns 2 hours and is kept for the next trip out, and put out at home before bed or once it's light.
 
 ## 5. World
 - **Seamless**: one continuous walkable tile map, with no overworld and no loading screens. One tile ≈ 1.5 m.
