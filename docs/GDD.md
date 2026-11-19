@@ -902,7 +902,9 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **No alms**: the household has none to ask for today (§33): given already, or none to be had.
   - **Can't buy any**: its coin, less what it owes on open deals, is under the cheapest meal for sale in its settlement: a meal at the inn (2f), a meal of ready food at a counter or stall, or the smallest lot of food on the board (grain only if it can cook).
   - **Believes no one sees it**: nobody awake outside its own household that the thief can see from where it steals. Who really saw it is settled by the light rules (§4), so a thief can be seen by someone it didn't see. Its own household doesn't count: they won't give it away.
-  - **What**: a day's food for its household (2 meals a member), ready food first, then grain if it can cook, from the nearest home or station pile in its settlement with a meal or more of someone else's food. It carries the food home, where it becomes the household's: Phase 1 doesn't follow stolen goods (taking them back comes with confrontation in Phase 2).
+  - **What**: a day's food for its household (2 meals a member), ready food first, then grain if it can cook.
+  - **Where**: the home or station pile in its settlement where it gets the most of that, and the nearest of those that give as much. Starving neighbours have a meal or two at most, so thieves go to the bigger stores (the inn, the manor, the shops, the barns) rather than rob each other.
+  - **Then**: it carries the food home, where it becomes the household's: Phase 1 doesn't follow stolen goods (taking them back comes with confrontation in Phase 2).
   - **When it's watched**: it gives up and tries again an hour later; at Hunger 5 or below it steals anyway.
   - **In the dark**: a thief lights no torch, and puts out one it carries.
   - **What witnesses think**: each witness outside the thief's household −15, one of the household robbed −40, at once. Reporting comes in step 9b.

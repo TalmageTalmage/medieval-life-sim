@@ -123,9 +123,7 @@ func test_a_starving_smith_steals_a_days_food_unseen_and_carries_it_home() -> vo
 		if a["type"] == "steal":
 			steal = a
 	var items: Dictionary = steal["items"]
-	var meals := 0.0
-	for item_id: String in items:
-		meals += w.content.item(item_id).meals_in(int(items[item_id])) if item_id != "grain" else items[item_id] / 1000.0 * 2.0
+	var meals := Theft.meals_in(w, items)
 	check(meals >= 1.0 and meals <= 6.0 + 1.0, "about a day's food for three: %s" % str(items))
 	var victim := w.place_inventory(str(steal["place"]))
 	var before := {}
@@ -145,6 +143,27 @@ func test_a_starving_smith_steals_a_days_food_unseen_and_carries_it_home() -> vo
 	assert_eq(int(w.stats.get("thefts", 0)), 1)
 	assert_false(Theft.wants_to_steal(w, edmund), "the household has food now")
 	assert_eq(w.ledger_problems.size(), 0, "stealing creates and destroys nothing")
+
+
+func test_thieves_go_for_the_bigger_store_not_a_neighbours_last_meal() -> void:
+	_village()
+	var smith: Household = h["smith"]
+	var edmund: Pawn = people["smith"][0]
+	_strip(smith)
+	edmund.hunger = 12.0
+	# The shop next door has one meal of pottage and nothing else to eat.
+	var shop: Household = h["shop"]
+	_strip(shop)
+	w.create_items(shop.stores, "pottage", 1, shop.owner_key(), "test")
+	var where := Theft.target(w, edmund, smith)
+	assert_ne(str(where["place"]), "home:%d" % shop.id, "not the neighbour's last meal")
+	var got := Theft.meals_in(w, where["items"])
+	for household_id in w.households:
+		var other: Household = w.households[household_id]
+		if other != smith and other.settlement == smith.settlement:
+			check(Theft.meals_in(w, Theft.wanted_from(w, edmund, smith, other.stores)) <= got + 0.001,
+				"%s has no more to take than %s" % [other.name, where["place"]])
+	check(got >= 2.0, "a good part of a day's food: %.1f meals" % got)
 
 
 func test_a_watched_thief_waits_unless_desperate() -> void:

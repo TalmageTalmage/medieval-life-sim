@@ -14,8 +14,8 @@ extends RefCounted
 ##   - and they believe no one sees them: nobody awake outside their household that they
 ##     can see where they steal. At Hunger 5 or below they steal even when watched.
 ## What: a day's food for the household (2 meals a member), ready food first, then grain if it
-##   can cook, from the nearest home or station pile in its settlement that has a meal or more
-##   of food someone else owns. They carry it home. What's stolen becomes the household's:
+##   can cook, from the home or station pile in its settlement where it gets the most of that
+##   (the nearest of equals). They carry it home. What's stolen becomes the household's:
 ##   Phase 1 doesn't follow stolen goods (taking them back comes with confrontation, Phase 2).
 ## The crime is recorded with who really saw it (Sight.witnesses), one record per owner robbed.
 ## Each witness outside the thief's household thinks 15 worse of the thief, one of the
@@ -143,24 +143,19 @@ static func _others(world: WorldState, p: Pawn, inv: Inventory, item_id: String,
 	return n
 
 
-## Where to steal: the nearest place in the household's settlement (another household's home,
-## or a station's pile) with a meal or more of food to take. {} if none, else
-## {"place": ref, "tile": where to stand, "items": {item: qty}}.
+## Where to steal: the place in the household's settlement (another household's home, or a
+## station's pile) with the most of the food it would take, up to a day's, and the nearest of
+## those that give as much. Starving neighbours have a meal or two at most, so thieves go to the
+## bigger stores (the inn, the manor, the shops, the barns) rather than rob each other. {} if
+## nowhere has a meal to take, else {"place": ref, "tile": where to stand, "items": {item: qty}}.
 static func target(world: WorldState, p: Pawn, h: Household) -> Dictionary:
-	var best := {}
-	var best_d := INF
+	var places: Array[Dictionary] = []  # {"place", "tile", "inv"}
 	var ids := world.households.keys()
 	ids.sort()
 	for household_id in ids:
 		var other: Household = world.households[household_id]
-		if other == h or other.settlement != h.settlement or other.home_tile.x < 0:
-			continue
-		var d := Vector2(p.tile).distance_squared_to(Vector2(other.home_tile))
-		if d < best_d:
-			var items := wanted_from(world, p, h, other.stores)
-			if not items.is_empty():
-				best_d = d
-				best = {"place": "home:%d" % other.id, "tile": other.home_tile, "items": items}
+		if other != h and other.settlement == h.settlement and other.home_tile.x >= 0:
+			places.append({"place": "home:%d" % other.id, "tile": other.home_tile, "inv": other.stores})
 	var station_ids := world.stations.keys()
 	station_ids.sort()
 	for station_id in station_ids:
@@ -168,15 +163,33 @@ static func target(world: WorldState, p: Pawn, h: Household) -> Dictionary:
 		if s.pile.stacks.is_empty() or s.household_id == h.id:
 			continue
 		var owner: Household = world.households.get(s.household_id)
-		if (owner.settlement if owner != null else world.settlement_at(s.tile)) != h.settlement:
+		if (owner.settlement if owner != null else world.settlement_at(s.tile)) == h.settlement:
+			places.append({"place": "station:%d" % s.id, "tile": s.tile, "inv": s.pile})
+	var best := {}
+	var best_meals := 0.0
+	var best_d := INF
+	for place in places:
+		var items := wanted_from(world, p, h, place["inv"])
+		if items.is_empty():
 			continue
-		var d := Vector2(p.tile).distance_squared_to(Vector2(s.tile))
-		if d < best_d:
-			var items := wanted_from(world, p, h, s.pile)
-			if not items.is_empty():
-				best_d = d
-				best = {"place": "station:%d" % s.id, "tile": s.tile, "items": items}
+		var meals := meals_in(world, items)
+		var d := Vector2(p.tile).distance_squared_to(Vector2(place["tile"]))
+		if meals > best_meals + 0.001 or (absf(meals - best_meals) <= 0.001 and d < best_d):
+			best_meals = meals
+			best_d = d
+			best = {"place": place["place"], "tile": place["tile"], "items": items}
 	return best
+
+
+## Meals in some food ({item: qty}), grain as pottage.
+static func meals_in(world: WorldState, items: Dictionary) -> float:
+	var meals := 0.0
+	for item_id: String in items:
+		if item_id == "grain":
+			meals += int(items[item_id]) / 1000.0 * HouseholdPlanner.GRAIN_MEALS_PER_KG
+		else:
+			meals += world.content.item(item_id).meals_in(int(items[item_id]))
+	return meals
 
 
 ## Whether the person thinks nobody sees them: nobody awake outside their household that they

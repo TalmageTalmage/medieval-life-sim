@@ -12,9 +12,9 @@ Each open question lists its options with the recommended one first. Values mark
   - **b**: a, then Phase 4's trade network (merchants, peddlers, more settlements, tolls), which needs the bigger world and its streaming first.
   - **c**: only Phase 2's credit and wants, and wages: new rules for the goods we have, no new goods.
   - **d**: decide after the balance pass (step 11), when we know what the economy lacks.
-- **D26. What a starving NPC steals, and from whom** (asked 2026-11-19, after 9a). The GDD gives when an NPC steals (§17) but not what or where. **Starting values** (built in 9a, GDD §37): a day's food for the household (2 meals a member), ready food first, then grain if it can cook, from the **nearest** home or station pile in its settlement with someone else's food; carried home, where it becomes the household's; the thief's own household never counts as watching; a watched thief tries again an hour later. Options:
+- **D26. What a starving NPC steals, and from whom** (asked 2026-11-19, after 9a). The GDD gives when an NPC steals (§17) but not what or where. **Starting values** (built in 9a, GDD §37): a day's food for the household (2 meals a member), ready food first, then grain if it can cook, from the place in its settlement where it gets the most of that (the nearest of equals); carried home, where it becomes the household's; the thief's own household never counts as watching; a watched thief tries again an hour later. Taking from the **nearest** place was tried first: starving neighbours then stole the same one or two portions of pottage back and forth (11 times in a day on seed 4) and more died. Options:
   - **a (recommended)**: keep the starting values.
-  - **b**: as a, but thieves go for the **biggest stores** in reach (the lord's barn, shops, the inn) before a neighbour's home: a loss there is noticed less, and it spares other poor households.
+  - **b**: the nearest place instead (what was tried first).
   - **c**: only a **meal**, eaten on the spot: smaller thefts, more of them (each hungry member steals for themselves), and nothing carried home.
   - **d**: as a, but stolen food **stays the victim's, marked stolen**: the thief's household can eat it but not sell it, and Phase 2's confrontation can take it back. More bookkeeping now.
 
