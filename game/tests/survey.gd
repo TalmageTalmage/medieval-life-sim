@@ -1,0 +1,173 @@
+extends SceneTree
+## Balance survey: runs several seeds for N days each and prints one comparable
+## summary: how many are alive along the way, who died when and why, the range of
+## the staple prices, what spoiled and where the coin ended up.
+##
+## Usage: godot --headless --path game -s res://tests/survey.gd -- [options]
+##   --seeds=1-4       seeds to run: a range "1-4", a list "1,3,7" or one seed (default 1-4)
+##   --days=N          days per seed (default 60)
+##   --every=N         print the alive count every N days (default 10)
+##   --no-dry-loss     summer dry spells cost the wheat nothing (for comparing with and without)
+##   --deaths          list every death (default: the first 6 of each seed)
+## Exit code 1 if any seed's ledger finds unexplained changes.
+
+const STAPLES := ["grain", "bread", "firewood"]
+const DEATHS_SHOWN := 6
+
+
+func _initialize() -> void:
+	var args := CmdArgs.parse(OS.get_cmdline_user_args())
+	var seeds := _parse_seeds(str(args.get("seeds", "1-4")))
+	var days := str(args.get("days", "60")).to_int()
+	var every := maxi(1, str(args.get("every", "10")).to_int())
+	var all_deaths := args.has("deaths")
+	if args.has("no-dry-loss"):
+		for plant_id in ContentDB.shared().plants:
+			(ContentDB.shared().plant(str(plant_id)) as PlantDef).dry_spell_yield_loss = 0.0
+
+	print("Survey: seeds %s, %d days each%s" % [", ".join(seeds.map(func(s): return str(s))), days,
+		", no dry-spell losses" if args.has("no-dry-loss") else ""])
+	var started := Time.get_ticks_usec()
+	var results: Array[Dictionary] = []
+	for seed_value in seeds:
+		var r := _run_seed(seed_value, days, every)
+		results.append(r)
+		_print_seed(r, all_deaths)
+
+	print("")
+	print("Summary (%d days)" % days)
+	print("  seed  alive  first death  hamlet grain  town grain  town bread  ledger")
+	var failed := false
+	for r in results:
+		var first: String = "-" if (r["deaths"] as Array).is_empty() else "day %d" % int(r["deaths"][0]["day"])
+		print("  %4d  %2d/%2d  %-11s  %-12s  %-10s  %-10s  %s" % [r["seed"], r["alive"], r["people"], first,
+			_range_text(r["prices"], "hamlet", "grain"), _range_text(r["prices"], "hale_market", "grain"),
+			_range_text(r["prices"], "hale_market", "bread"), "clean" if (r["ledger"] as Array).is_empty() else "PROBLEMS"])
+		if not (r["ledger"] as Array).is_empty():
+			failed = true
+	var alive_total := 0
+	for r in results:
+		alive_total += int(r["alive"])
+	print("  mean alive %.1f of %d. %.0f s in all." % [float(alive_total) / maxf(1.0, results.size()),
+		int(results[0]["people"]) if not results.is_empty() else 0, (Time.get_ticks_usec() - started) / 1000000.0])
+	quit(1 if failed else 0)
+
+
+## One seed's run, gathered into a dictionary for printing.
+func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
+	var world := WorldState.new(seed_value)
+	StartingPeople.populate(world, StartingVillage.build(world))
+	var t0 := Time.get_ticks_usec()
+	var alive_by_day := PackedInt32Array()
+	var deaths: Array[Dictionary] = []
+	var known_dead := {}
+	var prices := {}  # "settlement|item" -> [min, max] per display unit
+	for d in days:
+		world.run_ticks(world.ticks_until_next_day())
+		var alive := 0
+		for pawn_id in world.people_ids():
+			var p: Pawn = world.people[pawn_id]
+			if p.alive:
+				alive += 1
+			elif not known_dead.has(pawn_id):
+				known_dead[pawn_id] = true
+				var h: Household = world.households.get(p.household_id)
+				deaths.append({"day": d + 1, "name": p.full_name(), "cause": p.death_cause,
+					"role": h.role if h != null else "?", "settlement": h.settlement if h != null else "?"})
+		if (d + 1) % every == 0 or d == days - 1:
+			alive_by_day.append(alive)
+		for settlement in world.market.settlements():
+			for item_id in STAPLES:
+				var key := "%s|%s" % [settlement, item_id]
+				var price := world.market.ref_price(str(settlement), item_id) * world.content.item(item_id).units_per_display_unit()
+				var span: Array = prices.get(key, [price, price])
+				prices[key] = [minf(float(span[0]), price), maxf(float(span[1]), price)]
+
+	var all_days := []
+	for entry in world.ledger.history:
+		all_days.append(entry["flows"])
+	var coin := []
+	for household_id in world.households:
+		var h: Household = world.households[household_id]
+		coin.append([h.name if h.name != "" else h.role, Market.coin_held(world, h.owner_key())])
+	coin.sort_custom(func(a, b): return a[1] > b[1] or (a[1] == b[1] and str(a[0]) < str(b[0])))
+	var alive_now := 0
+	for pawn_id in world.people_ids():
+		if (world.people[pawn_id] as Pawn).alive:
+			alive_now += 1
+	return {"seed": seed_value, "days": days, "every": every, "people": world.people.size(), "alive": alive_now,
+		"alive_by_day": alive_by_day, "deaths": deaths, "prices": prices, "coin": coin,
+		"spoiled": _spoiled_text(world, all_days), "ledger": world.ledger_problems.duplicate(),
+		"seconds": (Time.get_ticks_usec() - t0) / 1000000.0}
+
+
+func _print_seed(r: Dictionary, all_deaths: bool) -> void:
+	print("")
+	print("Seed %d: %d of %d alive after %d days (%.0f s)" % [r["seed"], r["alive"], r["people"], r["days"], r["seconds"]])
+	var marks := PackedStringArray()
+	var by_day: PackedInt32Array = r["alive_by_day"]
+	for i in by_day.size():
+		var day := mini((i + 1) * int(r["every"]), int(r["days"]))
+		marks.append("d%d %d" % [day, by_day[i]])
+	print("  alive: " + "  ".join(marks))
+	var deaths: Array = r["deaths"]
+	var shown := deaths.size() if all_deaths else mini(DEATHS_SHOWN, deaths.size())
+	for i in shown:
+		var e: Dictionary = deaths[i]
+		print("  died day %d: %s (%s, %s), %s" % [e["day"], e["name"], e["role"], e["settlement"], e["cause"]])
+	if shown < deaths.size():
+		print("  ... and %d more (--deaths lists them all)" % (deaths.size() - shown))
+	var price_parts := PackedStringArray()
+	var keys: Array = (r["prices"] as Dictionary).keys()
+	keys.sort()
+	for key in keys:
+		var parts := str(key).split("|")
+		price_parts.append("%s %s %s" % [parts[0], parts[1], _range_text(r["prices"], parts[0], parts[1])])
+	print("  prices: " + ", ".join(price_parts))
+	print("  spoiled: " + ("nothing" if str(r["spoiled"]) == "" else str(r["spoiled"])))
+	var coin_parts := PackedStringArray()
+	var coin: Array = r["coin"]
+	for i in mini(5, coin.size()):
+		coin_parts.append("%s %d" % [coin[i][0], coin[i][1]])
+	print("  most coin: " + ", ".join(coin_parts))
+	for problem in r["ledger"]:
+		print("  LEDGER: %s" % problem)
+
+
+## "1.06-3.80" for a staple's lowest and highest reference price over the run.
+func _range_text(prices: Dictionary, settlement: String, item_id: String) -> String:
+	var span: Array = prices.get("%s|%s" % [settlement, item_id], [])
+	if span.is_empty():
+		return "-"
+	return "%.2f-%.2f" % [float(span[0]), float(span[1])]
+
+
+## "1-4" -> [1, 2, 3, 4]; "1,3,7" -> [1, 3, 7]; "5" -> [5].
+func _parse_seeds(text: String) -> Array[int]:
+	var out: Array[int] = []
+	for part in text.split(",", false):
+		if part.contains("-"):
+			var a := part.get_slice("-", 0).to_int()
+			var b := part.get_slice("-", 1).to_int()
+			for s in range(a, b + 1):
+				out.append(s)
+		else:
+			out.append(part.to_int())
+	return out
+
+
+## "1.5 kg grain, 3 bread" for the spoilage in some days' ledger flows.
+static func _spoiled_text(world: WorldState, days: Array) -> String:
+	var totals := {}
+	for flows in days:
+		for key in flows:
+			var parts := str(key).split("|")
+			if parts[1] == Ledger.DESTROYED and parts[2] == SpoilageSystem.CAUSE:
+				totals[parts[0]] = int(totals.get(parts[0], 0)) + int(flows[key])
+	var ids := totals.keys()
+	ids.sort()
+	var out := PackedStringArray()
+	for item_id in ids:
+		var d := world.content.item(str(item_id))
+		out.append("%s %s" % [d.format_quantity(int(totals[item_id])), d.display_name.to_lower()])
+	return ", ".join(out)
