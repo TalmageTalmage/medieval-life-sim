@@ -18,8 +18,11 @@ const HISTORY_DAYS := 120
 var totals: Dictionary = {}
 ## Today's flows: "item_id|kind|cause" -> quantity
 var today: Dictionary = {}
-## One summary per closed day, oldest first: {"day": int, "flows": Dictionary}
+## One summary per closed day, oldest first: {"day": int, "flows": Dictionary, "places": Dictionary}
 var history: Array[Dictionary] = []
+## Today's flows by where they happened (for the economy dashboard; not hashed, but saved):
+## "settlement|item_id|kind" -> quantity. Every event lands in exactly one settlement.
+var places_today: Dictionary = {}
 
 var _counters: Array[Callable] = []
 
@@ -36,6 +39,14 @@ func record(kind: String, item_id: String, qty: int, cause: String) -> void:
 	t[kind] = int(t[kind]) + qty
 	var key := "%s|%s|%s" % [item_id, kind, cause]
 	today[key] = int(today.get(key, 0)) + qty
+
+
+## Notes where an event the ledger recorded happened (WorldState does this beside each record).
+func note_place(settlement: String, kind: String, item_id: String, qty: int) -> void:
+	if qty <= 0:
+		return
+	var key := "%s|%s|%s" % [settlement, item_id, kind]
+	places_today[key] = int(places_today.get(key, 0)) + qty
 
 
 func created(item_id: String, qty: int, cause: String) -> void:
@@ -93,11 +104,12 @@ func verify() -> PackedStringArray:
 
 
 func close_day(day: int) -> Dictionary:
-	var summary := {"day": day, "flows": today}
+	var summary := {"day": day, "flows": today, "places": places_today}
 	history.append(summary)
 	while history.size() > HISTORY_DAYS:
 		history.pop_front()
 	today = {}
+	places_today = {}
 	return summary
 
 

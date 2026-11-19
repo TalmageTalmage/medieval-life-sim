@@ -45,7 +45,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 - **Other folders**:
   - `entities/` (people, households, stacks, stations, the cart, animals)
   - `data/`: Resource classes; the content itself is in `game/data/**/*.tres`.
-  - `dev/`: HUD, the firelight layer (`light_layer.gd`), ledger, hash; the map overlays (`map_overlay.gd`: each tile's colour per mode, testable headless; `overlays.gd` paints them); the inspector (`inspector.gd` builds the text with links, `inspector_panel.gd` shows it; `describe.gd` holds the hover text both use); the console (`console.gd`: the commands, testable headless; `console_panel.gd`: the panel).
+  - `dev/`: HUD, the firelight layer (`light_layer.gd`), ledger, hash; the map overlays (`map_overlay.gd`: each tile's colour per mode, testable headless; `overlays.gd` paints them); the inspector (`inspector.gd` builds the text with links, `inspector_panel.gd` shows it; `describe.gd` holds the hover text both use); the console (`console.gd`: the commands, testable headless; `console_panel.gd`: the panel); the economy dashboard (`economy_stats.gd`: the numbers, from the nightly samples in `WorldState.economy_history` and the ledger's flows by settlement; `dashboard_panel.gd` and `dashboard_chart.gd`).
   - `main.gd`: the game scene.
 - **Tests**: `game/tests/unit/*.gd` and `game/tests/headless_sim.gd`.
 
@@ -64,9 +64,8 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 - **Reports**: give honest results (tests, twin sim, the alive count, prices), in plain language.
 
 ## Status (2026-11-19)
-- Phase 1a steps 1–7 are done: 6a weather and crops, 6b spoilage, 6c light and sight, 6d deer and hunting, the food-margin follow-ups (parts 1–3), 6e fire, and 7 saving and the starting state.
-- **Step 8 (dev tools)** is under way in four parts: **8a the inspector, 8b the console and 8c the overlays are done**; 8d the economy dashboard is next.
-- 274 tests pass. Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload.
+- **Phase 1a's steps 1–8 are done**: through 6 (weather, crops, spoilage, light and sight, deer, fire, with the food-margin follow-ups), 7 (saving and the starting state) and 8 (the dev tools: 8a inspector, 8b console, 8c map overlays, 8d economy dashboard). Its balance goal waits for the 1c balance pass. **Next, by the PLAN: Phase 1b, the player side.**
+- 277 tests pass. Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload.
 - **Balance**: 60-day runs, seeds 1–8, end with 240 of 288 alive (248 with fires off). The first deaths are broke producers (smiths, bakers, town farm households); that and town firewood at its cap wait for the 1c balance pass. The winter check: seed kept in 30 of 32 farm-winters, but town households mostly lack their winter fuel (D22: left for 1c). Details in `docs/STATUS.md`.
 - **No open decisions**: D1–D23 are answered (`docs/DECISIONS.md`).
 - **Before starting a part**, read its section of `docs/STATUS.md` and any open decision it touches.

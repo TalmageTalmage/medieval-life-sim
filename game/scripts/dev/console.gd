@@ -37,6 +37,7 @@ const HELP := {
 	"heal": "heal <who>: hunger, rest and health back to 100",
 	"set": "set <who> hunger|rest|health <0-100>",
 	"overlay": "overlay <fertility|ownership|fire|light|paths|reputation|off>: show a map overlay (F4 steps through them)",
+	"dashboard": "dashboard [hamlet|town]: open or close the economy dashboard (F6), or open it on a settlement",
 	"hash": "hash: the world's state hash now",
 }
 
@@ -86,6 +87,14 @@ static func run(world: WorldState, line: String, context: Dictionary = {}) -> Di
 			if args.size() != 1 or not MapOverlay.MODES.has(args[0].to_lower()):
 				return _usage("overlay")
 			return {"ok": true, "text": "Overlay: %s" % args[0].to_lower(), "ui": {"overlay": args[0].to_lower()}}
+		"dashboard":
+			if args.is_empty():
+				return {"ok": true, "text": "", "ui": {"dashboard": ""}}
+			var which := args[0].to_lower()
+			which = "hale_market" if which in ["town", "hale", "hale_market"] else which
+			if not Inspector.settlements(world).has(which):
+				return _usage("dashboard")
+			return {"ok": true, "text": "", "ui": {"dashboard": which}}
 		"hash":
 			return _ok("State hash %s at %s %s" % [StateHash.short(world.compute_hash()), world.clock.date_string(), world.clock.time_string()])
 	return _fail("No command '%s'. Type help for the list." % command)

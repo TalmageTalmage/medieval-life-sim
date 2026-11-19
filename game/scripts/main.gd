@@ -39,6 +39,7 @@ var camera: FreeCamera
 var hud: DevHud
 var inspector: InspectorPanel
 var console: ConsolePanel
+var dashboard: DashboardPanel
 ## Darkens the map by the sky light; the firelight layer brightens what fires and torches light.
 var sky_tint: CanvasModulate
 var firelight: LightLayer
@@ -175,6 +176,9 @@ func _ready() -> void:
 	add_child(inspector)
 	inspector.setup(world)
 	inspector.follow_requested.connect(_follow)
+	dashboard = DashboardPanel.new()
+	add_child(dashboard)
+	dashboard.setup(world)
 	console = ConsolePanel.new()
 	add_child(console)
 	console.command_entered.connect(_run_command)
@@ -234,6 +238,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"sim_step", true):
 		runner.paused = true
 		runner.step_once()
+	elif event.is_action_pressed(&"dashboard"):
+		dashboard.toggle()
 	elif event.is_action_pressed(&"overlay_next"):
 		overlays.set_mode(MapOverlay.next_mode(overlays.mode))
 	elif event.is_action_pressed(&"toggle_chunk_borders"):
@@ -283,6 +289,11 @@ func _run_command(line: String) -> void:
 	if ui.has("speed"):
 		runner.set_speed_index(int(ui["speed"]))
 		runner.paused = false
+	if ui.has("dashboard"):
+		if str(ui["dashboard"]) == "":
+			dashboard.toggle()
+		else:
+			dashboard.show_settlement(str(ui["dashboard"]))
 	if ui.has("overlay"):
 		overlays.set_mode(str(ui["overlay"]))
 	if ui.has("pause"):

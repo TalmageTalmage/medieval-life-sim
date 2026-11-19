@@ -3,8 +3,8 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-19)
-- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is done: 7a (saving and loading), 7b (the save in the game, dev snapshots) and 7c (the starting state checked; the winter check). Step 8 (dev tools) is under way in four parts: 8a the inspector, 8b the console and 8c the overlays are done; 8d the economy dashboard is next.
-- **Tests**: 274 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
+- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is done: 7a (saving and loading), 7b (the save in the game, dev snapshots) and 7c (the starting state checked; the winter check). Step 8 (dev tools) is done: 8a the inspector, 8b the console, 8c the map overlays and 8d the economy dashboard. That completes Phase 1a's build steps; its 60-day stability goal waits for the 1c balance pass. Next by the PLAN: Phase 1b (the player side).
+- **Tests**: 277 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
 - **Balance** (60 days, seeds 1–8, `tests/headless_sim.gd`): 240 of 288 alive with fires, 248 with fires off. How it got there: 6d 116 → part 1 142 → part 2 144 → 2b 181 → 2c 210 → 2d 194 → 2e 212 → 2f 239 → part 3 248 → 6e1 (fire, no firefighting) 132 → 6e2 240. Runs swing by ±30 between builds, so compare totals over 8 seeds.
 - **Left for the 1c balance pass**: town households without their winter fuel at the start of winter (D22; the winter check in the survey is the measure); the first deaths are broke producers (smiths, bakers, town farm households, around days 33–45) while coin pools at the inn and the carter; town firewood sits at its 1.00f cap on every seed; the woodward's cottage burns most often and takes 190–350 firewood with it.
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage and coin in one report. Run it before and after any change that touches food, prices or work.
@@ -19,6 +19,18 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 8d: the economy dashboard
+- **Code**: `dev/economy_stats.gd` (`EconomyStats`: the nightly sample, the series, flows by settlement, the report table); `dev/dashboard_panel.gd` and `dev/dashboard_chart.gd` (the panel and its line charts). F6 or the console's `dashboard [hamlet|town]`.
+- **Where the numbers come from**:
+  - **Samples**: at each midnight `WorldState.economy_history` gets one sample per settlement: who's alive, its goods (everything its households, their people and their stations hold, and its ground), each household's coin; and the lord's coin. 120 days kept; saved, not hashed.
+  - **Flows by settlement**: beside each ledger record, `Ledger.note_place` notes the settlement whose goods it happened in (`WorldState.settlement_of_inventory`: a person's or household's own settlement, a station's household's or where it stands, the ground's, the cart's and the deer's by where they are; `settlement_at` takes the nearer of the two). Each closed day keeps its "places" beside its "flows". Saved, not hashed.
+  - **Prices**: the boards' own history.
+- **The panel**: four charts per settlement (the board's grain, bread and firewood prices; the living; the households' coin; food in store in days at 2 meals a day, seed corn included) and a table: goods in stock, made, used and lost over the last 7 days, and the board price; each household's coin with its change over the week; the lord's coffer; the dead. Hover for a day's values.
+- **Charts**: one y-axis from zero; at most three series, in the first three colours of a palette validated for colour blindness and contrast on the panel's surface (`#1a1a19`: blue, orange, aqua; all pairs pass); a legend and end values with two or more series; text in neutral ink.
+- **Seen in seed 1 over 8 days**: the hamlet's grain falls 1.20 to 0.47f as the harvest comes in and its food dips to about 11 days before it; the town's firewood climbs from 0.25 to its 1.00f cap and its bread to 1.52f; the Mercers gain 101f in the week, the Smiths lose 41f.
+- **Cost**: the 16-day twin run takes 50 s, as before.
+- **Tests** (`test_economy.gd`, 3): every ledger event lands in one known settlement, and the settlements' flows add up to the ledger's, every day; the samples add up to the world (people, and every item held); the report, and reading it changes nothing; the samples and today's flows by place survive a save.
 
 ### 8c: the map overlays
 - **Code**: `dev/map_overlay.gd` (`MapOverlay.colors`: each tile's colour in a mode over an area, from the world, changing nothing; the legends); `dev/overlays.gd` paints them: each chunk on view into a 32x32 image (a pixel a tile) drawn skewed onto the diamond grid, repainted in turn within 8 ms a frame and again every half second; routes and reputation markers drawn over the top. The overlays moved to a canvas layer of their own above the night's tint. F4 steps through them, the console has `overlay <mode>`, `--overlay=mode` starts with one; the HUD shows a legend.
