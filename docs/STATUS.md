@@ -26,6 +26,7 @@ Where the build stands and what each finished part found. The newest is at the t
 - **Bucket lines**: places are counted per line (per well), not across the map; a borrowed bucket goes back to the well whose bucket it is, not the nearest.
 - **Burned-out tiles** are forgotten once they can burn again (4 days), so `world.burnt` no longer grows forever.
 - **Batches of several loads** are as good as their worst load (no effect yet: smoked venison has no quality).
+- **Results** (survey, 60 days, seeds 1–8): 23, 36, 32, 31, 23, 28, 36, 31 alive: 240 (before the fixes: 240). Ledgers clean on every seed. First deaths days 24–45, still broke producers (the town smiths and bakers). Town grain 0.30–1.60f, town bread 0.38–4.40f, town firewood 0.25–1.00f; hamlet grain 0.30–1.20f, firewood 0.11–0.25f. 16 days: 36/36, clean twin.
 
 ### 6e2: the alarm and bucket lines
 - **Code**: `FireSystem` and `ai/job_givers/fire_jobs.gd`.
