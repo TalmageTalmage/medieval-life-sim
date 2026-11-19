@@ -3,11 +3,13 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-19)
-- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is done: 7a (saving and loading), 7b (the save in the game, dev snapshots) and 7c (the starting state checked; the winter check). Step 8 (dev tools) is done: 8a the inspector, 8b the console, 8c the map overlays and 8d the economy dashboard. That completes Phase 1a's build steps; its 60-day stability goal waits for the 1c balance pass. Next by the PLAN: Phase 1b (the player side).
-- **Tests**: 279 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
-- **Balance** (60 days, seeds 1–8, `tests/headless_sim.gd`): 240 of 288 alive with fires, 248 with fires off. How it got there: 6d 116 → part 1 142 → part 2 144 → 2b 181 → 2c 210 → 2d 194 → 2e 212 → 2f 239 → part 3 248 → 6e1 (fire, no firefighting) 132 → 6e2 240. Runs swing by ±30 between builds, so compare totals over 8 seeds.
-- **Left for the 1c balance pass**: town households without their winter fuel at the start of winter (D22; the winter check in the survey is the measure); the first deaths are broke producers (smiths, bakers, town farm households, around days 33–45) while coin pools at the inn and the carter; town firewood sits at its 1.00f cap on every seed; the woodward's cottage burns most often and takes 190–350 firewood with it.
-- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage and coin in one report. Run it before and after any change that touches food, prices or work.
+- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 changed the order**: the player side (1b) waits until the economy is built and balanced. Phase 1c's economy work comes first as steps 9–12 (theft and witnesses, NPC routines, the balance pass, the burned-barn test without the player), then economy content from later phases (D25), then 1b. See PLAN.md.
+- **Step 9a** (the NPC food theft rule) is done. Next: 9b, witnesses report to the reeve or the steward.
+- **Tests**: 287 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; and 40 days on seed 4 with thefts, reloaded every day.
+- **Balance** (60 days, seeds 1–8, the survey): 265 of 288 alive (240 before 9a). Four seeds lose nobody. Seed 5 still collapses (24 alive) when firewood runs out in year 3's winter. Runs swing by ±30 between builds, so compare totals over 8 seeds.
+- **Left for the balance pass** (step 11): firewood running out (town households without their winter fuel, D22; the woodward going broke on a cheap hamlet board, firewood at its cap in town), and the first deaths among broke producers (smiths, bakers, around days 36–46) while coin pools at the inn, the shop and the carter.
+- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms and thefts, and coin in one report; `--no-theft` turns the theft rule off to compare. Run it before and after any change that touches food, prices or work.
+- **Open**: D25 (which later economy content, needed after step 12) and D26 (what a starving NPC steals, and from whom).
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
@@ -19,6 +21,34 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 9a: the NPC food theft rule
+- **Built** (`sim/theft.gd`, GDD §17, §37): someone at Hunger 15 or less (`Pawn.theft_threshold`) whose household has no food it can eat now (ready food, or grain and raw meat if it can cook; food bought but not yet home counts), no alms to ask for today, and too little free coin for the cheapest meal for sale in its settlement steals a day's food for the household (2 meals a member, ready food first, then grain if it can cook). It goes to the place in its settlement with the most of that food (a home or a station pile; the nearest of equals), takes it if it believes nobody outside its household sees it (anyone awake it can see), or anyway at Hunger 5, and carries it home, where it becomes the household's. A watched thief tries again an hour later. Thieves light no torch and put out one they carry.
+- **The record**: one crime per owner robbed, with the place, the goods and who really saw it (`WorldState.record_crime` now takes details and returns the record). Each witness outside the thief's household thinks 15 worse of the thief, one of the household robbed 40 worse. The inspector shows a theft's goods and victim. Dev counters: `stats["thefts"]`, `["thefts_seen"]`, `["alms"]`.
+- **The job**: `NeedsJobs.Steal` (score 95, after Eat); "steal" can interrupt work as eating can; the `steal` action in `JobSystem`.
+- **Alms through the day**: `HouseholdPlanner.alms_due` asks for alms as soon as a household runs short, not only at the dawn plan, so alms come before theft (GDD §10's order). The Alms job and `give_alms` use it.
+- **Found**:
+  - **Nearest first was wrong**: taking from the nearest place sent starving neighbours to steal the same one or two portions of pottage back and forth (Akerman and Bond 11 times on seed 4's day 44); seeds 4 and 5 had 320 and 342 thefts and the total was 243. Going where the most food is sends thieves to the inn, the manor, the shops and the carter's bread: 6–48 thefts a seed, 214 on seed 5's collapse, 265 alive.
+  - **Theft spreads food in a famine; it doesn't cause one**: with the rule off (`--no-theft`), 230 alive, and seed 5 falls to 4 of 36.
+  - **The collapses are a firewood collapse**: on seed 4 by day 42 no household had fuel and the woodward's had 1–5f, so farm households with 170–350 meals of grain couldn't cook and stole ready food. The baseline has the same on seeds 5 and 8. For the balance pass.
+  - **Most thefts are seen** (331 of 374, about 9 in 10): they happen by day, at the inn and the shops, by people desperate enough to steal while watched.
+- **Survey** (60 days, seeds 1–8; alive, alms given, thefts seen/all):
+
+| seed | before 9a | 9a, theft off | 9a, nearest | 9a (built) | alms | thefts |
+|---|---|---|---|---|---|---|
+| 1 | 23 | 30 | 34 | 34 | 45 | 23/30 |
+| 2 | 36 | 34 | 35 | 36 | 26 | 11/13 |
+| 3 | 32 | 36 | 36 | 36 | 44 | 6/6 |
+| 4 | 31 | 25 | 22 | 32 | 49 | 41/48 |
+| 5 | 23 | 4 | 18 | 24 | 48 | 202/214 |
+| 6 | 28 | 30 | 28 | 31 | 71 | 33/44 |
+| 7 | 36 | 36 | 34 | 36 | 54 | 8/10 |
+| 8 | 31 | 35 | 36 | 36 | 59 | 7/9 |
+| all | 240 | 230 | 243 | 265 | | |
+
+- **Deaths** (9a as built, 23 in all): bakers 6, smiths 6, the woodward's household 4, the shop 2, farmers 2, the carter 1, the inn 1, the hunter 1; the first on days 39–46.
+- **Prices**: grain stays 0.30–1.33 on both boards; town bread reaches its 4.40 cap only on the two seeds whose firewood ran out.
+- **Tests** (`test_theft.gd`, 8): the rule's four conditions (and grain that can't be cooked is no meal), alms before theft after dawn, a day's food stolen unseen and carried home with the crime recorded and the ledger clean, the bigger store over a neighbour's last meal, a watched thief waits until desperate and the witness's opinion falls, the household isn't a watcher, a thief keeps to the dark, the threshold saved.
 
 ### Review fixes (PR #7)
 - **`tp` indoors**: the outdoor pathfinder counts buildings as solid, so teleporting to a household or to someone indoors always failed. People can now be put on any floor tile inside a building (`DevConsole.can_stand`), and "this" as a place is a household's home tile or a building's door.
