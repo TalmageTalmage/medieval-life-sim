@@ -65,8 +65,8 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 
 ## Status (2026-11-19)
 - Phase 1a steps 1–6 are done: 6a weather and crops, 6b spoilage, 6c light and sight, 6d deer and hunting, the food-margin follow-ups (parts 1–3: food changes, fields and alms, darkness and NPC torches), and 6e fire (6e1 fire, 6e2 the alarm and bucket lines).
-- **Step 7 (saving and the starting state)**: 7a saving and loading is done (a 60-day run reloaded every day matches its twin). 7b (the save in the game, dev snapshots) and 7c (the starting state) are next, waiting on D20 and D21.
+- **Step 7 (saving and the starting state)**: 7a saving and loading is done (a 60-day run reloaded every day matches its twin). 7b (the save in the game, dev snapshots) is next, then 7c (the starting state).
 - 248 tests pass. Twin runs are clean (16 days: 36/36).
 - **Balance**: 60-day runs, seeds 1–8, end with 240 of 288 alive (248 with fires off). The first deaths are broke producers (smiths, bakers, town farm households); that and town firewood at its cap wait for the 1c balance pass. Details in `docs/STATUS.md`.
-- **Open decisions**: D19 (a save made with different content), D20 (the save in the dev game), D21 (where household stores are). D1–D18 are answered (`docs/DECISIONS.md`).
+- **No open decisions**: D1–D21 are answered (`docs/DECISIONS.md`).
 - **Before starting a part**, read its section of `docs/STATUS.md` and any open decision it touches.

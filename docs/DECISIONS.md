@@ -7,23 +7,7 @@ Design calls waiting on the designer, and the ones already made.
 Each open question lists its options with the recommended one first. Values marked **starting value** are in the game now and stay until you decide.
 
 ## Open
-
-### D19. A save made with different content
-Content (items, recipes, workstations...) changes all the time in dev builds. Each save records a hash of the content it was made with.
-- **a (recommended, starting value)**: load it with a warning. Content that was removed can still break the loaded world. Revisit before release.
-- **b**: refuse to load it.
-- **c**: refuse, unless the game is started with `--force`.
-
-### D20. The save in the dev game (part 7b)
-GDD §3: one save slot per world, written on sleep, on quit and every 10 real minutes, and no loading of earlier states. Sleep, quitting to a menu and dying come with the player in 1b.
-- **a (recommended)**: the dev game autosaves on quit and every 10 real minutes to one slot per seed, and continues that world only when started with `--continue`. A plain start makes a new world, as now, so screenshots and `--advance-hours` keep working. Dev snapshots too: F5 takes one, F9 goes back to it. The full no-reload rule (always continue, no other way back) comes with 1b's menu.
-- **b**: the GDD rule now: starting the game always continues the seed's world, and `--new` starts over.
-- **c**: no autosave until 1b; only the dev snapshots.
-
-### D21. Where a household's stores are (part 7c)
-Today a household's stores are one inventory at its home tile, reachable from anywhere in the home. The code noted that containers would be placed in step 7.
-- **a (recommended)**: keep them as they are until Phase 2 brings bulk and containers. Theft in 1c can target "the stores of the house at this tile"; walls already hide it.
-- **b**: put a stores chest (a station) in each home now and keep the stores in its pile, so the stores are a thing at a tile that can later be locked, carried off or burned on its own.
+None.
 
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).
@@ -44,6 +28,9 @@ Today a household's stores are one inventory at its home tile, reachable from an
 - **D16. After part 3** (2026-11-19): a, torches kept as built; start 6e fire.
 - **D17. After 6e1** (2026-11-19): the alarm wakes sleepers within 30 tiles; adults form the bucket line, children and the old keep clear; a fighter needs a bucket (the household's or a well's), so the line is as long as the buckets; a burned house stays usable (only its contents lost) until Phase 3.
 - **D18. After 6e2** (2026-11-19): the spark rate stays at 0.02% an hour (a); the hunter's own well gets 2 buckets like the others (a); the woodward's firewood burning with his cottage waits for the 1c balance pass (a); the bucket-line numbers are confirmed: a bucket every 30 s plus 7 s a tile from the well, the head reaching 6 tiles, a soaked tile at 0.1 for an hour, lines up to 40 tiles, a burning house seen from outdoors along a clear line to its door or within 3 tiles (a).
+- **D19. A save made with different content** (2026-11-19): a, it loads with a warning; revisit before release.
+- **D20. The save in the dev game** (2026-11-19): a, the dev game autosaves on quit and every 10 real minutes to one slot per seed and continues it only with `--continue`; a plain start makes a new world. Dev snapshots: F5 takes one, F9 goes back to it. The full no-reload rule comes with 1b's menu.
+- **D21. Where a household's stores are** (2026-11-19): a, they stay one store at the home until Phase 2 brings bulk and containers.
 - **Phase 1 balance pass** (before 2026-11-18): one clearing price at dawn; households never sell below cost; the forest regrows; hearths are banked at night; 5 bundles of firewood a log; comforts split 40/40/20; non-farm households eat about half bread.
 - **Tried and reverted in 6b**: the carter not trading bread (it starved the town of bread); a 3x spoilage cut, and selling stale goods below cost (no less waste, no better survival).
 - **Earlier, wider decisions**: see "Decisions so far" in PLAN.md.
