@@ -209,3 +209,26 @@ func test_a_save_holding_unknown_content_is_refused() -> void:
 	assert_true(str(result["error"]).contains("item no_such_item"), str(result["error"]))
 	assert_true(str(result["error"]).contains("building no_such_building"), str(result["error"]))
 	assert_eq(_reload(world).missing_content(), PackedStringArray(), "the game's own world holds nothing unknown")
+
+
+func test_saves_in_the_first_format_still_load() -> void:
+	# The first saves were Godot's compressed files holding the header (with no map
+	# fingerprint) and the state.
+	var world := _village(9)
+	world.run_ticks(3 * SimClock.TICKS_PER_HOUR)
+	var path := SAVE_DIR + "/old/autosave" + SaveManager.EXTENSION
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var head := SaveManager.header(world)
+	head.erase("map")
+	var file := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	file.store_var(head)
+	file.store_var(world.get_save_state())
+	file.close()
+	assert_eq(int(SaveManager.read_header(path)["tick"]), world.clock.tick)
+	var result := SaveManager.load_world(path)
+	assert_eq(result["error"], "")
+	assert_eq(result["warnings"], PackedStringArray())
+	assert_eq((result["world"] as WorldState).compute_hash(), world.compute_hash())
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(path.get_base_dir())
+	DirAccess.remove_absolute(SAVE_DIR)

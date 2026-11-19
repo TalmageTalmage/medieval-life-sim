@@ -21,6 +21,9 @@ const FORMAT := "medieval-life-sim save"
 ## A save file starts with these 4 bytes, then two sizes (see _pack).
 const MAGIC := "MLSS"
 const HEAD_BYTES := 12
+## Saves made before this format (Godot's own compressed files) start with this; they're
+## still read when they can be.
+const OLD_MAGIC := "GCPF"
 const VERSION := 1
 const EXTENSION := ".save"
 const TEMP_SUFFIX := ".tmp"
@@ -158,10 +161,26 @@ static func _unpack(packed: PackedByteArray) -> PackedByteArray:
 static func _read(path: String) -> PackedByteArray:
 	for candidate: String in [path, path + TEMP_SUFFIX]:
 		if FileAccess.file_exists(candidate):
-			var data := _unpack(FileAccess.get_file_as_bytes(candidate))
+			var bytes := FileAccess.get_file_as_bytes(candidate)
+			var data := _unpack(bytes)
+			if data.is_empty() and bytes.slice(0, 4).get_string_from_ascii() == OLD_MAGIC:
+				data = _read_old(candidate)
 			if not data.is_empty():
 				return data
 	return PackedByteArray()
+
+
+## A save in the first format (Godot's compressed file holding the header and the state),
+## as to_bytes gives it, or empty. Best effort: that format can't tell a file cut short.
+static func _read_old(path: String) -> PackedByteArray:
+	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if file == null:
+		return PackedByteArray()
+	var head: Variant = file.get_var()
+	var state: Variant = file.get_var()
+	if typeof(head) != TYPE_DICTIONARY or typeof(state) != TYPE_DICTIONARY:
+		return PackedByteArray()
+	return var_to_bytes([head, state])
 
 
 static func _open(head: Variant, state: Variant, setup: Callable = Callable()) -> Dictionary:
@@ -182,7 +201,8 @@ static func _open(head: Variant, state: Variant, setup: Callable = Callable()) -
 	var missing := world.missing_content()
 	if not missing.is_empty():
 		return _failed(h, "the save holds things this build's content doesn't have: %s" % ", ".join(missing))
-	if str(h.get("map", "")) != map_fingerprint(world.plan):
+	# Saves from before the map fingerprint have nothing to check.
+	if h.has("map") and str(h["map"]) != map_fingerprint(world.plan):
 		warnings.append("the map is generated differently from when the save was made: buildings and changed tiles may not fit the ground")
 	warnings.append_array(world.load_warnings)
 	return {"world": world, "header": h, "error": "", "warnings": warnings}
