@@ -6,6 +6,8 @@ extends Node2D
 
 var show_chunk_borders := true
 var hover_tile := Vector2i(-1, -1)
+## What the inspector shows (an empty rect when it's shut).
+var selected_area := Rect2i()
 
 var _map: WorldMap
 var _origin: FloatingOrigin
@@ -35,6 +37,9 @@ func _draw() -> void:
 			_draw_tile_rect(Rect2(Vector2(c) * s - Vector2(0.5, 0.5), Vector2(s, s)), Color(1, 1, 1, 0.22), width)
 		var map_rect := Rect2(Vector2(-0.5, -0.5), Vector2(_map.width_tiles(), _map.height_tiles()))
 		_draw_tile_rect(map_rect, Color(1.0, 0.8, 0.25, 0.7), width * 2.0)
+	if selected_area.has_area():
+		_draw_tile_rect(Rect2(Vector2(selected_area.position) - Vector2(0.5, 0.5), Vector2(selected_area.size)),
+			Color(1.0, 0.85, 0.2, 0.95), width * 2.5)
 	if _map.tile_in_bounds(hover_tile):
 		_draw_tile_rect(Rect2(Vector2(hover_tile) - Vector2(0.5, 0.5), Vector2.ONE), Color(1, 1, 1, 0.9), width * 1.5)
 

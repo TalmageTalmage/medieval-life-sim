@@ -51,16 +51,9 @@ func run(world: WorldState, tick: int) -> void:
 			deciding.append(p)
 	if deciding.is_empty():
 		return
-	var claims := {}
-	var sites := {}
-	for pawn_id in world.people_ids():
-		var p: Pawn = world.people[pawn_id]
-		if p.actions.is_empty():
-			continue
-		if p.job != "":
-			claims[p.job] = p.id
-		for site in p.job_sites:
-			sites[site] = true
+	var taken := claims_and_sites(world)
+	var claims: Dictionary = taken[0]
+	var sites: Dictionary = taken[1]
 	for p in deciding:
 		var best := {}
 		if not p.actions.is_empty():
@@ -95,6 +88,58 @@ func run(world: WorldState, tick: int) -> void:
 			if a.has("site"):
 				p.job_sites.append(a["site"])
 				sites[a["site"]] = true
+
+
+## The jobs people are doing ([claims, sites]): job tag -> pawn id, and the sites (trees,
+## deadwood, field tiles) in their queues -> true.
+static func claims_and_sites(world: WorldState) -> Array[Dictionary]:
+	var claims := {}
+	var sites := {}
+	for pawn_id in world.people_ids():
+		var p: Pawn = world.people[pawn_id]
+		if p.actions.is_empty():
+			continue
+		if p.job != "":
+			claims[p.job] = p.id
+		for site in p.job_sites:
+			sites[site] = true
+	return [claims, sites]
+
+
+## Every giver's answer for one person right now, as the AI would see it, best first (for the
+## inspector; it changes nothing): {"kind", "score" (-1 if none), "tag", "first" (the first
+## action's type), "why" ("" if offered, else why not)}. The first offered entry is what
+## choose() would pick.
+func offers(world: WorldState, p: Pawn, tick: int) -> Array[Dictionary]:
+	var taken := claims_and_sites(world)
+	var ctx := AIContext.new(world, p, tick, taken[0], taken[1])
+	var out: Array[Dictionary] = []
+	for giver in givers:
+		var kind := giver.kind()
+		var entry := {"kind": kind, "score": -1.0, "tag": "", "first": "", "why": ""}
+		var cooldown := int(p.ai_cooldowns.get(kind, 0))
+		if cooldown > tick:
+			entry["why"] = "cooling down for %d min" % ceili((cooldown - tick) * SimClock.GAME_SECONDS_PER_TICK / 60.0)
+		else:
+			var offer := giver.offer(ctx)
+			if offer.is_empty():
+				entry["why"] = "nothing to offer"
+			else:
+				entry["score"] = float(offer["score"])
+				entry["tag"] = str(offer["tag"])
+				var actions: Array = offer["actions"]
+				entry["first"] = str((actions[0] as Dictionary)["type"]) if not actions.is_empty() else ""
+		out.append(entry)
+	# Best first; ties keep the givers' order, as choose() does (the first giver wins a tie).
+	var order := range(out.size())
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var sa := float(out[a]["score"])
+		var sb := float(out[b]["score"])
+		return sa > sb if sa != sb else a < b)
+	var sorted: Array[Dictionary] = []
+	for i in order:
+		sorted.append(out[i])
+	return sorted
 
 
 ## The best offer for one person right now ({} if none).

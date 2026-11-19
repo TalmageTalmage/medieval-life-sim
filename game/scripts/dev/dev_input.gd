@@ -15,6 +15,8 @@ static func register() -> void:
 	_add(&"toggle_chunk_borders", [KEY_F2])
 	_add(&"snapshot_take", [KEY_F5])
 	_add(&"snapshot_back", [KEY_F9])
+	_add(&"inspector_close", [KEY_ESCAPE])
+	_add(&"inspector_back", [KEY_BACKSPACE])
 
 
 static func _add(action: StringName, keys: Array) -> void:

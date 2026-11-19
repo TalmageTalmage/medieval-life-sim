@@ -3,8 +3,8 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-19)
-- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is done: 7a (saving and loading), 7b (the save in the game, dev snapshots) and 7c (the starting state checked; the winter check). Step 8 (the inspector, console, overlays and economy dashboard) is next.
-- **Tests**: 255 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
+- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is done: 7a (saving and loading), 7b (the save in the game, dev snapshots) and 7c (the starting state checked; the winter check). Step 8 (dev tools) is under way in four parts: 8a the inspector is done; 8b the console, 8c the overlays and 8d the economy dashboard are next.
+- **Tests**: 260 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
 - **Balance** (60 days, seeds 1–8, `tests/headless_sim.gd`): 240 of 288 alive with fires, 248 with fires off. How it got there: 6d 116 → part 1 142 → part 2 144 → 2b 181 → 2c 210 → 2d 194 → 2e 212 → 2f 239 → part 3 248 → 6e1 (fire, no firefighting) 132 → 6e2 240. Runs swing by ±30 between builds, so compare totals over 8 seeds.
 - **Left for the 1c balance pass**: town households without their winter fuel at the start of winter (D22; the winter check in the survey is the measure); the first deaths are broke producers (smiths, bakers, town farm households, around days 33–45) while coin pools at the inn and the carter; town firewood sits at its 1.00f cap on every seed; the woodward's cottage burns most often and takes 190–350 firewood with it.
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage and coin in one report. Run it before and after any change that touches food, prices or work.
@@ -19,6 +19,18 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 8a: the inspector
+- **Code**: `dev/inspector.gd` (`Inspector`: the text, with links, for any reference: "pawn:12", "household:3", "building:5", "station:9", "animal:4", "cart:1", "tile:x,y", "settlement:hamlet", "faction:barony_of_hale", "item:grain", "stack:123"); `dev/inspector_panel.gd` (the panel on the right: left click, links, Backspace back, Esc closes, rebuilt 4 times a second); `dev/describe.gd` (the hover text, moved out of `main.gd` so both use it); `AISystem.offers` and `AISystem.claims_and_sites` (shared with the AI's own choosing). `--inspect=x,y` or `--inspect=pawn:12` opens it on start (for screenshots); a yellow outline marks what's inspected.
+- **What it shows**:
+  - **A person**: needs, attributes, skills with xp, traits, what they carry and wear (each stack a link), the action queue, every job giver's answer as the AI would score it now (best first; `>` is what it would pick; the givers that offer nothing; any cooling down after a failure), opinions, reputation, what they own and claim, the rights they hold (by grant: to them, their household, their settlement's residents, their faction, everyone) and their crimes.
+  - **A household**: members, coin, places (buildings, stations, the cart), stores, shop, plan, dues, the boards it knows, what it owns and its grants.
+  - **Buildings, stations, the cart, animals, tiles**: owner, what's inside or on it, fuel and batch, the pile; a tile's terrain, light, fire state, tree, deadwood, field and ground.
+  - **A settlement**: households with their living members and coin, the population, the board. **The faction**: leader, coin, subjects, what it owns and the grants it issued.
+  - **An item type**: its definition, the recipes making and using it, board prices, where all of it is now (by holder) and the ledger's record (all time; made, used and lost by cause today and over the last 7 days). **A stack**: owner, quality, durability, freshness, worth, holder.
+- **Inspecting changes nothing**: the AI's scores come from the same job givers, which neither draw random numbers nor change the world (checked: a world inspected all over every hour for 30 hours hashes the same as its twin).
+- **Tests** (`test_inspector.gd`, 5): every kind of thing opens with its sections; a crawl of 400 references from the settlements and the faction finds no broken link and reaches every kind; the AI breakdown's first entry is what `AISystem.choose` picks, for everyone; inspecting changes nothing; a tile's targets come most specific first.
+- **Not yet**: an item's production history beyond the ledger's record by type (D23).
 
 ### Review fixes (PR #6)
 - **The save file**: Godot's compressed files write out only when closed, and close() reports nothing, so a full disk could leave a cut-short save that then replaced the good one. Saves now go through `SaveManager._pack`: a 4-byte mark, the data's size and its compressed size, then the zstd data, written to the temporary file and read back byte for byte before it's moved into place. A file cut short won't load ("not a whole save"); a save that can't be written leaves the old one as it was. (Reading back through Godot's compressed reader was tried first: a cut file still decoded, sometimes from stale memory.) Saves in the first format (Godot's compressed file) are still read when they can be.
