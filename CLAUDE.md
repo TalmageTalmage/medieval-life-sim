@@ -5,7 +5,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 
 ## Read only what the task needs
 - `docs/GDD.md`: the authoritative design. Part A is the full design; Part B (§21–§42) holds Phase 1's numbers; Part C holds the Phase 2 drafts. Grep it rather than reading it whole.
-- `docs/PLAN.md`: the phased build plan. The current phase is 1a: steps 1–5 are done; step 6 is under way in parts (6a to 6d done).
+- `docs/PLAN.md`: the phased build plan. The current phase is 1a: steps 1–6 are done (6a–6e and their follow-ups); step 7, saving and the starting state, is next.
 - `README.md`: commands, game options and the rules the code keeps.
 
 ## Commands (Windows, Godot in `C:\Godot`)
@@ -58,7 +58,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 
 ## Status (2026-11-19)
 - Phase 1a steps 1–5 are done, plus a balance pass: one clearing price at dawn, never selling below cost, forest regrowth, banked hearths, 5 bundles a log, comforts split 40/40/20, and non-farm households eat about half bread.
-- **Step 6** is split into parts: 6a weather, daylight, temperature and crops (done); 6b spoilage (done); 6c light and sight (done); 6d deer and hunting (done); follow-ups 1–3 (done); 6e fire: 6e1 fire itself (done), 6e2 the alarm and bucket lines (done; check-in pending).
+- **Step 6** is split into parts: 6a weather, daylight, temperature and crops (done); 6b spoilage (done); 6c light and sight (done); 6d deer and hunting (done); follow-ups 1–3 (done); 6e fire: 6e1 fire itself (done), 6e2 the alarm and bucket lines (done).
   - **6a**: `sim/weather.gd` (state and questions: sky light, temperature, rain, dry spells, wind, moon) and `sim/weather_system.gd` (draws each day at midnight). `FloraSystem` is now hourly: frost kills unharvested wheat, summer dry-spell days cut the yield (7.5% a day, to 70%). Rain slows walking on dirt. The rain chances (35/20/40/30% by season) are confirmed by the user.
   - **6b**: `sim/spoilage_system.gd` (hourly) ages every perishable stack wherever it is; winter and the barn (`WorkstationDef.spoil_rate` 0.5) each halve the rate; spoiled batches are destroyed through the ledger ("spoiled"). Batches merge only within 10% of their life (`ItemStack.MERGE_SPAN`) and inventories keep them oldest first, so everything uses the oldest first. Starting food has aged through the winter.
     - **AI changes for it**: cooks cook for the members who'd eat now (`AIContext.eaters_now`), not a standing pot; the inn tapers its meals for sale towards closing and has no reserve of its own; bakers knead only a whole bakeable batch; a perishable's stock for sale starts at one lot and drops by what spoiled on the household in the last 3 days (`Household.spoiled`); unsold perishable asks drop 25% a day (not 10%).
@@ -137,3 +137,4 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
   11. **After part 2f** (answered 2026-11-19): move on to part 3 (darkness and NPC torches), then 6e fire; the bakers going broke, town firewood at its cap and the seeds that still collapse wait for the 1c balance pass.
   12. **After part 3** (answered 2026-11-19): torches kept as built (option a: lit for any walk out in the dark, kept until bed); start 6e fire.
   13. **After 6e1** (answered 2026-11-19): the alarm wakes sleepers within 30 tiles; adults form the bucket line, children and the old keep clear; a fighter needs a bucket (the household's or a well's), so the line is as long as the buckets; the spark rate stays at 0.02%/h until judged after 6e2; a burned house stays usable (only its contents lost) until Phase 3.
+  14. **After 6e2** (answered 2026-11-19): the spark rate stays at 0.02%/h (option a); the hunter's own well gets 2 buckets like the others (a); the woodward's firewood burning with his cottage waits for the 1c balance pass (a); the bucket-line numbers are confirmed (30 s a bucket plus 7 s a tile from the well, the head reaching 6 tiles, a soaked tile at 0.1 for an hour, lines up to 40 tiles, a burning house seen from outdoors along a clear line to its door or within 3 tiles).

@@ -23,6 +23,8 @@ func test_households_homes_and_stations() -> void:
 	assert_eq(w.stations_of("hearth").size(), 15, "the manor has two")
 	assert_eq(w.stations_of("oven").size(), 2)
 	assert_eq(w.stations_of("well").size(), 3, "one in each settlement, and the hunter's own")
+	for well in w.stations_of("well"):
+		assert_eq(well.pile.count("bucket"), 2, "two buckets at the well at %s" % well.tile)
 	assert_eq(w.stations_of("forge").size(), 1)
 	for station_id in w.stations:
 		var s: Station = w.stations[station_id]

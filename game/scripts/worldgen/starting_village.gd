@@ -279,12 +279,16 @@ static func _stock_everyone(world: WorldState, h: Dictionary, hamlet_barn: Stati
 		{"grain": 30 * KG, "flour": 15 * KG, "firewood": 20, "coin": 30 * 4})
 	_stock(world, (h["carter"] as Household).stores, (h["carter"] as Household).owner_key(),
 		{"grain": 10 * KG, "firewood": 10, "straw": 20, "coin": 20 * 4})
-	# A bucket for every household, and two at each well (GDD §26).
+	# A bucket for every household, and two at each well, the hunter's own included (GDD §26).
 	for key in h:
 		var household: Household = h[key]
 		_stock(world, household.stores, household.owner_key(), {"bucket": 1})
 	_stock(world, hamlet_well.pile, Ownership.commons(HAMLET), {"bucket": 2})
 	_stock(world, town_well.pile, Ownership.commons(TOWN), {"bucket": 2})
+	var hunter: Household = h["hunter"]
+	for well in world.stations_of("well"):
+		if well.household_id == hunter.id:
+			_stock(world, well.pile, hunter.owner_key(), {"bucket": 2})  # his own well's
 	# Last year's food has aged through the winter.
 	SpoilageSystem.age_starting_stores(world)
 

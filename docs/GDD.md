@@ -567,7 +567,7 @@ Last year's harvest is in store, and the fields are ploughed but not yet sown.
   - **Smith**: 30 iron bars.
   - **General shop**: 80 kg salt, 40 linen strips, 10 tunics, 10 hoods, 4 cloaks, 10 pairs of shoes, 2 packs.
 - **Tools and clothing**: everyone has clothing and their trade's tools.
-- **Buckets**: one per household, plus 2 at each well. A household without a bucket of its own (one lost in a fire) draws water with one of the well's and leaves it there.
+- **Buckets**: one per household, plus 2 at each well (the hunter's own well included). A household without a bucket of its own (one lost in a fire) draws water with one of the well's and leaves it there.
 - **Food check**:
   - **Hamlet**: about 360 meals in store, against about 200 needed before the harvest.
   - **Town**: about 720 meals, against about 540.
@@ -965,7 +965,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 **The alarm and the bucket line**:
 - **The alarm**: anyone awake who sees a fire raises it. A burning building is seen from inside it, and from outdoors by anyone with a clear line to its door or within 3 tiles of it. Everyone within 30 tiles hears it, and sleepers wake. It lasts while anything within 30 tiles of where it was raised still burns.
 - **Who fights**: adults (14 to 54) who hear it. Children and anyone 55 or over keep clear.
-- **A bucket each**: a fighter needs a bucket: the household's (unless their home is the one burning) or one of the well's (each well has 2). With no bucket to be had they keep clear, so the line is as long as the buckets.
+- **A bucket each**: a fighter needs a bucket: the household's (unless their home is the one burning) or one of the well's (each well has 2, the hunter's too). With no bucket to be had they keep clear, so the line is as long as the buckets.
 - **The line**: it runs from the well nearest the fire to its head, an open tile outdoors within 2 tiles of the burning tile nearest that well. The first to join stands at the head, the others every 2 tiles back toward the well. No line is longer than 40 tiles.
 - **Water**: each bucket in the line brings water once every 30 seconds (hauling it up) plus 7 seconds a tile from the well (passed hand to hand, there and back). It's thrown on the weakest burning tile within 6 tiles of the head that a bucket can reach (within 2 tiles of an open tile outdoors), and lowers its intensity by 0.25. When nothing within reach of the head burns, the line forms again where it still burns.
 - **Soaked**: a tile put out with more than half its fuel left isn't burned out, and for an hour it burns no better than wet grass (0.1), so the fire beside it doesn't set it alight again at once.
