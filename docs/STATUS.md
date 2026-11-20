@@ -3,15 +3,16 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-20)
-- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 12 the new chains (12a tanning and leatherwork, then brewing, textiles, pottery), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test without the player. Then 1b. See PLAN.md.
+- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 12 the new chains (12a tanning and leatherwork done; then brewing, textiles, pottery), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test without the player. Then 1b. See PLAN.md.
 - **Step 9** (theft and witnesses) is built; **NPC food theft is switched off** until the balance pass (D28: `WorldState.npc_theft`, the console's `theft on`, `--theft` for the sim and the survey).
 - **Step 10** is done: credit between neighbours (lenders need +10, D31); wants were built and taken out again (D32).
-- **Step 11** is done: the labour board (D33, kept on by D34): farm hands (11a), the woodward's hands and haulers making trips to the other board (11b). Next: 12a, tanning and leatherwork (D35 asks how).
-- **Tests**: 315 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day (with 5 hires, 3 of them hauls) and with --churn; 24 days with loans; and 40 days on seed 4 with thefts.
-- **Balance** (60 days, seeds 1–16, the survey, theft off): 453 of 576 alive with the labour board, 507 without (11a's board: 449). Labour has leaned negative twice now (7 seeds collapse with it against 4); the balance pass judges it (D34). Runs swing by ±30 between builds, so compare totals over 8 seeds or more.
-- **Left for the balance pass** (step 14): firewood running out when the woodward's household starves (its planner never counts it short of fuel, so it doesn't gather deadwood or buy firewood once its stock is gone); town winter fuel (D22); the producers whose trades don't pay (the woodward, the bakers, the town farmers, the smith), who end at their 8d credit limit, overdue, while coin pools at the inn, the shop and the carter; the inn's household starving with coin (seed 1, day 24); the labour board's lean (D34); and wants in place of the comforts (D32).
-- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans, hires (by task) and coin in one report; `--theft` turns NPC theft on, `--credit-opinion=N` tries another lending threshold, `--no-labour` turns hiring off. Run it before and after any change that touches food, prices or work.
-- **Open**: D27 (reports; can wait for the balance pass) and D35 (tanning and leatherwork, for step 12a).
+- **Step 11** is done: the labour board (D33, kept on by D34): farm hands, the woodward's hands, haulers.
+- **Step 12a** is built: tanning and leatherwork (D35), with a fix for tools left with a hired hand. Survival fell, and no single change explains it: **D36 asks how to go on** (recommended: fix the two known causes of collapse first).
+- **Tests**: 320 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with loans; and 40 days on seed 4 with thefts.
+- **Balance** (60 days, seeds 1–16, the survey, theft off): 385 of 576 alive with the labour board (453 after 11b), 427 without (507). Runs swing widely between builds; on seeds 1–8 every 12a variant tried lands between 229 and 250.
+- **Left for the balance pass** (step 14): firewood running out when the woodward's household starves (its planner never counts it short of fuel, so it doesn't gather deadwood or buy firewood once its stock is gone); the inn's household starving with coin (seed 1, about day 22); town winter fuel (D22); the producers whose trades don't pay, who end at their 8d credit limit, overdue, while coin pools at the inn, the shop and the carter; the labour board's lean (D34); wants (D32); the leather chain's tuning (2–5 leather a seed, bark piling up unsold).
+- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans, hires (by task), the leather chain's output and coin in one report; `--theft` turns NPC theft on, `--credit-opinion=N` tries another lending threshold, `--no-labour` turns hiring off. Run it before and after any change that touches food, prices or work.
+- **Open**: D27 (reports; can wait for the balance pass) and D36 (how to go on after 12a).
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
@@ -23,6 +24,29 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 12a: tanning and leatherwork (D35)
+- **Built**: content: bark (by weight, 0.5f a kg, lots of 10 kg; felling gives 2 kg after its 3 logs), leather (2 kg, 9f, lots of 2), the tanning pit (up to 4 loads), `tan_hide` (a hide, 2 kg of bark and a water; 30 minutes, then 6 days), `make_shoes` (1 leather, 2 pairs, 2 hours, knife) and `make_pack` (2 leather, 3 hours); hides are worth 4f (12f before: at 12f tanning wouldn't pay); shoes and packs are made now, not only starting stock. Map: a tanning pit in the hunter's yard, a workbench in the shop (on its home tile, so what's made goes straight to the stores). Planner: stock space for the woodward's bark (20 kg), the hunter's leather (6) and the shop's shoes (6) and packs (2); the hunter bids for the bark his hides need, the shop for the leather its shoes and packs need. The woodward's felling drops the bark at his block with the logs; the hunter loads the empty pit with up to 4 hides (`TradeJobs.Hunter._tan`) and brings the leather home; `TradeJobs.Leatherworker` (kind "leatherwork") makes shoes and packs at the shop. Counters sell bark (woodward) and leather (hunter); the carter carries leather.
+- **Fix**: a hired day cut short could leave the farm's flail with the hand (seed 1: Matilda Pistor kept the Bonds' flail from day 8, and their 133 sheaves spoiled). `HouseholdJobs.ReturnGoods` (score 63) takes another household's things back unless today's hire there still needs them, and the Wages job comes for a day never started if the hand holds the employer's things. With it, seed 1 spoiled no sheaves.
+- **Found**:
+  - **The chain runs, slowly**: 2–5 leather tanned a seed in 60 days (from about 10 deer), shoes made on one seed only (the shop starts with 10 pairs, above its target of 6, and leather reaches town by the carter), no packs; 280–470 kg of bark stripped a seed, nearly all of it left at the woodward's block (the hunter takes 2 kg a hide).
+  - **Survival fell**: with the labour board, 385 of 576 alive (453 after 11b); without it, 427 (507).
+  - **No single change explains it** (seeds 1–8 without labour; 11b: 279): no bark from felling 245, hides at 12f 248, no bark offered 245 (these three stop tanning: 229 against about 246 is tanning's own cost), the carter not carrying leather 230, the shop making no leather goods 248, no new stations 250, the shop's bench moved off its home tile 231, the new return chore taken out 229 (it never fired). Seeds swap between surviving and collapsing from variant to variant (seed 3: 20 in most, 36 without the stations).
+- **Survey** (60 days, seeds 1–16, theft off; alive with the labour board / without):
+
+| seed | with | without | seed | with | without |
+|---|---|---|---|---|---|
+| 1 | 31 | 33 | 9 | 34 | 29 |
+| 2 | 30 | 36 | 10 | 14 | 35 |
+| 3 | 12 | 20 | 11 | 6 | 9 |
+| 4 | 34 | 36 | 12 | 36 | 26 |
+| 5 | 9 | 24 | 13 | 36 | 36 |
+| 6 | 35 | 25 | 14 | 34 | 29 |
+| 7 | 34 | 36 | 15 | 16 | 26 |
+| 8 | 9 | 19 | 16 | 15 | 8 |
+| 1–8 | 194 | 229 | 9–16 | 191 | 198 |
+
+- **Tests** (`test_leather.gd`, 5): the chain in the content; the hunter tans two hides in one batch and brings the leather home after 6 days; the shop makes two pairs of shoes from a leather; the hunter bids for bark and the shop for leather; someone else's flail goes back. `test_content.gd` counts the new items, recipes and station; `test_planner.gd` the woodward's bark target; `test_labour.gd`'s woodward's hand may note a skipped bark drop.
 
 ### 11b: the woodward's hands and haulers (D34)
 - **Built** (`sim/labour.gd`): `Labour.requests` lists a household's tasks, each bidding within what's left of its spare coin: "farm" (11a), "fell" (the woodward with its firewood below half its target and a second axe: one hand, worth a day of firewood at a bundle every 20 minutes) and "haul" (a household with a trip to the other board planned: one hand makes it, worth what buying there saves on its own bid; `Labour.hired_for` keeps its own members from going too). The hire now copies every right the employer holds (the woodward's cutting licence). Hiring moved to the end of the dawn plan, after the trips are planned. `HiredWork` gives "fell" the woodward's job and "haul" the household's `Trip`. The `trade` action trades for the employer when marked `"for"` (bids, pay and collect follow-ups marked too; no shop buys), and `stash` puts away the employer's goods too. Hires are counted by task (`stats["hires_by_task"]`, the sim's Labour line, the survey).

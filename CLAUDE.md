@@ -35,7 +35,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
   - `sim/job_system.gd`: every action type.
 - **Saving**: `save/save_manager.gd` (`SaveManager`: the save file, its header and checks); `WorldState.get_save_state` / `from_save_state`. Every piece of world state needs a `get_state()` and a matching `from_state()` or `set_state()`, and holds ids, never object references. A test's own systems come back through `from_save_state`'s `setup`.
 - **Other systems**: flora, fauna (`sim/fauna_system.gd`: the deer), spoilage, station, needs, wear, skill and opinion.
-- **Hunting**: `sim/hunting.gd` (the bow rules, the shot, the kill and the licence); the `hunt` action is in `job_system.gd`, the hunter's work in `TradeJobs.Hunter`.
+- **Hunting**: `sim/hunting.gd` (the bow rules, the shot, the kill and the licence); the `hunt` action is in `job_system.gd`, the hunter's work (and tanning) in `TradeJobs.Hunter`; the shop's leatherwork in `TradeJobs.Leatherworker`.
 - **Theft and law**: `sim/theft.gd` (the NPC food theft rule: who steals, what and from where); the `steal` action is in `job_system.gd`, the job in `NeedsJobs.Steal`. `sim/law.gd` (`Law`): every crime in `WorldState.crimes` (via `record_crime`), what witnesses think, and their reports to the lord's officers.
 - **Fire**: `sim/fire_system.gd` (what burns, spread, burn-out, how fires start, the alarm and the bucket line); keeping clear and firefighting in `ai/job_givers/fire_jobs.gd`.
 - **Light and sight**: `sim/light.gd` (light on a tile: the sky, lit stations, torches; walls) and `sim/sight.gd` (sight range, walls, witnesses). Both are worked out on demand, not run as systems.
@@ -67,11 +67,12 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 - **Reports**: give honest results (tests, twin sim, the alive count, prices), in plain language.
 
 ## Status (2026-11-20)
-- **Phase 1a's steps 1–8 are done** (through 8: the dev tools). **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, content first. Next in 1c: 12 the new chains (12a tanning and leatherwork, then brewing, textiles, pottery), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test. Then 1b.
+- **Phase 1a's steps 1–8 are done** (through 8: the dev tools). **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, content first. Next in 1c: 12 the new chains (12a tanning and leatherwork done; then brewing, textiles, pottery), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test. Then 1b.
 - **Step 9 is built** (9a NPC food theft, `sim/theft.gd`; 9b reports, `sim/law.gd`), but **NPC food theft is switched off** until the balance pass (`WorldState.npc_theft`; console `theft on`; `--theft` for the sim and survey).
 - **Step 10 is done**: credit between neighbours (`sim/credit.gd`; lenders need +10, D31). Wants were built and taken out (D32): Phase 1 keeps the comforts until the balance pass. The tools fix (`HouseholdJobs.PutAway`) stays.
-- **Step 11 is done**: the labour board (`sim/labour.gd`, D33; kept on, D34): farm hands, the woodward's hands and haulers making trips to the other board. **Next: 12a, tanning and leatherwork** (D35 asks how).
-- 315 tests pass (run one suite at a time: two at once clash over the test saves in Godot's user folder). Twin runs are clean (16 days: 36/36), also with --reload (with hires) and --churn --reload, 24 days with loans, and 40 days with thefts and reports.
-- **Balance**: 60-day runs, seeds 1–16, theft off: 453 of 576 alive with the labour board, 507 without; it has leaned negative twice. Firewood running out when the woodward's household starves, town winter fuel (D22), the producers whose trades don't pay, the labour board's lean (D34) and wants (D32) wait for the balance pass (step 14). Details in `docs/STATUS.md`.
-- **Open decisions**: D27 (reports; can wait for the balance pass), D35 (tanning and leatherwork, for step 12a), in `docs/DECISIONS.md`.
+- **Step 11 is done**: the labour board (`sim/labour.gd`, D33; kept on, D34).
+- **Step 12a is built**: tanning and leatherwork (D35; `TradeJobs.Hunter._tan`, `TradeJobs.Leatherworker`), and `HouseholdJobs.ReturnGoods` (tools left with a hired hand go back). Survival fell with no single cause: **D36 asks how to go on**.
+- 320 tests pass (run one suite at a time: two at once clash over the test saves in Godot's user folder). Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload, 24 days with loans, and 40 days with thefts and reports.
+- **Balance**: 60-day runs, seeds 1–16, theft off: 385 of 576 alive with the labour board (453 after 11b), 427 without (507). The firewood collapse (the woodward's household starving once its stock is gone), the inn starving with coin, town winter fuel (D22), the producers whose trades don't pay, the labour board's lean (D34), wants (D32) and the leather chain's tuning wait for the balance pass (step 14) unless D36 brings the first two forward. Details in `docs/STATUS.md`.
+- **Open decisions**: D27 (reports; can wait for the balance pass), D36 (how to go on after 12a), in `docs/DECISIONS.md`.
 - **Before starting a part**, read its section of `docs/STATUS.md` and any open decision it touches.

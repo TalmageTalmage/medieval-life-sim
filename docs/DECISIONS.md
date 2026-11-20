@@ -12,7 +12,10 @@ Each open question lists its options with the recommended one first. Values mark
   - **b**: a, and a bad name costs alms: the officers refuse alms to anyone Hostile (−40) or worse with the Barony. Harsher on repeat thieves' households.
   - **c**: a, and a report reaches the whole settlement (a stand-in for Phase 2's rumours): everyone in the thief's settlement thinks 15 worse of them.
   - **d**: the robbed learn only what they saw; who did it reaches them with Phase 2's rumours. Milder.
-
+- **D36. How to go on after 12a** (asked 2026-11-20). Tanning and leatherwork work as built (hides tanned instead of rotting, the shop making shoes), but survival fell: 385 of 576 alive in 60 days on 16 seeds with the labour board (453 after 11b), 427 without it (507). Bisecting on seeds 1–8 without labour (11b: 279), every variant lands between 229 and 250: no bark from felling 245, hides back at 12f 248, no bark offered 245 (these three stop tanning), the carter not carrying leather 230, the shop making no leather goods 248, the new stations taken out 250, the shop's bench moved 231, as built 229. Tanning itself costs about 16; the rest is no one change, and seeds swap between surviving and collapsing from variant to variant. The survey has grown too sensitive to judge one feature at a time: a small change tips a run into the firewood collapse (the woodward's household starving once its stock is gone, since its planner never counts it short of fuel) or loses the inn's household (starving with coin, seed 1). Options:
+  - **a (recommended)**: before the next chain, a short step to fix those two known causes of collapse (the woodward planning its own fuel like everyone else; the inn feeding itself), so the survey can tell what each chain does. The rest of the balance pass stays at step 14.
+  - **b**: go on with 12b (brewing) as planned and leave all of it to the balance pass.
+  - **c**: as b, and switch the leather chain off until the balance pass (like theft): the content stays, nobody tans.
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).
 - **D2. Rain chances** (2026-11-18): a, keep 35 / 20 / 40 / 30%.
