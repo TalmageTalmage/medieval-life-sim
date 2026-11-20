@@ -16,6 +16,7 @@ Each open question lists its options with the recommended one first. Values mark
   - **a (recommended)**: a labour market on the boards. A day's work is posted and taken like a good and cleared at dawn at one wage. Employers are households with pressing work they can't finish (sowing, harvest and threshing, felling and splitting, hauling): they bid up to what the day's work earns them. Workers are adults from households short of coin, or with little work of their own: they ask at least a day's food. The worker spends the day on the employer's task, with the employer's tools and rights, and is paid at the day's end.
   - **b**: odd jobs at a fixed rate (1f an hour), offered by households with pressing work and taken first come by anyone short of coin; no board.
   - **c**: harvest hands only: farmers hire at sowing and harvest and pay in kind (a tenth of the grain a hand reaps), no coin.
+
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).
 - **D2. Rain chances** (2026-11-18): a, keep 35 / 20 / 40 / 30%.
