@@ -24,7 +24,7 @@ Where the build stands and what each finished part found. The newest is at the t
 
 ### D28: theft switched off; content before the balance pass
 - **Built**: `WorldState.npc_theft` (saved and hashed; off in a new world, and in saves from before it), checked first by `Theft.wants_to_steal`. The console's `theft [on|off]`; `--theft` for `headless_sim.gd` and the survey (it replaces the survey's `--no-theft`). The rest of 9a and 9b stays as it was: alms through the day, the crime records and reports.
-- **Survey** (60 days, seeds 1–8, theft off): 229 of 288 alive (seeds 30, 34, 35, 25, 4, 30, 36, 35); 9a's run with theft off gave 230. Deaths: bakers 8, farmers 8, the inn 3, the manor 3, smiths 3, the woodward's 2, the hunter 1. Seed 5 falls to 4 of 36 once firewood runs out.
+- **Survey** (60 days, seeds 1–8, theft off): 229 of 288 alive (seeds 30, 34, 35, 25, 4, 30, 36, 35); 9a's run with theft off gave 230. The first deaths (the survey lists six a seed): bakers 8, farmers 8, the inn 3, the manor 3, smiths 3, the woodward's 2, the hunter 1; the earliest on day 24 (seed 1). Seed 5 falls to 4 of 36 once firewood runs out.
 - **Tests** (2 more): theft switched off stops even a desperate thief, is off in a new world and is kept in a save; the console's switch.
 
 ### 9b: reports to the lord's officers
