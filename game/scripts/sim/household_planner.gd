@@ -304,9 +304,10 @@ const ARROWS_WANTED := 20
 
 
 ## After the morning's matching, what to buy at shops: tools worn past repair, arrows, and
-## food still wanted urgently that a shop in the settlement sells (at up to the bid
-## x1.25), before anyone sets off for the other settlement. Worn tools still worth
-## mending go to the smith instead.
+## food or fuel still wanted urgently that a shop sells (at up to the bid x1.25): in the
+## settlement first, before anyone sets off for the other settlement; else at a shop in the
+## other settlement, unless its board is known to sell it within the bid (a trip goes there
+## instead, plan_trip). Worn tools still worth mending go to the smith instead.
 static func plan_shopping(world: WorldState, h: Household) -> void:
 	var plan := h.plan
 	if not plan.has("orders"):
@@ -326,9 +327,15 @@ static func plan_shopping(world: WorldState, h: Household) -> void:
 		var item_id := str(o["item"])
 		var u := float(plan["fuel"]["urgency"]) if item_id == "firewood" else float(plan["food"]["urgency"])
 		var open := world.market.open_qty(h.settlement, key, item_id, "bid")
-		if u < TRIP_URGENCY or open <= 0 or Shops.stock_in(world, h.settlement, item_id) <= 0:
+		if u < TRIP_URGENCY or open <= 0:
 			continue
-		shopping.append({"item": item_id, "qty": open, "max": float(o["price"]) * Shops.RETAIL_MARKUP, "urgency": u})
+		if Shops.stock_in(world, h.settlement, item_id) > 0:
+			shopping.append({"item": item_id, "qty": open, "max": float(o["price"]) * Shops.RETAIL_MARKUP, "urgency": u})
+			continue
+		var elsewhere := _shop_elsewhere(world, h, item_id, open, float(o["price"]))
+		if not elsewhere.is_empty():
+			elsewhere["urgency"] = u
+			shopping.append(elsewhere)
 	if h.role == "hunter":
 		var arrows := 0
 		for inv in _household_inventories(world, h):
@@ -338,6 +345,50 @@ static func plan_shopping(world: WorldState, h: Household) -> void:
 				"max": world.price_of("arrow", h.settlement) * Shops.RETAIL_MARKUP * 1.2, "urgency": 0.0})
 	plan["shopping"] = shopping
 	plan["repairs"] = repairs
+
+
+## What to buy at a shop in another settlement instead (D36), or {}: the item itself, at up to
+## the bid x1.25; for ready food none of the other settlement's shops have, another ready food
+## (the hunter's venison) for as many meals, at the same price a meal. Not where a trip to the
+## board goes for it (plan_trip). So a household starving with coin walks to the other
+## settlement's baker or hunter rather than wait at home.
+static func _shop_elsewhere(world: WorldState, h: Household, item_id: String, qty: int, bid: float) -> Dictionary:
+	var head := Market.head(world, h.owner_key())
+	var options: Array = [item_id]
+	if AIContext.FOOD_PREFERENCE.has(item_id):
+		for food_id in AIContext.FOOD_PREFERENCE:
+			if food_id != item_id:
+				options.append(food_id)
+	var meals_each := _meals_per_unit(world, item_id)
+	for option: String in options:
+		var max_unit := bid * Shops.RETAIL_MARKUP
+		var n := qty
+		if option != item_id:
+			var ratio := _meals_per_unit(world, option) / meals_each
+			max_unit *= ratio
+			n = ceili(qty / ratio)
+		for settlement in world.market.settlements():
+			if settlement == h.settlement or _trip_buys(world, h, str(settlement), item_id, bid):
+				continue
+			for shop in Shops.sellers(world, str(settlement), option):
+				if shop != h and Shops.for_sale(world, shop, option, str(settlement)) > 0 \
+						and Shops.unit_price(world, shop, head, option) <= max_unit:
+					return {"item": option, "qty": n, "max": max_unit}
+	return {}
+
+
+## Meals in one base unit of a food (a loaf: 1; a gram of smoked venison: 0.002).
+static func _meals_per_unit(world: WorldState, item_id: String) -> float:
+	var d := world.content.item(item_id)
+	return d.meals / d.units_per_display_unit()
+
+
+## Whether a trip to the settlement's board would go for the item at this bid: the household
+## knows it's sold there at a price within the bid (x1.1 for the walk).
+static func _trip_buys(world: WorldState, h: Household, settlement: String, item_id: String, bid: float) -> bool:
+	var known := world.market.known_price(h, settlement, item_id)
+	return known > 0.0 and known * TRIP_MARKUP <= bid \
+		and world.market.known_offered(h, settlement, item_id, world.clock.day_index())
 
 
 ## Replaces the household's orders on its own board with today's plan.
@@ -362,7 +413,6 @@ static func plan_trip(world: WorldState, h: Household) -> void:
 		return
 	var market := world.market
 	var key := h.owner_key()
-	var day := world.clock.day_index()
 	var to := ""
 	var buys := []
 	for o in plan["orders"]["buy"]:
@@ -376,8 +426,7 @@ static func plan_trip(world: WorldState, h: Household) -> void:
 		for settlement in market.settlements():
 			if settlement == h.settlement or (to != "" and settlement != to):
 				continue
-			var known := market.known_price(h, settlement, item_id)
-			if known <= 0.0 or known * TRIP_MARKUP > float(o["price"]) or not market.known_offered(h, settlement, item_id, day):
+			if not _trip_buys(world, h, str(settlement), item_id, float(o["price"])):
 				continue
 			to = settlement
 			buys.append({"item": item_id, "qty": open, "price": o["price"], "urgency": u})
@@ -419,6 +468,8 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	# Fuel.
 	var hearths := 0
 	var fuel_have := float(h.stores.count("firewood", key) + int(incoming.get("firewood", 0)))
+	if h.role == "woodward":
+		fuel_have += woodward_wood(world, h)
 	var per_unit := world.content.workstation("hearth").fuel_hours_per_unit
 	for s in world.stations_of("hearth"):
 		if s.household_id == h.id:
@@ -429,8 +480,7 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	var fuel_days := fuel_have / daily_fuel if daily_fuel > 0.0 else INF
 	var to_winter_end := _fuel_until_end_of_winter(world, hearths * StationSystem.HEARTH_HOURS_PER_DAY / per_unit) * FUEL_MARGIN
 	plan["fuel"] = {"daily": daily_fuel, "have": fuel_have, "days": fuel_days, "need_to_end_of_winter": to_winter_end,
-		"urgency": urgency(fuel_days) if h.role != "woodward" else 0.0,
-		"ration": daily_fuel > 0.0 and fuel_days < FUEL_RATION_DAYS and h.role != "woodward"}
+		"urgency": urgency(fuel_days), "ration": daily_fuel > 0.0 and fuel_days < FUEL_RATION_DAYS}
 
 	# Tools.
 	var tools := []
@@ -491,6 +541,25 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	plan["credit"] = Credit.plan(world, h, plan)
 	plan["alms"] = alms_wanted(world, h, plan)
 	return plan
+
+
+## The woodward's firewood beyond its home (D36): what's at its chopping block, and its logs
+## there as the firewood they split into while it has an axe to split them with. Its home
+## counts as everyone's does.
+static func woodward_wood(world: WorldState, h: Household) -> float:
+	var key := h.owner_key()
+	var wood := 0.0
+	var has_axe := false
+	for inv in _household_inventories(world, h):
+		if inv.count("axe", key) > 0:
+			has_axe = true
+	for s in world.stations_of("chopping_block"):
+		if s.household_id != h.id:
+			continue
+		wood += s.pile.count("firewood", key)
+		if has_axe:
+			wood += s.pile.count("log", key) * int(world.content.recipe("split_firewood").outputs.get("firewood", 0))
+	return wood
 
 
 ## The hunter (GDD §31): he hunts while the lord's herd is above HUNT_ABOVE and his venison
@@ -966,7 +1035,7 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 		if ready < day_meals:
 			short += _short(world, h, "bread", ceili(day_meals - ready), MAX_BID * 0.8, purse)
 			purse = _bid(world, h, buy, "bread", ceili(day_meals - ready), MAX_BID * 0.8, purse)
-	if h.role != "woodward" and float(fuel["daily"]) > 0.0:
+	if float(fuel["daily"]) > 0.0:
 		var want := float(fuel["daily"]) * FUEL_BUY_DAYS
 		if world.clock.season() == SimClock.Season.AUTUMN:
 			# Winter's fuel in stock by its start (GDD §33), bought up over the autumn days.

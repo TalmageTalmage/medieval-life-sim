@@ -329,3 +329,25 @@ func test_the_smith_forges_knives_without_planks() -> void:
 	assert_eq(_run(edmund, offer["actions"], 3000), "")
 	var forge := JobScripts.household_station(w, smith.id, "forge")
 	assert_eq(forge.pile.count("knife", smith.owner_key()), 2)
+
+
+## The inn keeps back a meal for each of its own people (D36): guests can't eat its last food.
+func test_the_inn_keeps_its_familys_meal() -> void:
+	_village()
+	var inn: Household = h["inn"]
+	var key := inn.owner_key()
+	for stack: ItemStack in inn.stores.stacks.duplicate():
+		if stack.owner == key and AIContext.FOOD_PREFERENCE.has(stack.item_id):
+			w.destroy_items(inn.stores, stack, stack.quantity, "test")
+	var family := Shops.inn_family(w, inn)
+	assert_eq(family, inn.member_ids.size(), "all alive")
+	w.create_items(inn.stores, "pottage", family, key, "test")
+	assert_near(Shops.meals_for_sale(w, inn), 0.0, 0.001, "only the family's own meals in the pot")
+	var guest: Pawn = people["carter"][0]
+	_hold(guest)
+	guest.tile = inn.home_tile
+	_give_coin(guest, 2)
+	assert_eq(Shops.can_serve_meal(w, guest, inn), "the inn has no meals")
+	w.create_items(inn.stores, "pottage", 1, key, "test")
+	assert_near(Shops.meals_for_sale(w, inn), 1.0, 0.001)
+	assert_eq(Shops.can_serve_meal(w, guest, inn), "", "one beyond the family's")

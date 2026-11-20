@@ -143,10 +143,12 @@ class Deadwood extends JobGiver:
 		return "deadwood"
 
 	func offer(ctx: AIContext) -> Dictionary:
-		if not ctx.has_home() or ctx.household.role == "woodward" or not ctx.is_adult():
+		if not ctx.has_home() or not ctx.is_adult():
 			return {}
 		# The more urgent the household's fuel, the harder and farther people look.
 		var urgency := ctx.fuel_urgency()
+		if ctx.household.role == "woodward" and urgency <= 0.0:
+			return {}  # it splits its own, unless it has none (D36)
 		var urgent := urgency >= 0.5
 		if not (ctx.is_work_time() or (urgent and ctx.is_daytime())):
 			return {}

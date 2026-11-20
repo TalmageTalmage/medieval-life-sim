@@ -4,6 +4,7 @@ extends TestCase
 const KG := 1000
 const NeedsJobs := preload("res://scripts/ai/job_givers/needs_jobs.gd")
 const HouseholdJobs := preload("res://scripts/ai/job_givers/household_jobs.gd")
+const MarketJobs := preload("res://scripts/ai/job_givers/market_jobs.gd")
 
 
 func _village(seed_value: int = 1) -> Array:
@@ -272,3 +273,117 @@ func test_flour_is_not_food_for_alms() -> void:
 			OpinionSystem.change(w, head, bakers_head, -20)
 	HouseholdPlanner.plan_all(w)
 	assert_eq(int(baker.plan["alms"]), 2000, "2 kg of flour and no coin: alms")
+
+
+func _clear(w: WorldState, inv: Inventory, owner: String, items: Array) -> void:
+	for stack: ItemStack in inv.stacks.duplicate():
+		if stack.owner == owner and items.has(stack.item_id):
+			w.destroy_items(inv, stack, stack.quantity, "test")
+
+
+## A household starving with coin, whose town has no bread or grain for sale, buys at the
+## other settlement's baker when its board there isn't known to have any (D36).
+func test_food_from_the_other_settlements_shop_when_none_at_home() -> void:
+	var built := _village()
+	var w: WorldState = built[0]
+	var h: Dictionary = built[1]
+	var people: Dictionary = built[2]
+	var inn: Household = h["inn"]
+	var hamlet_baker: Household = h["h_baker"]
+	var food := ["grain", "bread", "pottage", "venison_smoked", "venison_roast", "flour"]
+	_clear(w, inn.stores, inn.owner_key(), food)
+	for key in h:
+		var other: Household = h[key]
+		if other.settlement == inn.settlement and other != inn:
+			_clear(w, other.stores, other.owner_key(), ["bread", "grain"])  # nothing for sale in town
+	w.create_items(hamlet_baker.stores, "bread", 30, hamlet_baker.owner_key(), "test")
+	inn.known_boards[hamlet_baker.settlement] = {"day": 0, "offered": {}}  # none seen on its board
+	HouseholdPlanner.plan_all(w)
+	check(float(inn.plan["food"]["urgency"]) >= HouseholdPlanner.TRIP_URGENCY, "starving: %.2f" % inn.plan["food"]["urgency"])
+	var bread: Dictionary = {}
+	for entry: Dictionary in inn.plan["shopping"]:
+		if entry["item"] == "bread" and not entry.get("comfort", false):
+			bread = entry
+	assert_false(bread.is_empty(), "bread to buy at a shop")
+	assert_true(inn.plan.get("trip", {}).is_empty(), "no trip to a board with none")
+	w.clock.tick = w.clock.day_index() * SimClock.TICKS_PER_DAY + 8 * SimClock.TICKS_PER_HOUR
+	var keeper: Pawn = people["inn"][0]
+	var offer := MarketJobs.Shopping.new().offer(AIContext.new(w, keeper, w.clock.tick, {}, {}))
+	assert_false(offer.is_empty(), "someone goes")
+	var buy: Dictionary = {}
+	for a: Dictionary in offer["actions"]:
+		if a["type"] == "buy":
+			buy = a
+	assert_eq(int(buy.get("shop", 0)), hamlet_baker.id, "to the hamlet's baker")
+
+
+## With no bread at either settlement's shops, the starving buy the hunter's venison instead,
+## as many meals at the same price a meal (D36).
+func test_venison_from_the_hunter_when_no_bread_anywhere() -> void:
+	var built := _village()
+	var w: WorldState = built[0]
+	var h: Dictionary = built[1]
+	var inn: Household = h["inn"]
+	var hunter: Household = h["hunter"]
+	_clear(w, inn.stores, inn.owner_key(), ["grain", "bread", "pottage", "venison_smoked", "venison_roast", "flour"])
+	for key in h:
+		var other: Household = h[key]
+		if other != inn and other != hunter:
+			_clear(w, other.stores, other.owner_key(), ["bread", "grain", "venison_smoked"])
+	_clear(w, hunter.stores, hunter.owner_key(), ["venison_smoked"])
+	w.create_items(hunter.stores, "venison_smoked", 20 * KG, hunter.owner_key(), "test")
+	inn.known_boards[hunter.settlement] = {"day": 0, "offered": {}}
+	HouseholdPlanner.plan_all(w)
+	var bread_bid: Dictionary = {}
+	for o: Dictionary in inn.plan["orders"]["buy"]:
+		if o["item"] == "bread":
+			bread_bid = o
+	assert_false(bread_bid.is_empty(), "it bids for bread")
+	var venison: Dictionary = {}
+	for entry: Dictionary in inn.plan["shopping"]:
+		if entry["item"] == "venison_smoked":
+			venison = entry
+	assert_false(venison.is_empty(), "venison to buy at the hunter's")
+	var open := w.market.open_qty(inn.settlement, inn.owner_key(), "bread", "bid")
+	assert_eq(int(venison["qty"]), open * 500, "a meal is 500 g")
+	assert_near(float(venison["max"]), float(bread_bid["price"]) * Shops.RETAIL_MARKUP / 500.0, 0.000001, "the bread's price a meal")
+
+
+## The woodward counts its fuel like everyone else (D36), its chopping block's firewood and
+## logs too; with none anywhere it rations, bids for firewood and gathers deadwood.
+func test_the_woodward_plans_its_own_fuel() -> void:
+	var built := _village()
+	var w: WorldState = built[0]
+	var ww: Household = built[1]["woodward"]
+	var people: Dictionary = built[2]
+	var key := ww.owner_key()
+	var block := JobScripts.household_station(w, ww.id, "chopping_block")
+	assert_near(float(ww.plan["fuel"]["urgency"]), 0.0, 0.001, "40 firewood and 6 logs")
+	_clear(w, ww.stores, key, ["firewood"])
+	_clear(w, block.pile, key, ["firewood", "log"])
+	w.create_items(block.pile, "log", 2, key, "test")
+	var plan := HouseholdPlanner.plan_household(w, ww)
+	assert_near(HouseholdPlanner.woodward_wood(w, ww), 10.0, 0.001, "two logs split into 10 bundles, with the head's axe")
+	assert_near(float(plan["fuel"]["have"]), 10.0 + _hearth_units(w, ww), 0.01)
+	assert_near(float(plan["fuel"]["urgency"]), 0.0, 0.001, "two logs to split: 10 bundles, 4 days")
+	_clear(w, block.pile, key, ["log"])
+	ww.plan = HouseholdPlanner.plan_household(w, ww)
+	check(float(ww.plan["fuel"]["urgency"]) >= 0.5, "no wood at all: %.2f" % ww.plan["fuel"]["urgency"])
+	assert_true(bool(ww.plan["fuel"]["ration"]), "it lets the hearth go out between meals")
+	var bid := 0
+	for o: Dictionary in ww.plan["orders"]["buy"]:
+		if o["item"] == "firewood":
+			bid += int(o["qty"])
+	check(bid > 0, "it bids for firewood")
+	w.clock.tick = 9 * SimClock.TICKS_PER_HOUR
+	w.deadwood[ww.home_tile + Vector2i(6, -4)] = 4  # none has fallen yet on the first day
+	var offer := HouseholdJobs.Deadwood.new().offer(AIContext.new(w, people["woodward"][0], w.clock.tick, {}, {}))
+	assert_false(offer.is_empty(), "it gathers deadwood")
+
+
+func _hearth_units(w: WorldState, h: Household) -> float:
+	var units := 0.0
+	for s in w.stations_of("hearth"):
+		if s.household_id == h.id:
+			units += s.fuel_hours / w.content.workstation("hearth").fuel_hours_per_unit
+	return units

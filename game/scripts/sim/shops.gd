@@ -233,13 +233,23 @@ static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: 
 
 # --- The inn ----------------------------------------------------------------------------
 
-## Meals the inn can sell: all its ready food (its own people eat from the same pot, and
-## the innkeeper cooks again when they need more).
+## Meals the inn can sell: its ready food less a meal for each of its own people (D36: the
+## family's next meal is never sold; they eat from the same pot, and the innkeeper cooks
+## again when they need more).
 static func meals_for_sale(world: WorldState, inn: Household) -> float:
 	var meals := 0.0
 	for item_id in AIContext.FOOD_PREFERENCE:
 		meals += world.content.item(item_id).meals_in(inn.stores.count(item_id, inn.owner_key()))
-	return meals
+	return maxf(meals - inn_family(world, inn), 0.0)
+
+
+## The inn's own people (alive), whose next meal it keeps back.
+static func inn_family(world: WorldState, inn: Household) -> int:
+	var n := 0
+	for pawn_id in inn.member_ids:
+		if (world.people[pawn_id] as Pawn).alive:
+			n += 1
+	return n
 
 
 ## The nearest open inn with a meal to sell within max_tiles, or null.
