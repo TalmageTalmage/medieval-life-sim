@@ -11,6 +11,7 @@ extends SceneTree
 ##   --empty      skip the starting village (households, stations, trees, stores)
 ##   --csv=path   write one row of stats per day
 ##   --theft      NPCs steal food when starving (off by default until the balance pass, D28)
+##   --credit-opinion=N  the opinion a lender needs of a borrower (default 20, GDD §C3)
 ##   --reload     save the world to a file and load it back halfway through every day, then go on
 ##                with the loaded world (with --twin, the twin runs on unsaved: a saving check)
 ## Exit code 1 if the ledger finds unexplained changes, the twin worlds diverge or a reload
@@ -34,6 +35,8 @@ func _initialize() -> void:
 	var csv_path := str(args.get("csv", ""))
 	var reload := args.has("reload")
 	_theft = args.has("theft")
+	if args.has("credit-opinion"):
+		Credit.min_opinion = str(args["credit-opinion"]).to_int()
 	_reload_path = "user://headless_reload-%d-%d%s" % [seed_value, OS.get_process_id(), SaveManager.EXTENSION]
 
 	var worlds: Array[WorldState] = [_make_world(seed_value, churn, empty)]
@@ -120,6 +123,7 @@ func _initialize() -> void:
 		var spoiled := _spoiled_text(worlds[0], all_days)
 		print("Spoiled in all: %s" % ("nothing" if spoiled == "" else spoiled))
 		print("Crimes: %s" % _crimes_text(worlds[0]))
+		print("Credit: %s" % _credit_text(worlds[0]))
 		print("Deer: %s" % _deer_summary(worlds[0]))
 		print("Died: %s" % ("nobody" if deaths.is_empty() else "; ".join(deaths)))
 		var given := PackedStringArray()
@@ -267,6 +271,27 @@ func _crimes_text(world: WorldState) -> String:
 	if world.crimes.is_empty():
 		return "none"
 	return "%s; %d of %d witnessed, %d reported" % [_top(counts, 5), seen, world.crimes.size(), reported]
+
+
+## Loans made, coin lent and repaid, and what's owed now (overdue too), by borrower's trade.
+func _credit_text(world: WorldState) -> String:
+	if world.loans.is_empty():
+		return "no loans"
+	var day := world.clock.day_index()
+	var by_trade := {}
+	var owed := 0
+	var overdue := 0
+	for loan_id in world.loans:
+		var loan: Dictionary = world.loans[loan_id]
+		var b: Household = world.households.get(int(loan["borrower"]))
+		var trade := b.role if b != null else "?"
+		by_trade[trade] = int(by_trade.get(trade, 0)) + 1
+		var left := int(loan["amount_f"]) - int(loan["repaid_f"])
+		owed += left
+		if left > 0 and day > int(loan["due_day"]):
+			overdue += left
+	return "%d loans (%s), %df lent, %df repaid; owed now %df, %df of it overdue" % [world.loans.size(),
+		_top(by_trade, 6), int(world.stats.get("lent_f", 0)), int(world.stats.get("repaid_f", 0)), owed, overdue]
 
 
 ## "name x count" for the largest entries of a count table.

@@ -95,6 +95,7 @@ static func plan_all(world: WorldState) -> void:
 	var day := world.clock.day_index()
 	for household_id in household_ids:
 		mark_down_unsold(world, world.households[household_id])
+	Credit.dawn(world)
 	for household_id in household_ids:
 		var h: Household = world.households[household_id]
 		if h.role == "manor":
@@ -102,6 +103,7 @@ static func plan_all(world: WorldState) -> void:
 		if world.market.has_board(h.settlement):
 			h.known_boards[h.settlement] = {"day": day, "offered": null}
 		h.plan = plan_household(world, h)
+	Credit.arrange(world)  # those short of coin borrow, then plan their bids again
 	for household_id in household_ids:
 		post_orders(world, world.households[household_id])
 	_lord_orders(world)
@@ -436,8 +438,8 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 					"repairable": Services.repairable(world, stack)})
 	plan["tools"] = tools
 
-	# Coin: dues, savings, spare.
-	var coin := 0
+	# Coin: dues, savings, spare. Coin lent to it and waiting at the lender's counts (Credit).
+	var coin := Credit.to_collect_f(world, h)
 	for inv in _household_inventories(world, h):
 		coin += inv.count("coin", key)
 	var dues := []
@@ -482,6 +484,7 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	plan["agenda"] = agenda
 
 	plan["orders"] = _orders(world, h, plan, seed_g, need)
+	plan["credit"] = Credit.plan(world, h, plan)
 	plan["alms"] = alms_wanted(world, h, plan)
 	return plan
 
@@ -549,7 +552,7 @@ static func alms_due(world: WorldState, h: Household) -> int:
 	var planned := int(h.plan.get("alms", 0))
 	if planned > 0:
 		return planned
-	return alms_wanted(world, h, h.plan, float(world.market.free_coin(world, h.owner_key())))
+	return alms_wanted(world, h, h.plan, float(world.market.free_coin(world, h.owner_key()) + Credit.to_collect_f(world, h)))
 
 
 ## How urgent a shortage is, from the days of supply left: 0 at 4 or more days, 1 at none.
@@ -922,7 +925,9 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 	var key := h.owner_key()
 	var buy := []
 	var sell := []
-	var purse := float(world.market.free_coin(world, key))
+	var purse := float(world.market.free_coin(world, key) + Credit.to_collect_f(world, h))
+	# Coin short of what it needs (urgent food and fuel, its trade's inputs): what it would borrow.
+	var short := 0.0
 	var food: Dictionary = plan["food"]
 	var fuel: Dictionary = plan["fuel"]
 	var can_cook := not bool(fuel["ration"]) or h.role == "baker"
@@ -938,17 +943,24 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 			bread_share = 0.0  # ready food too dear: cook grain instead
 		var bread_meals := ceili(short_meals * bread_share)
 		var grain_meals := short_meals - bread_meals
+		var urgent := float(food["urgency"]) >= Credit.URGENT
 		if bread_meals > 0:
 			var qty := bread_meals if ready_id == "bread" else ceili(bread_meals / VENISON_MEALS_PER_KG) * 1000
+			if urgent:
+				short += _short(world, h, ready_id, qty, bid, purse, float(ready["price"]))
 			purse = _bid(world, h, buy, ready_id, qty, bid, purse, float(ready["price"]))
 		if grain_meals > 0.0:
-			purse = _bid(world, h, buy, "grain", ceili(grain_meals / GRAIN_MEALS_PER_KG) * 1000, bid, purse)
+			var grain_g := ceili(grain_meals / GRAIN_MEALS_PER_KG) * 1000
+			if urgent:
+				short += _short(world, h, "grain", grain_g, bid, purse)
+			purse = _bid(world, h, buy, "grain", grain_g, bid, purse)
 	elif float(fuel["days"]) < 1.0 and h.role != "baker":
 		var ready := 0.0
 		for item_id in READY_FOOD:
 			ready += world.content.item(item_id).meals_in(h.stores.count(item_id, key))
 		var day_meals := float(plan["members"]) * MEALS_PER_DAY
 		if ready < day_meals:
+			short += _short(world, h, "bread", ceili(day_meals - ready), MAX_BID * 0.8, purse)
 			purse = _bid(world, h, buy, "bread", ceili(day_meals - ready), MAX_BID * 0.8, purse)
 	if h.role != "woodward" and float(fuel["daily"]) > 0.0:
 		var want := float(fuel["daily"]) * FUEL_BUY_DAYS
@@ -957,9 +969,13 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 			want += float(fuel["daily"]) * 2.0 * world.clock.day_of_season()
 		want -= float(fuel["have"])
 		if want > 0.0:
-			purse = _bid(world, h, buy, "firewood", ceili(want), minf(1.0 + 1.5 * float(fuel["urgency"]), MAX_BID), purse)
+			var fuel_bid := minf(1.0 + 1.5 * float(fuel["urgency"]), MAX_BID)
+			if float(fuel["urgency"]) >= Credit.URGENT:
+				short += _short(world, h, "firewood", ceili(want), fuel_bid, purse)
+			purse = _bid(world, h, buy, "firewood", ceili(want), fuel_bid, purse)
 	var inputs := _trade_inputs(world, h, plan)
 	for item_id in inputs:
+		short += _short(world, h, item_id, int(inputs[item_id]), INPUT_BID, purse)
 		purse = _bid(world, h, buy, item_id, int(inputs[item_id]), INPUT_BID, purse)
 	# Surplus: farm grain above seed and food need x 1.1; a trade's goods above its own use.
 	if not h.field_tiles.is_empty():
@@ -974,7 +990,7 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 	if h.role == "carter":
 		for item_id in CarterTrade.GOODS:
 			_ask(world, h, sell, item_id, CarterTrade.for_sale(world, h, item_id, plan))
-	return {"buy": buy, "sell": sell}
+	return {"buy": buy, "sell": sell, "short_f": short, "left_f": purse}
 
 
 ## Ready food (the share of meals not cooked from grain) is bought as bread or as smoked
@@ -1110,6 +1126,18 @@ static func _trade_inputs(world: WorldState, h: Household, plan: Dictionary) -> 
 		if int(out[item_id]) <= 0:
 			out.erase(item_id)
 	return out
+
+
+## What whole lots covering qty would cost beyond the purse (0 if it can pay): coin to borrow.
+static func _short(world: WorldState, h: Household, item_id: String, qty: int, bid_mult: float, purse: float,
+		reference: float = -1.0) -> float:
+	var d := world.content.item(item_id)
+	if d.bulk_lot <= 0 or qty <= 0:
+		return 0.0
+	if reference <= 0.0:
+		reference = world.price_of(item_id, h.settlement)
+	var cost := ceili(float(qty) / d.bulk_lot) * d.bulk_lot * reference * bid_mult
+	return maxf(cost - maxf(purse, 0.0), 0.0)
 
 
 ## Adds a bid for whole lots covering qty, as many as the purse allows. Returns what's left in the purse.

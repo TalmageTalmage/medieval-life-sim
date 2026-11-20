@@ -4,12 +4,13 @@ Where the build stands and what each finished part found. The newest is at the t
 
 ## Now (2026-11-20)
 - **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 10 credit and wants, 11 hired labour and wages, 12 the new chains (tanning, brewing, textiles, pottery), 13 NPC routines, 14 the balance pass, 15 the burned-barn test without the player. Then 1b. See PLAN.md.
-- **Step 9** (theft and witnesses) is built: 9a the NPC food theft rule, 9b reports to the lord's officers. **NPC food theft is switched off** until the balance pass (D28): `WorldState.npc_theft`, the console's `theft on`, `--theft` for the sim and the survey. Reports still work for any crime. Next: step 10, credit and wants (D29 and D30 are its questions).
-- **Tests**: 297 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; and 40 days on seed 4 with thefts, reloaded every day.
-- **Balance** (60 days, seeds 1–8, the survey, theft off): 229 of 288 alive. This is the baseline for the content steps. With theft on it was 268; seed 5 collapses to 4 of 36 without it, when firewood runs out in year 3's winter. Runs swing by ±30 between builds, so compare totals over 8 seeds.
-- **Left for the balance pass** (step 14): firewood running out (town households without their winter fuel, D22; the woodward going broke on a cheap hamlet board, firewood at its cap in town), and the first deaths among broke producers (bakers, farmers, smiths, from day 24) while coin pools at the inn, the shop and the carter.
-- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts (seen and reported) and coin in one report; `--theft` turns NPC theft on. Run it before and after any change that touches food, prices or work.
-- **Open**: D27 (reports; can wait for the balance pass), D29 (credit) and D30 (wants), the last two for step 10.
+- **Step 9** (theft and witnesses) is built; **NPC food theft is switched off** until the balance pass (D28: `WorldState.npc_theft`, the console's `theft on`, `--theft` for the sim and the survey).
+- **Step 10a** (credit between neighbours, D29) is built, but at §C3's +20 nobody ever lends: Phase 1's opinions stay near +10 (D31 asks). Next: 10b, wants in place of the comforts (D30).
+- **Tests**: 305 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with 28 loans (at +10), reloaded every day; and 40 days on seed 4 with thefts.
+- **Balance** (60 days, seeds 1–8, the survey, theft off): 229 of 288 alive at +20 (no loans; the baseline), 259 with credit at +10. Seed 5 collapses to 4 of 36 without credit, when firewood runs out in year 3's winter; with credit at +10 it keeps 34. Runs swing by ±30 between builds, so compare totals over 8 seeds.
+- **Left for the balance pass** (step 14): firewood running out (town households without their winter fuel, D22; the woodward's household starving with grain and coin once its firewood is lost, since its planner never counts it short of fuel; firewood at its cap in town), and the producers whose trades don't pay (farmers, the smith, the bakers), who end at their 8d credit limit, overdue, while coin pools at the inn, the shop and the carter.
+- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans and coin in one report; `--theft` turns NPC theft on, `--credit-opinion=N` tries another lending threshold. Run it before and after any change that touches food, prices or work.
+- **Open**: D27 (reports; can wait for the balance pass) and D31 (the opinion a lender needs).
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
@@ -21,6 +22,31 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 10a: credit between neighbours (D29)
+- **Built** (`sim/credit.gd`, GDD §C3): at the dawn plan, a household short of coin for urgent food or fuel (urgency 0.5 or more) or its trade's inputs borrows from the other households of its settlement whose head thinks +20 or better of its head (`Credit.min_opinion`), the one with the most to spare first. A lender spares its coin at home beyond its savings target, its own bids and its dues. At most 8d owed in all. The coin is set aside at the lender's home as the borrower's, the borrower plans its bids again with it, and someone fetches it (`MarketJobs.Borrow`, score 69, before alms at 68 and paying deals at 65). Repaid from coin left after the day's bids and owed dues, oldest first, never the day it was lent (`MarketJobs.Repay`, score 63; the `repay` action). Due in 4 days; each overdue day the lender's head thinks 10 worse of the borrower's. Loans are kept in `WorldState.loans` (saved and hashed). Coin lent and waiting counts as the household's for its plan, its alms and the theft rule. The planner's `_orders` now reports `short_f` (coin short of what it needs) and `left_f` (coin left after its bids).
+- **Shown**: the household inspector's Credit line (owes, is owed, waiting at the lender's); the sim's Credit line; the survey's loans, lent, repaid and overdue. `--credit-opinion=N` for the sim and the survey.
+- **Found**:
+  - **At +20 nobody lends.** Opinions between neighbours stay near their starting +10: a fair trade adds 1 and the daily drift takes 1 back, so only a pair trading more than once a day climbs. On seed 1 every possible lender stood at +10 or +11 toward those short of coin, and in 60 days on 8 seeds not one loan was made (D31).
+  - **At +10, credit saves lives**: 259 alive against 229. Seed 5's firewood famine keeps 34 of 36 (4 without), seed 4 36 (25).
+  - **Who lends and who borrows**: coin goes from the shop (Mercer), the inn (Tavener), the carter and the hunter to the town farmers, the smith and the bakers. By day 60 about five of them are at the 8d limit and overdue (144–163f overdue on every seed): their trades don't pay, so credit delays rather than fixes it. That's for the balance pass.
+  - **Seed 6 does worse at +10** (18, against 30): the woodward's household, with no loans at all, loses its firewood (likely a fire) on day 26 and starves on day 34 with grain and 74f at home, since its planner never counts it short of fuel; firewood runs out everywhere a year earlier than without credit. The trajectories differ, the cause doesn't: a balance-pass item.
+- **Survey** (60 days, seeds 1–8, theft off; alive at +20 and at +10; at +10 the loans, coin lent, repaid and overdue at the end):
+
+| seed | +20 | +10 | loans | lent | repaid | overdue |
+|---|---|---|---|---|---|---|
+| 1 | 30 | 34 | 59 | 475 | 279 | 156 |
+| 2 | 34 | 36 | 36 | 285 | 128 | 156 |
+| 3 | 35 | 36 | 40 | 379 | 171 | 159 |
+| 4 | 25 | 36 | 36 | 356 | 201 | 155 |
+| 5 | 4 | 34 | 22 | 254 | 108 | 144 |
+| 6 | 30 | 18 | 47 | 505 | 357 | 148 |
+| 7 | 36 | 35 | 19 | 214 | 56 | 158 |
+| 8 | 35 | 30 | 49 | 388 | 158 | 163 |
+| all | 229 | 259 | 308 | 2856 | 1458 | 1239 |
+
+- **Prices** at +10: grain mostly 0.30–1.20 on both boards (seed 3 reaches 2.67 in the hamlet and 1.72 in town); town bread at its 4.40 cap only on seed 6.
+- **Tests** (`test_credit.gd`, 7; `test_inspector.gd`, 1): borrowing when short and trusted (and not at +10), the coin set aside and bids planned with it; credit before alms; fetching the coin; repaying from spare coin, never the same day; an overdue day costs 10 and ends the lending; the 8d limit and the lender's savings; loans survive a save; the household inspector shows loans.
 
 ### D28: theft switched off; content before the balance pass
 - **Built**: `WorldState.npc_theft` (saved and hashed; off in a new world, and in saves from before it), checked first by `Theft.wants_to_steal`. The console's `theft [on|off]`; `--theft` for `headless_sim.gd` and the survey (it replaces the survey's `--no-theft`). The rest of 9a and 9b stays as it was: alms through the day, the crime records and reports.

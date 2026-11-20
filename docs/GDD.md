@@ -192,7 +192,7 @@ Roughly 1300–1450, Europe-inspired, low-fantasy, with no magic. The technology
   - **Craftspeople** sell what they make from **shops** at their workplace and buy food with the money.
   - **Service workers** sell their time and skill: milling, baking, lodging, meals, carting and rides, tool repair, guarding, healing, writing letters.
 - **Payment**: coin is the normal way to pay. **Payment in kind** (a share of the grain for milling, a loaf for oven use) is a fallback.
-- **Credit between people who know each other** *(Phase 2)*: a debt is an ownership *claim*, which the debtor's planner treats as an obligation.
+- **Credit between people who know each other** *(brought forward to Phase 1c, §C3)*: a debt is an ownership *claim*, which the debtor's planner treats as an obligation.
 
 ### 9.2 Shops (retail) and the board (bulk)
 - **Shops** sell any quantity, over the counter, at the shop's **retail price**: about **1.25×** the reference price. You pay and take the goods at once. Shops open during their owner's working hours and can be robbed.
@@ -273,7 +273,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
   3. **Shopping**: small top-ups at shops.
   4. **Rationing**, in a fixed order:
      1. eat fewer meals
-     2. buy food
+     2. buy food (borrowing from a neighbour if short of coin, §C3)
      3. eat the seed corn
      4. ask the lord's officer for alms (§33)
      5. steal (§17)
@@ -801,7 +801,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
     - **Through the carter**: someone of the household saw it offered on the other board in the last 2 days. It's worth what the carter needs to bring it, the price seen there plus his freight over 0.9 (his margin), and the household bids that on its own board, where the carter sees the bid and brings it. Only while the household isn't short of food (urgency below 0.5): it takes a day or two to come.
   - **Taste** (the stand-in for Mood): a tasty food is worth 0.5f more a meal to a household, times its head's comfort spending (Frugal 0.5, Spendthrift 2). So venison at up to 0.5f a meal more than bread is still bought.
   - **Can't cook**: a household with food it can't cook (under a day of fuel and less than a day of ready food) also bids for a day's bread.
-- **Short of coin**: a household that can't pay its urgent bid for a whole lot bids all it has for one lot, down to 0.75× the reference price.
+- **Short of coin**: a household that can't pay its urgent bid for a whole lot bids all it has for one lot, down to 0.75× the reference price. Before that it tries to borrow (§C3).
 - **Alms**: a household with less than a day's food at home that it can eat or cook at its hearth (ready food, grain with its seed corn, raw meat; not flour or dough, which need the oven; food bought but not yet carried home doesn't count) and too little coin to buy a day's grain, or a lot of it if that's more (the least the board sells), asks the lord's officer (the reeve, or the steward at the manor) and is given a day's grain from the lord's barn in its settlement: 1 kg a member, once a day, while the lord has grain there. Not the lord's own household or his officers. Someone goes to the officer's home to ask, then fetches it from the barn. The planner checks at dawn, and a household that runs short later in the day asks then, so alms always come before theft (§10).
 - **Where to buy**:
   1. The local board or shops.
@@ -1118,7 +1118,12 @@ These specs were written earlier and are kept for Phase 2.
   - **A heavy axe blow to an unprotected head**: about 32, which can kill.
 
 ## C3. Credit and wants
-- **Credit**: up to 8d to someone whose opinion is +20 or higher, due within 4 days. Unpaid debts stay as claims, and the creditor's opinion drops by 10 per overdue day.
+- **Credit**: up to 8d to someone whose opinion is +20 or higher, due within 4 days. Unpaid debts stay as claims, and the creditor's opinion drops by 10 per overdue day. Built in Phase 1c (step 10a, D29):
+  - **Who borrows**: a household short of coin, at the dawn plan, for something it needs: food or fuel it bids for urgently (urgency 0.5 or more), or its trade's inputs (the smith's charcoal and planks, the bakers' grain and firewood, the inn's grain, the carter's straw).
+  - **Who lends**: the other households of its settlement whose head thinks +20 or better of its head, the one with the most to spare first. Each lends what it can spare: its coin at home beyond its savings target, its own bids and the dues it owes. A household owes at most 8d in all.
+  - **The coin**: set aside at the lender's home at once, the borrower's from then on; the household plans its bids again with it, and someone fetches it that morning, before asking for alms or paying for the day's deals. Credit comes before alms.
+  - **Repaying**: from the first coin left after the day's bids and the dues it owes, oldest loan first, never on the day it was lent; someone carries it to the lender's home.
+  - **Overdue**: due 4 days after it was lent; each day after, the lender's head thinks 10 worse of the borrower's head (so one overdue day takes a lender at +20 below it). An unpaid loan stays as the lender's claim; enforcing debts is deferred.
 - **Wants**:
   - **Savings target**: 4 days of food spending (×2 if Greedy).
   - **Once savings are met**: replace tools at 40% durability.

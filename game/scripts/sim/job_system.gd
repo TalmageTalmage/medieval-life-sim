@@ -40,6 +40,8 @@ extends SimSystem
 ##   {"type": "steal", "place": ref, "items": {item: qty}}   take someone else's food there, which
 ##        becomes the household's (the NPC food theft rule, see Theft); fails "watched" if the thief
 ##        thinks someone sees them and isn't desperate
+##   {"type": "repay", "loan": id, "qty": n}   at the lender's home: hand over up to n of the
+##        household's coin carried toward a loan (see Credit.repay)
 ##   {"type": "set_alight", "tile": Vector2i}   set a tile next to you alight with the lit torch in hand
 ##   {"type": "throw_water", "tile": Vector2i}  throw the bucket of water you carry on a burning tile
 ##        within 2 tiles (see FireSystem.throw_water)
@@ -228,6 +230,9 @@ func _step(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 		"steal":
 			var stolen := Theft.steal(world, p, str(a["place"]), a["items"])
 			return DONE if stolen == "" else _fail(p, stolen)
+		"repay":
+			var repaid := Credit.repay(world, p, int(a["loan"]), int(a["qty"]))
+			return DONE if repaid == "" else _fail(p, repaid)
 		"throw_water":
 			if not a.has("end_tick"):
 				_hold(p, a, tick, THROW_TICKS)

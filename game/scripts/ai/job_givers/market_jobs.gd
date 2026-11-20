@@ -427,3 +427,65 @@ class Stall extends JobGiver:
 		actions.append(JobScripts.go(ctx.household.home_tile))
 		actions.append(JobScripts.stash(home))
 		return job(63.0, "stall:%d" % hid, actions)
+
+
+## Credit (GDD §C3, Credit): coin lent to the household at dawn waits at the lender's home;
+## someone fetches it, before alms and before paying for the day's deals.
+class Borrow extends JobGiver:
+	func kind() -> String:
+		return "borrow"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_adult() or not ctx.has_home() or not ctx.is_daytime():
+			return {}
+		var tag := "borrow:%d" % ctx.household.id
+		if not ctx.is_free(tag):
+			return {}
+		var key := ctx.household.owner_key()
+		var ids := ctx.world.households.keys()
+		ids.sort()
+		for household_id in ids:
+			var lender: Household = ctx.world.households[household_id]
+			if lender == ctx.household:
+				continue
+			var n := lender.stores.count("coin", key)
+			if n > 0:
+				return job(69.0, tag, [JobScripts.go(lender.home_tile), JobScripts.take("home:%d" % lender.id, "coin", n, key),
+					JobScripts.go(ctx.household.home_tile), JobScripts.stash(home_ref(ctx))])
+		return {}
+
+
+## Credit: today's repayments (the plan's, from coin above the day's needs), carried to the
+## lender's home, oldest loan first. Above the trade, below the chores.
+class Repay extends JobGiver:
+	const LAST_START := 16.0
+
+	func kind() -> String:
+		return "repay"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_adult() or not ctx.has_home() or not ctx.is_daytime() or ctx.hour >= LAST_START:
+			return {}
+		var credit: Dictionary = ctx.plan().get("credit", {})
+		var done: Dictionary = credit.get("repaid_today", {})
+		var key := ctx.household.owner_key()
+		for entry: Dictionary in credit.get("repay", []):
+			var loan_id := int(entry["loan"])
+			var tag := "repay:%d" % loan_id
+			if done.has(loan_id) or not ctx.is_free(tag):
+				continue
+			var loan: Dictionary = ctx.world.loans.get(loan_id, {})
+			var lender: Household = ctx.world.households.get(int(loan.get("lender", 0)))
+			if lender == null or not Services.is_going(ctx.world, lender):
+				continue
+			var amount := mini(int(entry["amount_f"]), int(loan["amount_f"]) - int(loan["repaid_f"]))
+			var short := amount - ctx.pawn.inventory.count("coin", key)
+			if amount <= 0 or (short > 0 and ctx.home_count("coin") < short):
+				continue
+			var actions: Array = []
+			if short > 0:
+				actions.append_array([JobScripts.go(ctx.household.home_tile), JobScripts.take(home_ref(ctx), "coin", short, key)])
+			actions.append_array([JobScripts.go(lender.home_tile), {"type": "repay", "loan": loan_id, "qty": amount},
+				JobScripts.go(ctx.household.home_tile), JobScripts.stash(home_ref(ctx))])
+			return job(63.0, tag, actions)
+		return {}

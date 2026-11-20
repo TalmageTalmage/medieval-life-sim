@@ -280,4 +280,4 @@ game/tests/            GUT tests + headless_sim.gd
 No early cut: the first release comes after all phases (1–9) are done. Each phase ends with a playable internal build that passes its checks.
 
 ## Next action
-Phase 1c, step 10: credit and wants (see the order above and docs/STATUS.md).
+Phase 1c, step 10b: wants in place of the comforts (see the order above and docs/STATUS.md).

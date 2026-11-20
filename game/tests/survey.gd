@@ -10,6 +10,7 @@ extends SceneTree
 ##   --no-dry-loss     summer dry spells cost the wheat nothing (for comparing with and without)
 ##   --deaths          list every death (default: the first 6 of each seed)
 ##   --theft           NPCs steal food when starving (off by default until the balance pass, D28)
+##   --credit-opinion=N  the opinion a lender needs of a borrower (default 20, GDD §C3)
 ## Exit code 1 if any seed's ledger finds unexplained changes.
 
 const STAPLES := ["grain", "bread", "firewood"]
@@ -25,12 +26,14 @@ func _initialize() -> void:
 	var every := maxi(1, str(args.get("every", "10")).to_int())
 	var all_deaths := args.has("deaths")
 	_theft = args.has("theft")
+	if args.has("credit-opinion"):
+		Credit.min_opinion = str(args["credit-opinion"]).to_int()
 	if args.has("no-dry-loss"):
 		for plant_id in ContentDB.shared().plants:
 			(ContentDB.shared().plant(str(plant_id)) as PlantDef).dry_spell_yield_loss = 0.0
 
-	print("Survey: seeds %s, %d days each%s%s" % [", ".join(seeds.map(func(s): return str(s))), days,
-		", no dry-spell losses" if args.has("no-dry-loss") else "", ", NPCs steal food" if _theft else ""])
+	print("Survey: seeds %s, %d days each%s%s, credit at opinion %d+" % [", ".join(seeds.map(func(s): return str(s))), days,
+		", no dry-spell losses" if args.has("no-dry-loss") else "", ", NPCs steal food" if _theft else "", Credit.min_opinion])
 	var started := Time.get_ticks_usec()
 	var results: Array[Dictionary] = []
 	for seed_value in seeds:
@@ -41,13 +44,13 @@ func _initialize() -> void:
 	print("")
 	print("Summary (%d days)" % days)
 	# The winter marks go last: their width grows with the number of winters run.
-	print("  seed  alive  first death  hamlet grain  town grain  town bread  alms  thefts  ledger    ready each winter")
+	print("  seed  alive  first death  hamlet grain  town grain  town bread  alms  thefts  loans  lent  ledger    ready each winter")
 	var failed := false
 	for r in results:
 		var first: String = "-" if (r["deaths"] as Array).is_empty() else "day %d" % int(r["deaths"][0]["day"])
-		print("  %4d  %2d/%2d  %-11s  %-12s  %-10s  %-10s  %4d  %6s  %-8s  %s" % [r["seed"], r["alive"], r["people"], first,
+		print("  %4d  %2d/%2d  %-11s  %-12s  %-10s  %-10s  %4d  %6s  %5d  %4d  %-8s  %s" % [r["seed"], r["alive"], r["people"], first,
 			_range_text(r["prices"], "hamlet", "grain"), _range_text(r["prices"], "hale_market", "grain"),
-			_range_text(r["prices"], "hale_market", "bread"), r["alms"], "%d/%d" % [r["thefts_seen"], r["thefts"]],
+			_range_text(r["prices"], "hale_market", "bread"), r["alms"], "%d/%d" % [r["thefts_seen"], r["thefts"]], r["loans"], r["lent_f"],
 			"clean" if (r["ledger"] as Array).is_empty() else "PROBLEMS",
 			" ".join(r["winter_marks"])])
 		if not (r["ledger"] as Array).is_empty():
@@ -118,6 +121,8 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 		"spoiled": _spoiled_text(world, all_days), "ledger": world.ledger_problems.duplicate(),
 		"thefts": int(world.stats.get("thefts", 0)), "thefts_seen": int(world.stats.get("thefts_seen", 0)),
 		"alms": int(world.stats.get("alms", 0)), "reported": _reported_thefts(world),
+		"loans": world.loans.size(), "lent_f": int(world.stats.get("lent_f", 0)), "repaid_f": int(world.stats.get("repaid_f", 0)),
+		"overdue_f": _overdue_f(world),
 		"seconds": (Time.get_ticks_usec() - t0) / 1000000.0}
 
 
@@ -148,6 +153,7 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 		print("  winter " + str(line))
 	print("  spoiled: " + ("nothing" if str(r["spoiled"]) == "" else str(r["spoiled"])))
 	print("  alms given %d times; food thefts %d (%d seen, %d reported)" % [r["alms"], r["thefts"], r["thefts_seen"], r["reported"]])
+	print("  credit: %d loans, %df lent, %df repaid, %df overdue at the end" % [r["loans"], r["lent_f"], r["repaid_f"], r["overdue_f"]])
 	var coin_parts := PackedStringArray()
 	var coin: Array = r["coin"]
 	for i in mini(5, coin.size()):
@@ -155,6 +161,17 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 	print("  most coin: " + ", ".join(coin_parts))
 	for problem in r["ledger"]:
 		print("  LEDGER: %s" % problem)
+
+
+## Coin owed on loans past their due day.
+static func _overdue_f(world: WorldState) -> int:
+	var day := world.clock.day_index()
+	var total := 0
+	for loan_id in world.loans:
+		var loan: Dictionary = world.loans[loan_id]
+		if day > int(loan["due_day"]):
+			total += int(loan["amount_f"]) - int(loan["repaid_f"])
+	return total
 
 
 ## Food thefts reported to the lord's officers (a theft that robbed two owners counts once).

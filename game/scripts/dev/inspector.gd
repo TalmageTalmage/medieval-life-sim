@@ -454,6 +454,7 @@ static func _household(world: WorldState, h: Household, lines: PackedStringArray
 			dues.append("%s %df to the %s, due day %d of the year" % [due.get("what", "?"), int(due.get("amount_f", 0)),
 				due.get("to", "?"), int(due.get("due_day_of_year", 0)) + 1])
 		lines.append("[b]Dues[/b]   " + esc("; ".join(dues)))
+	_credit(world, h, lines)
 	if not h.spoiled.is_empty():
 		lines.append("  Spoiled lately: " + esc(str(h.spoiled)))
 	if not h.sold.is_empty():
@@ -611,6 +612,38 @@ static func _settlement(world: WorldState, settlement: String, lines: PackedStri
 		for line in Describe.board_lines(world, settlement):
 			lines.append(esc(line))
 	_ownership(world, Ownership.commons(settlement), lines)
+
+
+## A household's loans (Credit): what it owes and to whom, what it's owed, and coin lent to it
+## still waiting at the lender's.
+static func _credit(world: WorldState, h: Household, lines: PackedStringArray) -> void:
+	var day := world.clock.day_index()
+	var owes := PackedStringArray()
+	var owed := PackedStringArray()
+	var ids := world.loans.keys()
+	ids.sort()
+	for loan_id in ids:
+		var loan: Dictionary = world.loans[loan_id]
+		var left := int(loan["amount_f"]) - int(loan["repaid_f"])
+		if left <= 0:
+			continue
+		var when := "overdue since day %d" % (int(loan["due_day"]) + 2) if day > int(loan["due_day"]) \
+			else "due day %d" % (int(loan["due_day"]) + 1)
+		if int(loan["borrower"]) == h.id:
+			owes.append("%df to %s (%s)" % [left, link(world, "household:%d" % int(loan["lender"])), when])
+		elif int(loan["lender"]) == h.id:
+			owed.append("%df by %s (%s)" % [left, link(world, "household:%d" % int(loan["borrower"])), when])
+	var waiting := Credit.to_collect_f(world, h)
+	if owes.is_empty() and owed.is_empty() and waiting == 0:
+		return
+	var parts := PackedStringArray()
+	if not owes.is_empty():
+		parts.append("owes " + ", ".join(owes))
+	if not owed.is_empty():
+		parts.append("is owed " + ", ".join(owed))
+	if waiting > 0:
+		parts.append("%df lent to it waiting at the lender's" % waiting)
+	lines.append("[b]Credit[/b]   " + "; ".join(parts))
 
 
 static func _faction(world: WorldState, f: Faction, lines: PackedStringArray) -> void:
