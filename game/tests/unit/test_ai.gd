@@ -180,6 +180,17 @@ func test_an_idle_person_puts_the_households_tools_and_coin_away() -> void:
 	assert_true(wood.stores.find(axe.id) != null, "the axe is at home")
 	assert_eq(agnes.inventory.count("coin", key), 0, "and the coin")
 	assert_true(HouseholdJobs.PutAway.new().offer(AIContext.new(w, agnes, w.clock.tick, {}, {})).is_empty(), "nothing left to put away")
+	# Grain left in hand (a carry that failed) goes home too, where the cook finds it (D36).
+	w.create_items(agnes.inventory, "grain", 10 * 1000, key, "test")
+	offer = HouseholdJobs.PutAway.new().offer(AIContext.new(w, agnes, w.clock.tick, {}, {}))
+	assert_false(offer.is_empty(), "the grain goes home")
+	agnes.actions = offer["actions"]
+	for i in 2000:
+		w.step()
+		if agnes.actions.is_empty():
+			break
+	assert_eq(agnes.inventory.count("grain", key), 0)
+	check(wood.stores.count("grain", key) >= 10 * 1000, "at home")
 	var fetch: Variant = AIContext.new(w, ralph, w.clock.tick, {}, {}).fetch_tool("axe")
 	assert_true(fetch != null, "Ralph can fetch it from home")
 	assert_eq(w.ledger_problems.size(), 0)

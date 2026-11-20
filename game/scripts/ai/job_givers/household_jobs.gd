@@ -214,10 +214,11 @@ class Rest extends JobGiver:
 
 
 ## Leftovers: someone with nothing else to do (it scores just above resting), in their own
-## settlement by day, who carries the household's tools or coin takes them home, so the others
-## can find them there. A job cut short (by hunger, a fire or a failure) can leave a tool in
-## someone's hands; tools are fetched from home, so nobody else could use it (the woodward's
-## only axe, once).
+## settlement by day, who carries the household's tools, coin or goods takes them home, so the
+## others can find them there. A job cut short (by hunger, a fire or a failure) can leave a tool
+## in someone's hands; tools are fetched from home, so nobody else could use it (the woodward's
+## only axe, once). Grain left in hand isn't cooked either (the woodward's household starved
+## with 10 kg of it in one member's hands, D36).
 class PutAway extends JobGiver:
 	func kind() -> String:
 		return "put_away"
@@ -229,18 +230,18 @@ class PutAway extends JobGiver:
 		var key := ctx.household.owner_key()
 		var home := home_ref(ctx)
 		var actions: Array = []
-		var coin := false
-		for stack in ctx.pawn.inventory.stacks:
+		var goods := false  # coin and goods (the stash puts them away): grain left in hand after a
+		for stack in ctx.pawn.inventory.stacks:  # carry that failed isn't food the cook can find (D36)
 			if stack.owner != key:
 				continue
-			if stack.item_id == "coin":
-				coin = true
+			if ctx.db.item(stack.item_id).slot == ItemDef.Slot.NONE:
+				goods = true
 			elif ctx.db.item(stack.item_id).category == ItemDef.Category.TOOL and not ctx.pawn.worn_clothing().has(stack):
 				var drop := JobScripts.drop(home, stack.item_id, 1)
 				drop["stack"] = stack.id
 				drop["optional"] = true
 				actions.append(drop)
-		if actions.is_empty() and not coin:
+		if actions.is_empty() and not goods:
 			return {}
 		actions.push_front(JobScripts.go(ctx.household.home_tile))
 		actions.append(JobScripts.stash(home))
