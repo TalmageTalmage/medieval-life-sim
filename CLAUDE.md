@@ -71,5 +71,5 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 - **Step 10 is done**: credit between neighbours (`sim/credit.gd`; lenders need +10, D31). Wants were built in 10b and taken out (D32): Phase 1 keeps the comforts until the balance pass. The tools fix (`HouseholdJobs.PutAway`) stays. **Next: step 11, hired labour and wages**, which starts with a design question.
 - 306 tests pass (run one suite at a time: two at once clash over the test saves in Godot's user folder). Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload, 24 days with loans, and 40 days with thefts and reports.
 - **Balance**: 60-day runs, seeds 1–8, theft off: 279 of 288 alive. Firewood running out when the woodward's household starves, town winter fuel (D22), the producers whose trades don't pay, and wants (D32) wait for the balance pass (step 14). Details in `docs/STATUS.md`.
-- **Open decisions**: D27 (reports; can wait for the balance pass), in `docs/DECISIONS.md`.
+- **Open decisions**: D27 (reports; can wait for the balance pass), D33 (hired labour and wages, for step 11), in `docs/DECISIONS.md`.
 - **Before starting a part**, read its section of `docs/STATUS.md` and any open decision it touches.

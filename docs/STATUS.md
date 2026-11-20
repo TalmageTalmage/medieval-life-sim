@@ -10,7 +10,7 @@ Where the build stands and what each finished part found. The newest is at the t
 - **Balance** (60 days, seeds 1–8, the survey, theft off): 279 of 288 alive (with credit, the comforts and the tools fix); 259 before the fix, 229 without credit. Runs swing by ±30 between builds, so compare totals over 8 seeds.
 - **Left for the balance pass** (step 14): firewood running out when the woodward's household starves (its planner never counts it short of fuel, so it doesn't gather deadwood or buy firewood once its stock is gone); town winter fuel (D22); the producers whose trades don't pay (the woodward, the bakers, the town farmers, the smith), who end at their 8d credit limit, overdue, while coin pools at the inn, the shop and the carter; and wants in place of the comforts (D32).
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans and coin in one report; `--theft` turns NPC theft on, `--credit-opinion=N` tries another lending threshold. Run it before and after any change that touches food, prices or work.
-- **Open**: D27 (reports; can wait for the balance pass).
+- **Open**: D27 (reports; can wait for the balance pass) and D33 (hired labour and wages, for step 11).
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.

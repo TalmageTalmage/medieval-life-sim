@@ -12,7 +12,10 @@ Each open question lists its options with the recommended one first. Values mark
   - **b**: a, and a bad name costs alms: the officers refuse alms to anyone Hostile (−40) or worse with the Barony. Harsher on repeat thieves' households.
   - **c**: a, and a report reaches the whole settlement (a stand-in for Phase 2's rumours): everyone in the thief's settlement thinks 15 worse of them.
   - **d**: the robbed learn only what they saw; who did it reaches them with Phase 2's rumours. Milder.
-
+- **D33. Hired labour and wages** (asked 2026-11-20, for step 11). The GDD only defers it ("odd jobs, hired labour and wages", needed in Phase 4 for caravan guards). In the survey the producers whose trades pay least (the woodward, the bakers, the town farmers, the smith) have time and no coin, while the farmers' sowing and harvest, the woodward's felling before winter and the hauling of firewood to town are short of hands. Options:
+  - **a (recommended)**: a labour market on the boards. A day's work is posted and taken like a good and cleared at dawn at one wage. Employers are households with pressing work they can't finish (sowing, harvest and threshing, felling and splitting, hauling): they bid up to what the day's work earns them. Workers are adults from households short of coin, or with little work of their own: they ask at least a day's food. The worker spends the day on the employer's task, with the employer's tools and rights, and is paid at the day's end.
+  - **b**: odd jobs at a fixed rate (1f an hour), offered by households with pressing work and taken first come by anyone short of coin; no board.
+  - **c**: harvest hands only: farmers hire at sowing and harvest and pay in kind (a tenth of the grain a hand reaps), no coin.
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).
 - **D2. Rain chances** (2026-11-18): a, keep 35 / 20 / 40 / 30%.
