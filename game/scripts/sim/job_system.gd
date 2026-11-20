@@ -811,8 +811,8 @@ func _meal(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 		if problem != "":
 			return _fail(p, problem)
 		var h: Household = world.households.get(p.household_id)
-		if h != null and int(h.plan.get("wants", {}).get("inn_meals", 0)) > 0:
-			h.plan["wants"]["inn_meals"] = int(h.plan["wants"]["inn_meals"]) - 1
+		if h != null and int(h.plan.get("comforts", {}).get("inn_meals", 0)) > 0:
+			h.plan["comforts"]["inn_meals"] = int(h.plan["comforts"]["inn_meals"]) - 1
 		_hold(p, a, tick, EAT_TICKS)
 		return CONTINUE
 	return DONE if tick >= int(a["end_tick"]) else CONTINUE

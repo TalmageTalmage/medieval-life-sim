@@ -177,11 +177,11 @@ game/tests/            GUT tests + headless_sim.gd
 
 **1c — A living economy and the success test** (before 1b). Steps 9 onward, each split into parts with a check-in after each:
 9. **Theft and witnesses** (done): 9a the NPC food theft rule (GDD §17, §37); 9b witnesses report to the reeve or the steward, with the opinion and faction reputation changes. Switched off until step 14.
-10. **Credit and wants** (Phase 2's §C3, D25): credit between neighbours, and planner wants in place of the comforts stand-in.
+10. **Credit and wants** (Phase 2's §C3, D25): credit between neighbours (done). Wants in place of the comforts were built and taken out again (D32): they cost lives while the producers' trades don't pay, and come back with the balance pass.
 11. **Hired labour and wages**: odd jobs and wages (the deferred design, to be settled as a question when the step starts).
 12. **New production chains** that use what the map already has, a part each: tanning and leatherwork from the deer's hides, brewing from the grain, then textiles (a flax or wool chain) and pottery.
 13. **NPC routines**: what the daily round still lacks, to be settled as a question when the step starts (the GDD has no spec yet).
-14. **The balance pass**, with NPC food theft switched back on: the hamlet runs a small grain surplus, the town a small deficit, and they trade. With it: the town's winter fuel (D22), the broke producers who die first, town firewood at its cap, and the stability checks of GDD §42.
+14. **The balance pass**, with NPC food theft switched back on and §C3's wants tried again in place of the comforts (D30, D32): the hamlet runs a small grain surplus, the town a small deficit, and they trade. With it: the town's winter fuel (D22), the broke producers who die first, town firewood at its cap, and the stability checks of GDD §42.
 15. **The success test, without the player**: burning the hamlet's barn spikes local prices. Households with coin buy from Hale Market and those without ration, eat their seed and steal, and the town's price rises too, with no scripting. With it, the scripted consequence tests.
 - **Done when**: the burned-barn test passes and the §42 checks that don't need the player pass.
 - Phase 4's trade network waits for the bigger world.
@@ -280,4 +280,4 @@ game/tests/            GUT tests + headless_sim.gd
 No early cut: the first release comes after all phases (1–9) are done. Each phase ends with a playable internal build that passes its checks.
 
 ## Next action
-Phase 1c, step 10b: wants in place of the comforts (see the order above and docs/STATUS.md).
+Phase 1c, step 11: hired labour and wages, starting with its design question (see the order above and docs/STATUS.md).

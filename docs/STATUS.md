@@ -3,14 +3,14 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-20)
-- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 10 credit and wants, 11 hired labour and wages, 12 the new chains (tanning, brewing, textiles, pottery), 13 NPC routines, 14 the balance pass, 15 the burned-barn test without the player. Then 1b. See PLAN.md.
+- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 11 hired labour and wages, 12 the new chains (tanning, brewing, textiles, pottery), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test without the player. Then 1b. See PLAN.md.
 - **Step 9** (theft and witnesses) is built; **NPC food theft is switched off** until the balance pass (D28: `WorldState.npc_theft`, the console's `theft on`, `--theft` for the sim and the survey).
-- **Step 10** is built: 10a credit between neighbours (lenders need +10, D31), 10b wants in place of the comforts (D30). **Wants cost lives** (D32 asks): 223 of 288 alive, against 279 with the comforts. A fix found on the way (tools left in someone's hands) is in either way.
-- **Tests**: 308 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with 28 loans, reloaded every day; and 40 days on seed 4 with thefts.
-- **Balance** (60 days, seeds 1–8, the survey, theft off): 223 of 288 alive with wants; 279 with the comforts and the tools fix; 259 before the fix. Runs swing by ±30 between builds, so compare totals over 8 seeds.
-- **Left for the balance pass** (step 14): firewood running out when the woodward's household starves (its planner never counts it short of fuel, so it doesn't gather deadwood or buy firewood once its stock is gone); town winter fuel (D22); and the producers whose trades don't pay (the woodward, the bakers, the town farmers, the smith), who end at their 8d credit limit, overdue, while coin pools at the inn, the shop and the carter.
+- **Step 10** is done: credit between neighbours (10a; lenders need +10, D31). Wants (10b) were built and taken out again (D32): Phase 1 keeps the comforts, and wants are tried again at the balance pass. Next: step 11, hired labour and wages (it starts with a design question).
+- **Tests**: 306 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with 28 loans, reloaded every day; and 40 days on seed 4 with thefts.
+- **Balance** (60 days, seeds 1–8, the survey, theft off): 279 of 288 alive (with credit, the comforts and the tools fix); 259 before the fix, 229 without credit. Runs swing by ±30 between builds, so compare totals over 8 seeds.
+- **Left for the balance pass** (step 14): firewood running out when the woodward's household starves (its planner never counts it short of fuel, so it doesn't gather deadwood or buy firewood once its stock is gone); town winter fuel (D22); the producers whose trades don't pay (the woodward, the bakers, the town farmers, the smith), who end at their 8d credit limit, overdue, while coin pools at the inn, the shop and the carter; and wants in place of the comforts (D32).
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans and coin in one report; `--theft` turns NPC theft on, `--credit-opinion=N` tries another lending threshold. Run it before and after any change that touches food, prices or work.
-- **Open**: D27 (reports; can wait for the balance pass) and D32 (wants or comforts).
+- **Open**: D27 (reports; can wait for the balance pass).
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
@@ -23,16 +23,16 @@ Where the build stands and what each finished part found. The newest is at the t
 
 ## Done
 
-### 10b: wants in place of the comforts (D30)
-- **Built** (`HouseholdPlanner.plan_wants`, GDD §33, §C3): the savings target is 4 days of the household's food spending (`food_spending_per_day`: grain as pottage, and half bread for those who buy their food), ×2 for a Greedy head; dues due in the next 8 days, dues owed and loans owed are kept aside on top (`plan["coin"]["kept_aside"]`). Once savings are met, tools below 40% are mended or replaced (below 20% always). With coin over twice the target, on market days: half of it (× Frugal 0.5, Spendthrift 2) on clothes 40%, meals at the inn 40% and a spare trade tool 20% (while it has one), the rest on a better table. The plan's `comforts` became `wants`; shopping entries are marked `want`. Lenders keep their savings target and what's kept aside.
+### 10b: wants, built and taken out (D30, D32)
+- **Built, then reverted**: `HouseholdPlanner.plan_wants` in place of the comforts (the commit "Step 10b: wants in place of the comforts", reverted after D32). The savings target was 4 days of the household's food spending (grain as pottage, half bread for those who buy their food; ×2 for a Greedy head), with dues due in 8 days, dues owed and loans kept aside on top; once savings were met, tools went at 40%; above twice the target, on market days, clothes, meals at the inn, a spare trade tool and a better table.
 - **Found**:
-  - **Wants cost lives**: 223 of 288 alive, against 279 with the comforts (both with the tools fix). Seeds 5 and 8 collapse (15 and 7 alive) when the woodward's household starves and firewood runs out.
-  - **Neither part alone explains it**: 16 days of food as savings instead of 4 gave 228; keeping tools until 20% gave 242 (8 seeds each). With wants, households borrow more: 341 loans on 8 seeds, 3260f lent, 1452f overdue at the end, against 292, 2837f and 1236f with the comforts.
-  - **The tools fix**: found while tracing seed 4 (see "Fix: tools and coin left in someone's hands").
+  - **Wants cost lives**: 223 of 288 alive, against 279 with the comforts (both with the tools fix). Seeds 5 and 8 collapsed (15 and 7 alive) when the woodward's household starved and firewood ran out.
+  - **Neither part alone explains it**: 16 days of food as savings instead of 4 gave 228; keeping tools until 20% gave 242. With wants, households borrowed more: 341 loans on 8 seeds, 3260f lent, 1452f overdue at the end, against 292, 2837f and 1236f with the comforts. The households whose trades pay least spent their buffer and had nothing for a bad stretch.
+  - **The tools fix** was found while tracing it (below) and stays.
   - **Tests and Godot's user folder**: two test suites run at once (two checkouts) share the user folder and clash over `test_save`'s files; one at a time, all pass.
 - **Survey** (60 days, seeds 1–8, theft off; alive):
 
-| seed | comforts + fix | wants + fix (built) | wants, 16 days' savings | wants, tools at 20% |
+| seed | comforts + fix (kept) | wants + fix | wants, 16 days' savings | wants, tools at 20% |
 |---|---|---|---|---|
 | 1 | 34 | 29 | 32 | 31 |
 | 2 | 36 | 35 | 35 | 34 |
@@ -44,10 +44,8 @@ Where the build stands and what each finished part found. The newest is at the t
 | 8 | 36 | 7 | 20 | 21 |
 | all | 279 | 223 | 228 | 242 |
 
-- **Tests** (`test_planner.gd`, 2): the savings target is 4 days of food (half bread for those who buy food, pottage for farmers); a tool below 40% goes once savings are met, not without coin. `test_cart.gd` and `test_services.gd` read the plan's `wants`.
-
 ### Fix: tools and coin left in someone's hands
-- **Found in 10b**: on seed 4, Agnes Woodward collected the axe from its repair, but her job was cut short before she put it away. Tools are fetched from home, so Ralph, who could fell, never found it; Agnes can't fell (a log needs 40 kg of room, she has 38). Firewood stopped, the household starved on days 29–30 and firewood ran out for everyone.
+- **Found while building 10b**: on seed 4, Agnes Woodward collected the axe from its repair, but her job was cut short before she put it away. Tools are fetched from home, so Ralph, who could fell, never found it; Agnes can't fell (a log needs 40 kg of room, she has 38). Firewood stopped, the household starved on days 29–30 and firewood ran out for everyone.
 - **Built**: `HouseholdJobs.PutAway` (score 2, just above resting): someone with nothing else to do, in their own settlement by day, takes the household's tools and coin home (tools by stack, the rest by `stash`).
 - **Survey** (60 days, seeds 1–8, theft off, on 10a and D31): 279 of 288 alive (259 without it): 34, 36, 31, 36, 34, 36, 36, 36.
 - **Tests** (`test_ai.gd`, 1): an idle person with the woodward's axe and coin puts them away, and the woodward can fetch the axe from home.

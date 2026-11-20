@@ -37,8 +37,8 @@ class Eat extends JobGiver:
 			score = 80.0
 		elif ration == "normal" and ctx.is_mealtime() and hunger < AIContext.TOP_UP_BELOW:
 			score = 75.0
-		# A want on market day (GDD §C3): a meal at the inn, while the plan's budget allows.
-		if int(ctx.plan().get("wants", {}).get("inn_meals", 0)) > 0 and hunger < AIContext.TOP_UP_BELOW:
+		# A comfort on market day (GDD §33): a meal at the inn, while the plan's budget allows.
+		if int(ctx.plan().get("comforts", {}).get("inn_meals", 0)) > 0 and hunger < AIContext.TOP_UP_BELOW:
 			var treat := _eat_out(ctx, maxf(score, 76.0))
 			if not treat.is_empty():
 				return treat
