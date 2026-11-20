@@ -12,6 +12,11 @@ Each open question lists its options with the recommended one first. Values mark
   - **b**: a, and a bad name costs alms: the officers refuse alms to anyone Hostile (−40) or worse with the Barony. Harsher on repeat thieves' households.
   - **c**: a, and a report reaches the whole settlement (a stand-in for Phase 2's rumours): everyone in the thief's settlement thinks 15 worse of them.
   - **d**: the robbed learn only what they saw; who did it reaches them with Phase 2's rumours. Milder.
+- **D37. Brewing** (asked 2026-11-20, for 12b). The GDD has nothing on it yet, and the map grows only wheat, so ale is brewed from wheat malt. **Starting values** for any option, to tune: grain steeped and sprouted on a malting floor, then dried: 1 kg of grain gives 0.8 kg of malt in 4 days. Malt, water and firewood at a brewing vat: 1 kg of malt gives 1 gallon of ale after an hour's work and 2 days of fermenting. Ale keeps 4 days (no hops yet). It is a comfort, not food: households buy it with the comforts (the better table on market days), and the inn serves it. Counting it as food would turn 2 meals of pottage into half a meal of ale and make the shortages before the harvest worse. Options for who brews:
+  - **a (recommended)**: the farm households' alewives. Each farm brews from grain beyond its food until the harvest and its seed (what it would otherwise sell, at the floor price most of the year), with a malting floor and a vat at home. It sells ale at its door and on the board. This gives the farms, whose grain earns them almost nothing, a better use for it, and needs no new people.
+  - **b**: the inn brews its own. It buys grain, malts and brews in its yard, serves ale with its meals and sells it by the gallon. One brewer, simplest; the farms gain only through the inn's grain bids.
+  - **c**: a new brewing household (an alewife and her family, 3 people) in Hale Market with a brewhouse: a new trade, 36 people becoming 39.
+  - **d**: brewing waits until after the balance pass, since grain already runs short before the harvest, and 12b is textiles instead.
 
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).

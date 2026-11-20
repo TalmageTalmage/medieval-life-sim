@@ -3,16 +3,16 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-20)
-- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 12 the new chains (12a tanning and leatherwork done; then brewing, textiles, pottery), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test without the player. Then 1b. See PLAN.md.
+- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 12 the new chains (12a tanning and leatherwork and 12b0's fixes done; then brewing, textiles, pottery), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test without the player. Then 1b. See PLAN.md.
 - **Step 9** (theft and witnesses) is built; **NPC food theft is switched off** until the balance pass (D28: `WorldState.npc_theft`, the console's `theft on`, `--theft` for the sim and the survey).
 - **Step 10** is done: credit between neighbours (lenders need +10, D31); wants were built and taken out again (D32).
 - **Step 11** is done: the labour board (D33, kept on by D34): farm hands, the woodward's hands, haulers.
-- **Step 12a** is built: tanning and leatherwork (D35), with a fix for tools left with a hired hand. Survival fell, and no single change explains it: **D36 asks how to go on** (recommended: fix the two known causes of collapse first).
-- **Tests**: 320 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with loans; and 40 days on seed 4 with thefts.
-- **Balance** (60 days, seeds 1–16, the survey, theft off): 385 of 576 alive with the labour board (453 after 11b), 427 without (507). Runs swing widely between builds; on seeds 1–8 every 12a variant tried lands between 229 and 250.
-- **Left for the balance pass** (step 14): firewood running out when the woodward's household starves (its planner never counts it short of fuel, so it doesn't gather deadwood or buy firewood once its stock is gone); the inn's household starving with coin (seed 1, about day 22); town winter fuel (D22); the producers whose trades don't pay, who end at their 8d credit limit, overdue, while coin pools at the inn, the shop and the carter; the labour board's lean (D34); wants (D32); the leather chain's tuning (2–5 leather a seed, bark piling up unsold).
+- **Step 12a** is done: tanning and leatherwork (D35). **12b0** (D36 a) fixed the two known causes of collapse: the woodward's household plans its fuel like everyone else's, and the inn feeds its own people (a meal each kept back from guests; the starving with coin shop in the other settlement). It also fixed goods left in someone's hands (the woodward's grain). **Next: 12b, brewing, starting with D37.**
+- **Tests**: 324 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with loans; and 40 days on seed 4 with thefts.
+- **Balance** (60 days, seeds 1–16, the survey, theft off): 419 of 576 alive with the labour board (12a: 385; 11b: 453), 455 without (12a: 427; 11b: 507). The survey is still chaotic: single seeds swing by up to 20 between near-identical builds (12b0 before its last fix gave 429 and 478).
+- **Left for the balance pass** (step 14): the food supply (regional grain shortages before the harvest, when neither board has grain and the inn, the bakers and the town farms starve; the hamlet bakers' last flour, less than a baking, is counted as food but never baked); the inn's household still starving on a few seeds when the only food left, the hunter's venison, sits behind a shut counter (the hunter out hunting); town winter fuel (D22); the producers whose trades don't pay, who end at their 8d credit limit, overdue, while coin pools at the inn, the shop, the hunter and the carter; the woodward's household nearly broke with firewood at its floor price; the labour board's lean (D34); wants (D32); the leather chain's tuning (2–6 leather a seed, bark piling up unsold).
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans, hires (by task), the leather chain's output and coin in one report; `--theft` turns NPC theft on, `--credit-opinion=N` tries another lending threshold, `--no-labour` turns hiring off. Run it before and after any change that touches food, prices or work.
-- **Open**: D27 (reports; can wait for the balance pass) and D36 (how to go on after 12a).
+- **Open**: D27 (reports; can wait for the balance pass) and D37 (brewing).
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
@@ -24,6 +24,35 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 12b0: the woodward's fuel and the inn's food (D36)
+- **Built**:
+  - **The woodward's fuel** (`HouseholdPlanner.woodward_wood`): its household counts its fuel like everyone else's, with the firewood at its chopping block and its logs there (5 bundles each, while it has an axe) as well as at home. With none it rations, bids for firewood and gathers deadwood (`HouseholdJobs.Deadwood`, which skipped the woodward before).
+  - **The inn's own people first** (`Shops.meals_for_sale`, `Shops.inn_family`): a meal for each of its own people is kept back from guests, and the innkeeper cooks for them as well as for sale.
+  - **The other settlement's shops** (`HouseholdPlanner._shop_elsewhere`): food or fuel still wanted urgently, with no shop at home and the other board not known to have it within the bid, is bought at a shop in the other settlement (up to the bid × 1.25). Ready food none of those shops have is made up with another (the hunter's smoked venison, 500 g a meal) at the same price a meal. The trip's test is shared (`_trip_buys`), so the two never go for the same thing.
+  - **Goods left in hand go home** (`HouseholdJobs.PutAway`): the score-2 chore now takes home any of the household's goods someone carries, not only tools and coin.
+- **Found**:
+  - **The inn starved with coin in a town with no food for sale**: on seeds 1 and 10 neither board had grain for days before the harvest, and the town baker had no bread. The inn (2 days of food, like every buyer) sold its last pottage to hungry guests while the hamlet baker's counter had 7–13 loaves at a third of its bid (seed 1: 338f, seed 10: 600f). Its plan sent no one, since shopping looked only at its own town and a trip only at the other board, which had no bread.
+  - **The woodward's household dies late now** (days 37–57, during regional famines), not first. On seed 12 without labour it starved on day 54 with 10 kg of its grain in one member's hands after a carry failed: the plan counted it as food, the cook finds grain only at home. The put-away fix answers that.
+  - **What still kills**: of the first deaths listed (up to 6 a seed), the inn's fell from 34 to 13 (7 before the last fix); the manor's from 5 to 0. The rest are the town farms (27), the smiths (32) and the bakers (39), in regional grain shortages (grain at its 4.40–4.80 cap in town on the collapsed seeds). The hamlet bakers are among the first deaths on 11 runs of 32 (11b: 8; 12a: 6), as early as day 17 (seed 16 without labour: no grain on either board from day 12, and 2.5 kg of flour, less than a baking, counted as 5 meals but never baked).
+  - **A shut counter**: on seed 1 without labour the inn's member walked to the hunter's for venison, found the counter shut (the hunter out hunting), and the household starved on day 24.
+- **Survey** (60 days, seeds 1–16, theft off; alive with the labour board / without):
+
+| seed | with | without | seed | with | without |
+|---|---|---|---|---|---|
+| 1 | 16 | 26 | 9 | 25 | 36 |
+| 2 | 29 | 29 | 10 | 31 | 35 |
+| 3 | 21 | 28 | 11 | 5 | 25 |
+| 4 | 36 | 18 | 12 | 31 | 23 |
+| 5 | 31 | 36 | 13 | 32 | 18 |
+| 6 | 31 | 36 | 14 | 36 | 36 |
+| 7 | 36 | 36 | 15 | 10 | 31 |
+| 8 | 36 | 36 | 16 | 13 | 6 |
+| 1–8 | 236 | 245 | 9–16 | 183 | 210 |
+
+  - **In all**: 419 and 455 of 576 (12a: 385 and 427; 11b: 453 and 507). Before the put-away fix, 429 and 478. Single seeds moved by up to 20 between those two builds (seed 1 with labour 34 → 16; seed 16 without 13 → 6, seed 14 21 → 36), so the survey still can't judge a small change seed by seed; only the totals over 16 seeds mean much.
+  - **Leather**: 2–6 tanned a seed, 0–12 pairs of shoes, no packs; 200–500 kg of bark stripped.
+- **Tests** (4 new): `test_services.gd`: the inn keeps its family's meal. `test_planner.gd`: a starving household buys bread at the other settlement's baker when its board there has none; with no bread anywhere it buys the hunter's venison (500 g a meal, at the bread's price a meal); the woodward counts its block's logs and, with no wood at all, rations, bids for firewood and gathers deadwood. `test_ai.gd`'s put-away test also sends grain home.
 
 ### 12a: tanning and leatherwork (D35)
 - **Built**: content: bark (by weight, 0.5f a kg, lots of 10 kg; felling gives 2 kg after its 3 logs), leather (2 kg, 9f, lots of 2), the tanning pit (up to 4 loads), `tan_hide` (a hide, 2 kg of bark and a water; 30 minutes, then 6 days), `make_shoes` (1 leather, 2 pairs, 2 hours, knife) and `make_pack` (2 leather, 3 hours); hides are worth 4f (12f before: at 12f tanning wouldn't pay); shoes and packs are made now, not only starting stock. Map: a tanning pit in the hunter's yard, a workbench in the shop (on its home tile, so what's made goes straight to the stores). Planner: stock space for the woodward's bark (20 kg), the hunter's leather (6) and the shop's shoes (6) and packs (2); the hunter bids for the bark his hides need, the shop for the leather its shoes and packs need. The woodward's felling drops the bark at his block with the logs; the hunter loads the empty pit with up to 4 hides (`TradeJobs.Hunter._tan`) and brings the leather home; `TradeJobs.Leatherworker` (kind "leatherwork") makes shoes and packs at the shop. Counters sell bark (woodward) and leather (hunter); the carter carries leather.
