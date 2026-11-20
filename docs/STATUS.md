@@ -30,7 +30,7 @@ Where the build stands and what each finished part found. The newest is at the t
 - **Shown**: the inspector's "Hired today" (a person) and "Hands today" / "Working for others today" (a household); the sim's Labour line; the survey's hires and wages; `--no-labour` for both.
 - **Found**:
   - **Farm work is rarely short of hands**: a farm reaps its 200–300 tiles in about 2 days and threshes in 2–3 more, with nothing spoiling (seed 1). So hires come at harvest: 1–9 a seed in 60 days.
-  - **Wages**: 2–56f a seed in all; none left owed. With few workers offering, employers often pay their top (7–13f a day, against a day's food of about 1–2f).
+  - **Wages**: 2–56f a seed in all, none left owed; on average from under 1f to about 9f a hire, depending on how many offer (seed 8's two: 13f and 7f, against a day's food of about 1–2f).
   - **Survival is unclear**: seeds 1–8, 208 alive with the board against 279 without; seeds 9–16, 241 against 228 (449 against 507 of 576; 6 seeds collapse against 4). On seed 8 two hires by day 24 (a hamlet baker reaping for the hamlet farm) and the town collapses on day 40, which it doesn't without them; nobody kept another household's tools and no wage went unpaid. A run is that sensitive to who works when (D34).
 - **Survey** (60 days, theft off; alive, and with the board the hires and wages):
 
