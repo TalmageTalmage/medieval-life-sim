@@ -126,8 +126,8 @@ func _initialize() -> void:
 		print("Spoiled in all: %s" % ("nothing" if spoiled == "" else spoiled))
 		print("Crimes: %s" % _crimes_text(worlds[0]))
 		print("Credit: %s" % _credit_text(worlds[0]))
-		print("Labour: %d hires, %df paid in wages, %df owed for wages unpaid" % [int(worlds[0].stats.get("hires", 0)),
-			int(worlds[0].stats.get("wages_f", 0)), int(worlds[0].stats.get("wages_owed_f", 0))])
+		print("Labour: %d hires (%s), %df paid in wages, %df owed for wages unpaid" % [int(worlds[0].stats.get("hires", 0)),
+			_top(worlds[0].stats.get("hires_by_task", {}), 3), int(worlds[0].stats.get("wages_f", 0)), int(worlds[0].stats.get("wages_owed_f", 0))])
 		print("Deer: %s" % _deer_summary(worlds[0]))
 		print("Died: %s" % ("nobody" if deaths.is_empty() else "; ".join(deaths)))
 		var given := PackedStringArray()

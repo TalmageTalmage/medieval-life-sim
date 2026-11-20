@@ -3,15 +3,15 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-20)
-- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 11b hands for felling, splitting and hauling, 12 the new chains (tanning, brewing, textiles, pottery), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test without the player. Then 1b. See PLAN.md.
+- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 12 the new chains (12a tanning and leatherwork, then brewing, textiles, pottery), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test without the player. Then 1b. See PLAN.md.
 - **Step 9** (theft and witnesses) is built; **NPC food theft is switched off** until the balance pass (D28: `WorldState.npc_theft`, the console's `theft on`, `--theft` for the sim and the survey).
 - **Step 10** is done: credit between neighbours (lenders need +10, D31); wants were built and taken out again (D32).
-- **Step 11a** is built: the labour board and the farms' hands (D33). Its effect on survival is unclear (D34 asks whether to keep it on).
-- **Tests**: 313 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day (with 3 hires) and with --churn; 24 days with loans; and 40 days on seed 4 with thefts.
-- **Balance** (60 days, the survey, theft off): seeds 1–8, 208 of 288 alive with the labour board, 279 without; seeds 9–16, 241 against 228. Runs swing by ±30 between builds, so compare totals over 8 seeds or more.
-- **Left for the balance pass** (step 14): firewood running out when the woodward's household starves (its planner never counts it short of fuel, so it doesn't gather deadwood or buy firewood once its stock is gone); town winter fuel (D22); the producers whose trades don't pay (the woodward, the bakers, the town farmers, the smith), who end at their 8d credit limit, overdue, while coin pools at the inn, the shop and the carter; the inn's household starving with coin (seed 1, day 24); and wants in place of the comforts (D32).
-- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans, hires and coin in one report; `--theft` turns NPC theft on, `--credit-opinion=N` tries another lending threshold, `--no-labour` turns hiring off. Run it before and after any change that touches food, prices or work.
-- **Open**: D27 (reports; can wait for the balance pass) and D34 (keep hiring on).
+- **Step 11** is done: the labour board (D33, kept on by D34): farm hands (11a), the woodward's hands and haulers making trips to the other board (11b). Next: 12a, tanning and leatherwork (D35 asks how).
+- **Tests**: 315 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day (with 5 hires, 3 of them hauls) and with --churn; 24 days with loans; and 40 days on seed 4 with thefts.
+- **Balance** (60 days, seeds 1–16, the survey, theft off): 453 of 576 alive with the labour board, 507 without (11a's board: 449). Labour has leaned negative twice now (7 seeds collapse with it against 4); the balance pass judges it (D34). Runs swing by ±30 between builds, so compare totals over 8 seeds or more.
+- **Left for the balance pass** (step 14): firewood running out when the woodward's household starves (its planner never counts it short of fuel, so it doesn't gather deadwood or buy firewood once its stock is gone); town winter fuel (D22); the producers whose trades don't pay (the woodward, the bakers, the town farmers, the smith), who end at their 8d credit limit, overdue, while coin pools at the inn, the shop and the carter; the inn's household starving with coin (seed 1, day 24); the labour board's lean (D34); and wants in place of the comforts (D32).
+- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans, hires (by task) and coin in one report; `--theft` turns NPC theft on, `--credit-opinion=N` tries another lending threshold, `--no-labour` turns hiring off. Run it before and after any change that touches food, prices or work.
+- **Open**: D27 (reports; can wait for the balance pass) and D35 (tanning and leatherwork, for step 12a).
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
@@ -23,6 +23,27 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 11b: the woodward's hands and haulers (D34)
+- **Built** (`sim/labour.gd`): `Labour.requests` lists a household's tasks, each bidding within what's left of its spare coin: "farm" (11a), "fell" (the woodward with its firewood below half its target and a second axe: one hand, worth a day of firewood at a bundle every 20 minutes) and "haul" (a household with a trip to the other board planned: one hand makes it, worth what buying there saves on its own bid; `Labour.hired_for` keeps its own members from going too). The hire now copies every right the employer holds (the woodward's cutting licence). Hiring moved to the end of the dawn plan, after the trips are planned. `HiredWork` gives "fell" the woodward's job and "haul" the household's `Trip`. The `trade` action trades for the employer when marked `"for"` (bids, pay and collect follow-ups marked too; no shop buys), and `stash` puts away the employer's goods too. Hires are counted by task (`stats["hires_by_task"]`, the sim's Labour line, the survey).
+- **Found**:
+  - **Hauls are the most hires**: 11–22 hires a seed in 60 days, 4–12 of them hauls, 4–8 farm hands and up to 7 woodward's hands; 6–65f a seed in wages, none owed. A hauler carries what fits (8 of 10 bundles in the test); the rest waits on the other board for the household.
+  - **Labour still leans negative**: 453 of 576 alive with it against 507 without (seeds 1–8: 246 against 279; 9–16: 207 against 228), with 7 seeds collapsing against 4; 11a's board gave 449. Twice in the same direction, about one spread apart: for the balance pass (D34).
+- **Survey** (60 days, theft off; alive, and with the board the hires, by task, and wages):
+
+| seed | with | without | hires (haul/farm/fell) | wages | seed | with | without | hires (haul/farm/fell) | wages |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 31 | 34 | 15 (6/6/3) | 6 | 9 | 36 | 24 | 16 (12/4/0) | 51 |
+| 2 | 30 | 36 | 22 (8/7/7) | 65 | 10 | 34 | 36 | 14 (6/8/0) | 16 |
+| 3 | 29 | 31 | 11 (7/4/0) | 22 | 11 | 9 | 35 | 17 (12/5/0) | 20 |
+| 4 | 35 | 36 | 12 (5/7/0) | 22 | 12 | 36 | 36 | 15 (9/6/0) | 12 |
+| 5 | 36 | 34 | 13 (5/8/0) | 33 | 13 | 23 | 36 | 17 (10/7/0) | 8 |
+| 6 | 23 | 36 | 14 (6/8/0) | 22 | 14 | 36 | 27 | 11 (4/7/0) | 10 |
+| 7 | 26 | 36 | 12 (5/7/0) | 48 | 15 | 26 | 19 | 20 (12/7/1) | 45 |
+| 8 | 36 | 36 | 15 (9/6/0) | 29 | 16 | 7 | 15 | 13 (7/6/0) | 13 |
+| 1–8 | 246 | 279 | | | 9–16 | 207 | 228 | | |
+
+- **Tests** (`test_labour.gd`, 2 more): the woodward's hand fells under its licence (the logs the woodward's, no timber theft); a hand makes a town household's trip to the hamlet's board, buying with its coin, bringing home what fits (the rest waiting for it) while none of its own goes. `test_market.gd`'s trip test clears the day's hires so one of the household's own goes.
 
 ### 11a: the labour board and the farms' hands (D33)
 - **Built** (`sim/labour.gd`, GDD §34): at the dawn plan, after credit, `Labour.clear` settles yesterday's hires and clears each settlement's board. Employers (11a: farms) ask for up to 2 hands when today's sowing, reaping and threshing (6, 9 and 5 minutes a tile or sheaf) is more than their adults' 11-hour day, bidding up to a hand's day of grain within the coin they can spare. Workers (all but one adult of households short of coin or with nothing pressing; not the manor, the reeve, the carter, the inn or a household wanting hands) ask two meals' worth. One wage by §11's rule. A hire gives the worker the employer's rights for the day (handle its goods; use its stations and what it rents: day grants, revoked when it ends). `MarketJobs.HiredWork` (kind "hired") gives the worker the employer's trade job (`TradeJobs.Farmer` with the employer as household), its actions marked `"for"` the employer and with `"hire"`: what's made is the employer's (`JobSystem._finish_work`), takes and inputs are the employer's only, and a barn drop's lord's share is the employer's (`Obligations.lords_share`). The worker's own trade jobs wait (`AISystem.TRADE_KINDS`). `MarketJobs.Wages` (after 17:00, score 66): back to the employer's with its things, paid there (`wage` action); what it can't pay becomes a debt (`Credit.record_debt`). `WorldState.hires` is saved and hashed; the day's board in `stats["labour"]`.

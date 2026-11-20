@@ -839,8 +839,10 @@ func _stash(world: WorldState, p: Pawn, a: Dictionary) -> int:
 	if not world.near(p.tile, world.place_tile(place)):
 		return _fail(p, "not at " + place)
 	var to := world.place_inventory(place, true)
+	var employer := str(a.get("for", ""))  # a hand also puts away what's the employer's
 	for stack in p.inventory.stacks.duplicate():
-		if world.content.item(stack.item_id).slot != ItemDef.Slot.NONE or not world.ownership.belongs_to(p, stack.owner):
+		if world.content.item(stack.item_id).slot != ItemDef.Slot.NONE \
+				or not (world.ownership.belongs_to(p, stack.owner) or (employer != "" and stack.owner == employer)):
 			continue
 		p.inventory.remove_stack(stack)
 		to.add(stack)
@@ -857,6 +859,8 @@ func _trade(world: WorldState, p: Pawn, a: Dictionary) -> int:
 	if not market.has_board(settlement) or not world.near(p.tile, market.board_tile(world, settlement)):
 		return _fail(p, "not at the board")
 	var h: Household = world.households.get(p.household_id)
+	if a.has("for") and Ownership.kind_of(str(a["for"])) == "household":  # a hand trading for an employer
+		h = world.households.get(Ownership.id_of(str(a["for"])).to_int())
 	if h == null:
 		return _fail(p, "has no household to trade for")
 	var key := h.owner_key()
@@ -889,9 +893,10 @@ func _trade(world: WorldState, p: Pawn, a: Dictionary) -> int:
 			follow_up.append({"type": "pay", "deal": deal["id"]})
 			follow_up.append(JobScripts.go(world.place_tile(str(deal["place"]))))
 			follow_up.append({"type": "collect", "deal": deal["id"]})
-		# Not all of it on the board: try a shop here for the rest.
+		# Not all of it on the board: try a shop here for the rest (not for an employer: what a
+		# shop sells is the buyer's own).
 		var rest := int(order["qty"]) - bought
-		if rest > 0:
+		if rest > 0 and not a.has("for"):
 			for shop in Shops.sellers(world, settlement, item_id):
 				if shop != h and Shops.for_sale(world, shop, item_id, settlement) > 0:
 					follow_up.append(JobScripts.go(Shops.counter_tile(world, shop, settlement)))
@@ -907,6 +912,10 @@ func _trade(world: WorldState, p: Pawn, a: Dictionary) -> int:
 			var ask_id := market.post(world, settlement, "ask", key, str(o["item"]), int(o["qty"]), float(o["price"]), str(o["place"]))
 			market.match_item(world, settlement, str(item_id), ask_id)
 	for i in follow_up.size():
+		if a.has("for"):  # paying for and collecting what was bought for the employer
+			follow_up[i]["for"] = a["for"]
+			if a.has("hire"):
+				follow_up[i]["hire"] = a["hire"]
 		p.actions.insert(1 + i, follow_up[i])
 	return DONE
 

@@ -67,11 +67,11 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 - **Reports**: give honest results (tests, twin sim, the alive count, prices), in plain language.
 
 ## Status (2026-11-20)
-- **Phase 1a's steps 1–8 are done** (through 8: the dev tools). **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, content first. Next in 1c: 11b hands for felling, splitting and hauling, 12 the new chains (tanning, brewing, textiles, pottery), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test. Then 1b.
+- **Phase 1a's steps 1–8 are done** (through 8: the dev tools). **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, content first. Next in 1c: 12 the new chains (12a tanning and leatherwork, then brewing, textiles, pottery), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test. Then 1b.
 - **Step 9 is built** (9a NPC food theft, `sim/theft.gd`; 9b reports, `sim/law.gd`), but **NPC food theft is switched off** until the balance pass (`WorldState.npc_theft`; console `theft on`; `--theft` for the sim and survey).
 - **Step 10 is done**: credit between neighbours (`sim/credit.gd`; lenders need +10, D31). Wants were built and taken out (D32): Phase 1 keeps the comforts until the balance pass. The tools fix (`HouseholdJobs.PutAway`) stays.
-- **Step 11a is built**: the labour board and the farms' hands (`sim/labour.gd`, D33). Its effect on survival is unclear: **D34 asks whether to keep it on**. Next: 11b.
-- 313 tests pass (run one suite at a time: two at once clash over the test saves in Godot's user folder). Twin runs are clean (16 days: 36/36), also with --reload (with hires) and --churn --reload, 24 days with loans, and 40 days with thefts and reports.
-- **Balance**: 60-day runs, theft off: seeds 1–8, 208 of 288 alive with hiring, 279 without; seeds 9–16, 241 against 228. Firewood running out when the woodward's household starves, town winter fuel (D22), the producers whose trades don't pay, and wants (D32) wait for the balance pass (step 14). Details in `docs/STATUS.md`.
-- **Open decisions**: D27 (reports; can wait for the balance pass), D34 (keep hiring on), in `docs/DECISIONS.md`.
+- **Step 11 is done**: the labour board (`sim/labour.gd`, D33; kept on, D34): farm hands, the woodward's hands and haulers making trips to the other board. **Next: 12a, tanning and leatherwork** (D35 asks how).
+- 315 tests pass (run one suite at a time: two at once clash over the test saves in Godot's user folder). Twin runs are clean (16 days: 36/36), also with --reload (with hires) and --churn --reload, 24 days with loans, and 40 days with thefts and reports.
+- **Balance**: 60-day runs, seeds 1–16, theft off: 453 of 576 alive with the labour board, 507 without; it has leaned negative twice. Firewood running out when the woodward's household starves, town winter fuel (D22), the producers whose trades don't pay, the labour board's lean (D34) and wants (D32) wait for the balance pass (step 14). Details in `docs/STATUS.md`.
+- **Open decisions**: D27 (reports; can wait for the balance pass), D35 (tanning and leatherwork, for step 12a), in `docs/DECISIONS.md`.
 - **Before starting a part**, read its section of `docs/STATUS.md` and any open decision it touches.

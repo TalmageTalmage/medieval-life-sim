@@ -3,11 +3,15 @@ extends RefCounted
 ## Hired labour (GDD §34, D33): a day's work, posted and taken on the board at dawn like a good,
 ## cleared at one wage for the day in each settlement.
 ##
-## Employers (11a: the farms): a household whose pressing work today (sowing in spring,
-##   harvesting ripe wheat, threshing its sheaves) is more than its own adults can do in a work
-##   day asks for hands (at most 2), and bids up to what a hand's day of that work is worth in
-##   grain, within the coin it can spare (beyond its savings target, the dues it owes and its
-##   own bids).
+## Employers: a household with pressing work asks for hands and bids up to what a hand's day of
+##   it is worth, within the coin it can spare (beyond its savings target, the dues it owes, its
+##   own bids and its trip):
+##   - a farm whose sowing, reaping and threshing today is more than its adults can do in a work
+##     day: up to 2 hands, a day worth the grain it brings in;
+##   - the woodward with its firewood below half its target and an axe to spare: one hand, worth
+##     the firewood a day of felling and splitting makes;
+##   - a household that planned a trip to the other board: one hand makes it, worth what buying
+##     there saves on its own bid.
 ## Workers: adults of households short of coin (less than their savings target) or with little
 ##   work of their own (nothing pressing on their agenda), all but one of the household's
 ##   adults; not the lord's household, the reeve, the carter or the inn. They ask at least a
@@ -32,6 +36,11 @@ const HARVEST_MINUTES := 9.0
 const THRESH_MINUTES := 5.0
 const NOT_WORKERS := ["manor", "reeve", "carter", "inn"]
 const LITTLE_WORK_BELOW := 0.3
+## The woodward hires when its firewood is this far behind its target (the agenda's priority).
+const FIREWOOD_BEHIND := 0.5
+## Minutes of a hand's work a bundle of firewood: a log felled (45) and split (20) into 4, walking
+## included.
+const FIREWOOD_MINUTES := 20.0
 ## Whether anyone hires at all (the survey's and the sim's --no-labour turn it off to compare).
 static var enabled := true
 
@@ -52,10 +61,50 @@ static func at_work(world: WorldState, p: Pawn) -> bool:
 	return not hire.is_empty() and not bool(hire["paid"]) and world.clock.hour_of_day() < PAY_HOUR
 
 
-## What the household asks for (11a: a farm's pressing work): {"task", "hands", "max_wage_f",
-## "value_f"} or {} if it needs nobody.
+## What the household asks for today, one entry a task: [{"task", "hands", "max_wage_f", "value_f"}].
+## Tasks: "farm" (sowing, reaping, threshing), "fell" (the woodward's firewood), "haul" (making
+## the household's trip to the other board for it). Each bids within the coin the household can
+## spare, what the tasks before it bid taken off.
+static func requests(world: WorldState, h: Household) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if h.plan.is_empty() or not h.plan.has("coin"):
+		return out
+	var spare := _spare_f(world, h)
+	for wanted: Dictionary in [_farm_request(world, h), _woodward_request(world, h), _haul_request(world, h)]:
+		if wanted.is_empty():
+			continue
+		var hands := int(wanted["hands"])
+		var max_wage := floori(minf(float(wanted["value_f"]), spare / hands))
+		if max_wage < 1:
+			continue
+		wanted["max_wage_f"] = max_wage
+		spare -= max_wage * hands
+		out.append(wanted)
+	return out
+
+
+## The first of the household's requests ({} if none).
 static func request(world: WorldState, h: Household) -> Dictionary:
-	if h.role != "farmer" or h.plan.is_empty() or not h.plan.has("coin"):
+	var all := requests(world, h)
+	return all[0] if not all.is_empty() else {}
+
+
+## Coin the household can spare for wages: its free coin beyond its savings target, the dues
+## it owes, its own bids and the coin its planned trip takes.
+static func _spare_f(world: WorldState, h: Household) -> float:
+	var spare := float(world.market.free_coin(world, h.owner_key())) - float(h.plan["coin"]["savings_target"])
+	for o: Dictionary in h.plan["orders"]["buy"]:
+		spare -= int(o["qty"]) * float(o["price"])
+	for due: Dictionary in h.plan.get("owed", []):
+		spare -= int(due["amount_f"])
+	for b: Dictionary in (h.plan.get("trip", {}) as Dictionary).get("buy", []):
+		spare -= int(b["qty"]) * float(b["price"])
+	return spare
+
+
+## A farm's sowing, reaping and threshing today beyond what its adults can do.
+static func _farm_request(world: WorldState, h: Household) -> Dictionary:
+	if h.role != "farmer":
 		return {}
 	var key := h.owner_key()
 	var minutes := 0.0
@@ -72,19 +121,56 @@ static func request(world: WorldState, h: Household) -> Dictionary:
 	if minutes <= own:
 		return {}
 	var per_hand := DAY_HOURS * 60.0
-	var hands := mini(ceili((minutes - own) / per_hand), MAX_HANDS)
 	# A hand's day, worth what the grain it brings in fetches: a kilo a tile reaped or a sheaf
 	# threshed (sowing: the harvest the seed will give).
-	var value := per_hand / HARVEST_MINUTES * world.price_of("grain", h.settlement) * 1000.0
-	var spare := float(world.market.free_coin(world, key)) - float(h.plan["coin"]["savings_target"])
-	for o: Dictionary in h.plan["orders"]["buy"]:
-		spare -= int(o["qty"]) * float(o["price"])
-	for due: Dictionary in h.plan.get("owed", []):
-		spare -= int(due["amount_f"])
-	var max_wage := floori(minf(value, spare / hands))
-	if max_wage < 1:
+	return {"task": "farm", "hands": mini(ceili((minutes - own) / per_hand), MAX_HANDS),
+		"value_f": per_hand / HARVEST_MINUTES * world.price_of("grain", h.settlement) * 1000.0}
+
+
+## The woodward short of firewood (below half its target) with an axe to spare for a hand: one
+## hand, worth the firewood a day of felling and splitting makes.
+static func _woodward_request(world: WorldState, h: Household) -> Dictionary:
+	if h.role != "woodward":
 		return {}
-	return {"task": "farm", "hands": hands, "max_wage_f": max_wage, "value_f": value}
+	var behind := 0.0
+	for entry: Dictionary in h.plan.get("agenda", []):
+		if entry["task"] == "make" and entry.get("item", "") == "firewood":
+			behind = float(entry["priority"])
+	if behind < FIREWOOD_BEHIND:
+		return {}
+	var axes := 0
+	for inv in HouseholdPlanner._household_inventories(world, h):
+		for stack in inv.stacks:
+			if stack.item_id == "axe" and stack.durability > 0 and stack.owner == h.owner_key():
+				axes += 1
+	if axes < 2:
+		return {}
+	return {"task": "fell", "hands": 1, "value_f": DAY_HOURS * 60.0 / FIREWOOD_MINUTES * world.price_of("firewood", h.settlement)}
+
+
+## A trip to the other board planned (HouseholdPlanner.plan_trip): a hand makes it, so none of
+## its own loses the day. Worth what buying there saves on its own bid.
+static func _haul_request(world: WorldState, h: Household) -> Dictionary:
+	var trip: Dictionary = h.plan.get("trip", {})
+	if trip.is_empty() or bool(trip.get("done", false)):
+		return {}
+	var saves := 0.0
+	for b: Dictionary in trip["buy"]:
+		var there := world.market.known_price(h, str(trip["to"]), str(b["item"]))
+		saves += int(b["qty"]) * maxf(float(b["price"]) - there, 0.0)
+	if saves <= 0.0:
+		return {}
+	return {"task": "haul", "hands": 1, "value_f": saves}
+
+
+## The worker hired today by a household for a task (0 if none).
+static func hired_for(world: WorldState, h: Household, task: String) -> int:
+	var day := world.clock.day_index()
+	for hire_id in world.hires:
+		var hire: Dictionary = world.hires[hire_id]
+		if int(hire["employer"]) == h.id and int(hire["day"]) == day and str(hire["task"]) == task:
+			return int(hire["worker"])
+	return 0
 
 
 ## Who of the household would work for others today, and for how little: [{"pawn", "ask_f"}].
@@ -92,7 +178,7 @@ static func offers(world: WorldState, h: Household) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if NOT_WORKERS.has(h.role) or h.plan.is_empty() or not h.plan.has("coin"):
 		return out
-	if not request(world, h).is_empty():
+	if not requests(world, h).is_empty():
 		return out  # it needs hands itself
 	var short := float(world.market.free_coin(world, h.owner_key())) < float(h.plan["coin"]["savings_target"])
 	var busiest := 0.0
@@ -147,9 +233,10 @@ static func clear(world: WorldState) -> void:
 	for household_id in ids:
 		var h: Household = world.households[household_id]
 		var board: Dictionary = by_settlement.get(h.settlement, {"bids": [], "asks": []})
-		var req := request(world, h)
-		if not req.is_empty():
-			h.plan["labour"] = req
+		var wanted := requests(world, h)
+		if not wanted.is_empty():
+			h.plan["labour"] = wanted
+		for req: Dictionary in wanted:
 			for i in int(req["hands"]):
 				(board["bids"] as Array).append({"household": h.id, "price": int(req["max_wage_f"]), "task": req["task"]})
 		for offer in offers(world, h):
@@ -197,8 +284,8 @@ static func _hire(world: WorldState, employer: Household, worker: Pawn, task: St
 	var grantee := Ownership.person(worker.id)
 	var grants: Array[int] = [own.grant(Ownership.RightKind.ENTRUSTED, Ownership.RIGHT_HANDLE,
 		Ownership.goods_of(employer.owner_key()), grantee, employer.owner_key(), day, day)]
-	# The employer's own stations, and what it may use (the barn it rents), the worker may use
-	# for it today.
+	# The employer's own stations, and every right it holds (the barn it rents, the woodward's
+	# cutting licence), the worker has for it today.
 	for s: Station in _stations_of(world, employer):
 		grants.append(own.grant(Ownership.RightKind.LENT, Ownership.RIGHT_USE, s.subject(), grantee,
 			employer.owner_key(), day, day))
@@ -206,14 +293,17 @@ static func _hire(world: WorldState, employer: Household, worker: Pawn, task: St
 	grant_ids.sort()
 	for grant_id in grant_ids:
 		var g: Dictionary = own.grants[grant_id]
-		if str(g["grantee"]) == employer.owner_key() and str(g["right"]) == Ownership.RIGHT_USE:
-			grants.append(own.grant(Ownership.RightKind.LENT, Ownership.RIGHT_USE, str(g["subject"]), grantee,
+		if str(g["grantee"]) == employer.owner_key():
+			grants.append(own.grant(Ownership.RightKind.LENT, str(g["right"]), str(g["subject"]), grantee,
 				employer.owner_key(), day, day))
 	var hire := {"id": world.ids.next("hire"), "day": day, "settlement": employer.settlement, "employer": employer.id,
 		"worker": worker.id, "task": task, "wage_f": wage, "worked": false, "paid": false, "grants": grants}
 	world.hires[int(hire["id"])] = hire
-	world.record_event({"type": "hire", "hire": hire["id"], "employer": employer.id, "worker": worker.id, "wage_f": wage})
+	world.record_event({"type": "hire", "hire": hire["id"], "employer": employer.id, "worker": worker.id, "wage_f": wage, "task": task})
 	world.stats["hires"] = int(world.stats.get("hires", 0)) + 1
+	var by_task: Dictionary = world.stats.get("hires_by_task", {})
+	by_task[task] = int(by_task.get(task, 0)) + 1
+	world.stats["hires_by_task"] = by_task
 
 
 static func _stations_of(world: WorldState, h: Household) -> Array[Station]:

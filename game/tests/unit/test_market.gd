@@ -206,6 +206,7 @@ func test_an_urgent_need_sends_someone_to_the_other_board() -> void:
 	var trip: Dictionary = smith.plan.get("trip", {})
 	assert_false(trip.is_empty(), "the town board has no firewood: go to the hamlet's")
 	assert_eq(trip.get("to", ""), "hamlet")
+	w.hires.clear()  # one of its own goes (a hand making the trip: test_labour.gd)
 	var edmund: Pawn = people["smith"][0]
 	edmund.ai_enabled = false
 	JobSystem.abort(w, edmund)

@@ -126,6 +126,7 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 		"alms": int(world.stats.get("alms", 0)), "reported": _reported_thefts(world),
 		"loans": world.loans.size(), "lent_f": int(world.stats.get("lent_f", 0)), "repaid_f": int(world.stats.get("repaid_f", 0)),
 		"overdue_f": _overdue_f(world), "hires": int(world.stats.get("hires", 0)), "wages_f": int(world.stats.get("wages_f", 0)),
+		"hires_by_task": world.stats.get("hires_by_task", {}),
 		"wages_owed_f": int(world.stats.get("wages_owed_f", 0)),
 		"seconds": (Time.get_ticks_usec() - t0) / 1000000.0}
 
@@ -158,7 +159,7 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 	print("  spoiled: " + ("nothing" if str(r["spoiled"]) == "" else str(r["spoiled"])))
 	print("  alms given %d times; food thefts %d (%d seen, %d reported)" % [r["alms"], r["thefts"], r["thefts_seen"], r["reported"]])
 	print("  credit: %d loans, %df lent, %df repaid, %df overdue at the end" % [r["loans"], r["lent_f"], r["repaid_f"], r["overdue_f"]])
-	print("  labour: %d hires, %df paid in wages, %df owed unpaid" % [r["hires"], r["wages_f"], r["wages_owed_f"]])
+	print("  labour: %d hires %s, %df paid in wages, %df owed unpaid" % [r["hires"], str(r["hires_by_task"]), r["wages_f"], r["wages_owed_f"]])
 	var coin_parts := PackedStringArray()
 	var coin: Array = r["coin"]
 	for i in mini(5, coin.size()):

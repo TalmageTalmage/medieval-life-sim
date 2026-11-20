@@ -69,6 +69,9 @@ class Trip extends JobGiver:
 		var trip: Dictionary = ctx.plan().get("trip", {})
 		if trip.is_empty() or trip.get("done", false) or not ctx.is_adult() or not ctx.has_home():
 			return {}
+		var hauler := Labour.hired_for(ctx.world, ctx.household, "haul")
+		if hauler != 0 and hauler != ctx.pawn.id:
+			return {}  # a hand makes it for them
 		if not ctx.is_daytime() or ctx.hour >= LAST_START or not ctx.is_free("trip:%d" % ctx.household.id):
 			return {}
 		var market := ctx.world.market
@@ -498,7 +501,7 @@ class Repay extends JobGiver:
 ## marked for the employer (what's made is the employer's) and with the hire (the day counts as
 ## worked). Nothing to do for the employer just now: nothing here (the worker's own trade waits).
 class HiredWork extends JobGiver:
-	var _trades := {"farmer": TradeJobs.Farmer.new()}
+	var _tasks := {"farm": TradeJobs.Farmer.new(), "fell": TradeJobs.Woodward.new(), "haul": Trip.new()}
 
 	func kind() -> String:
 		return "hired"
@@ -508,11 +511,11 @@ class HiredWork extends JobGiver:
 			return {}
 		var hire := Labour.hire_of(ctx.world, ctx.pawn)
 		var employer: Household = ctx.world.households.get(int(hire["employer"]))
-		if employer == null or not _trades.has(employer.role):
+		if employer == null or not _tasks.has(str(hire["task"])):
 			return {}
 		var for_employer := AIContext.new(ctx.world, ctx.pawn, ctx.tick, ctx.claims, ctx.claimed_sites)
 		for_employer.household = employer
-		var work: Dictionary = (_trades[employer.role] as JobGiver).offer(for_employer)
+		var work: Dictionary = (_tasks[str(hire["task"])] as JobGiver).offer(for_employer)
 		if work.is_empty():
 			return {}
 		for a: Dictionary in work["actions"]:

@@ -218,3 +218,90 @@ func test_yesterdays_hires_are_settled_at_dawn() -> void:
 	HouseholdPlanner.plan_all(w)
 	assert_false(w.hires.has(int(hire["id"])), "yesterday's hire is done with")
 	check(Credit.owed_f(w, farm) - owed_before >= int(hire["wage_f"]), "and the wage owed")
+
+
+## 11b: the woodward, short of firewood with a second axe, hires a hand, who fells and splits
+## under the woodward's licence: the logs are the woodward's, and it isn't timber theft.
+func test_the_woodwards_hand_fells_under_its_licence() -> void:
+	_village()
+	var wood: Household = h["woodward"]
+	var key := wood.owner_key()
+	for inv: Inventory in HouseholdPlanner._household_inventories(w, wood):
+		for stack: ItemStack in inv.stacks.duplicate():
+			if stack.item_id in ["firewood", "log"]:
+				w.destroy_items(inv, stack, stack.quantity, "test")
+	for s in w.stations_of("chopping_block"):
+		for stack: ItemStack in s.pile.stacks.duplicate():
+			if stack.owner == key:
+				w.destroy_items(s.pile, stack, stack.quantity, "test")
+	w.create_items(wood.stores, "axe", 1, key, "test")  # an axe to spare
+	w.create_items(wood.stores, "coin", 200, key, "test")
+	_strip_coin(h["h_baker"])
+	for k in ["hunter"]:
+		w.create_items((h[k] as Household).stores, "coin", 500, (h[k] as Household).owner_key(), "test")
+	w.clock.tick = 5 * SimClock.TICKS_PER_HOUR
+	HouseholdPlanner.plan_all(w)
+	var hire: Dictionary = {}
+	for x: Dictionary in w.hires.values():
+		if int(x["employer"]) == wood.id:
+			hire = x
+	assert_false(hire.is_empty(), "the woodward takes on a hand")
+	assert_eq(str(hire["task"]), "fell")
+	var worker: Pawn = w.people[int(hire["worker"])]
+	assert_true(w.ownership.holds_right(w, worker, "cutting_licence", "lords_forest", w.clock.day_index()),
+		"the woodward's licence, for the day")
+	w.clock.tick = 7 * SimClock.TICKS_PER_HOUR
+	var offer := MarketJobs.HiredWork.new().offer(AIContext.new(w, worker, w.clock.tick, {}, {}))
+	assert_false(offer.is_empty(), "the woodward's work")
+	assert_eq(_run(worker, offer["actions"], 6000), "")
+	var logs := 0
+	for s in w.stations_of("chopping_block"):
+		logs += s.pile.count("log", key)
+	logs += worker.inventory.count("log", key)
+	check(logs > 0 or wood.stores.count("firewood", key) > 0, "logs or firewood, the woodward's: %d logs" % logs)
+	for e in w.events:
+		assert_ne(str(e.get("type", "")), "crime", "felling for the woodward isn't timber theft")
+	assert_eq(w.ledger_problems.size(), 0)
+
+
+## 11b: a town household that planned a trip to the hamlet's board takes on a hand to make it.
+## The hand buys there with the household's coin, and what they bring home is the household's.
+func test_a_hand_makes_the_trip_for_the_household() -> void:
+	_village()
+	var smith: Household = h["smith"]
+	var wood: Household = h["woodward"]
+	var key := smith.owner_key()
+	w.create_items(smith.stores, "coin", 300, key, "test")
+	_strip_coin(h["shop"])  # the hand comes from the shop
+	w.clock.tick = 5 * SimClock.TICKS_PER_HOUR
+	HouseholdPlanner.plan_all(w)
+	for hire_id in w.hires.keys():
+		w.hires.erase(hire_id)
+	var day := w.clock.day_index()
+	smith.known_boards["hamlet"] = {"day": day, "offered": {"firewood": true}}
+	var there := w.market.ref_price("hamlet", "firewood")
+	w.market.post(w, "hamlet", "ask", wood.owner_key(), "firewood", 10, there, "home:%d" % wood.id)
+	smith.plan["trip"] = {"to": "hamlet", "buy": [{"item": "firewood", "qty": 10, "price": there * 3.0, "urgency": 0.8}], "done": false}
+	Labour.clear(w)
+	var hire: Dictionary = {}
+	for x: Dictionary in w.hires.values():
+		if int(x["employer"]) == smith.id:
+			hire = x
+	assert_false(hire.is_empty(), "the smith takes on a hand for the trip")
+	assert_eq(str(hire["task"]), "haul")
+	var worker: Pawn = w.people[int(hire["worker"])]
+	assert_eq(worker.household_id, (h["shop"] as Household).id)
+	var smiths: Pawn = people["smith"][0]
+	var MarketJobsTrip := MarketJobs.Trip.new()
+	assert_true(MarketJobsTrip.offer(AIContext.new(w, smiths, w.clock.tick, {}, {})).is_empty(), "none of the smith's own goes")
+	w.clock.tick = 7 * SimClock.TICKS_PER_HOUR
+	var offer := MarketJobs.HiredWork.new().offer(AIContext.new(w, worker, w.clock.tick, {}, {}))
+	assert_false(offer.is_empty(), "the trip, for the smith")
+	var before := smith.stores.count("firewood", key)
+	assert_eq(_run(worker, offer["actions"], 12000), "")
+	var brought := smith.stores.count("firewood", key) - before
+	check(brought > 0, "firewood at the smith's, the smith's: %d" % brought)
+	assert_eq(brought + int(w.market.incoming(key).get("firewood", 0)), 10, "what didn't fit waits for the smith to fetch")
+	assert_eq(worker.inventory.count("firewood"), 0)
+	assert_true(bool(smith.plan["trip"]["done"]))
+	assert_eq(w.ledger_problems.size(), 0)

@@ -104,7 +104,6 @@ static func plan_all(world: WorldState) -> void:
 			h.known_boards[h.settlement] = {"day": day, "offered": null}
 		h.plan = plan_household(world, h)
 	Credit.arrange(world)  # those short of coin borrow, then plan their bids again
-	Labour.clear(world)  # the day's hires
 	for household_id in household_ids:
 		post_orders(world, world.households[household_id])
 	_lord_orders(world)
@@ -115,6 +114,7 @@ static func plan_all(world: WorldState) -> void:
 		plan_shopping(world, h)
 		plan_trip(world, h)
 		plan_comforts(world, h)
+	Labour.clear(world)  # the day's hires, the trips planned too
 
 
 ## The steward gives the lord's household its keep each dawn from the lord's coin at the
