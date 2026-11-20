@@ -9,6 +9,6 @@ display_name = "Hide"
 description = "A deer hide. No one can tan it until Phase 8, so it has no buyer yet."
 category = 0
 piece_mass_kg = 4.0
-base_value_f = 12.0
+base_value_f = 4.0
 spoil_hours = 192.0
 mood_tags = PackedStringArray()

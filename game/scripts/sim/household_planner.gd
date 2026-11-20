@@ -50,10 +50,11 @@ const RAW_MEAT_MEALS_PER_KG := 2.0
 ## Most of each good a trade keeps for sale (its stock space), in base units. Half of
 ## it is the guess at demand before the boards have any history.
 const STOCK_SPACE := {
-	"woodward": {"firewood": 400, "plank": 20, "charcoal": 30, "arrow": 16},
+	"woodward": {"firewood": 400, "plank": 20, "charcoal": 30, "arrow": 16, "bark": 20000},
 	"baker": {"bread": 24},
-	"hunter": {"venison_smoked": 10000},
+	"hunter": {"venison_smoked": 10000, "leather": 6},
 	"smith": {"axe": 2, "sickle": 2, "knife": 4},
+	"shop": {"shoes": 6, "pack": 2},
 }
 ## A trade stocks up to its stock space while it has seen bids in the last DEMAND_DAYS days.
 const DEMAND_DAYS := 3
@@ -70,7 +71,9 @@ const TRIP_GOODS := ["grain", "bread", "firewood"]
 ## The recipe that makes each good for sale.
 const MADE_BY := {"firewood": "split_firewood", "plank": "saw_planks", "charcoal": "burn_charcoal",
 	"bread": "bake_bread", "venison_smoked": "smoke_venison", "axe": "forge_axe", "sickle": "forge_sickle", "arrow": "make_arrows",
-	"knife": "forge_knives"}
+	"knife": "forge_knives", "bark": "fell_tree", "leather": "tan_hide", "shoes": "make_shoes", "pack": "make_pack"}
+## Bark a hide takes in the tanning pit (tan_hide), and leather a pair of shoes and a pack take.
+const BARK_PER_HIDE_G := 2000
 const READY_FOOD := ["pottage", "venison_roast", "bread", "venison_smoked", "venison_salted"]
 ## The hunter hunts while the herd is above this (GDD §31).
 const HUNT_ABOVE := 10
@@ -1119,6 +1122,15 @@ static func _trade_inputs(world: WorldState, h: Household, plan: Dictionary) -> 
 			out["plank"] = planks_needed - trade_stock(world, h, "plank")
 		"carter":
 			out["straw"] = CarterTrade.MULE_STRAW_KEPT - h.stores.count("straw", key)
+		"hunter":
+			# Bark for the hides it has to tan (GDD §30, D35), while tanning pays.
+			if targets.has("leather"):
+				out["bark"] = trade_stock(world, h, "hide") * BARK_PER_HIDE_G - trade_stock(world, h, "bark")
+		"shop":
+			# Leather for the shoes (a hide's leather makes two pairs) and packs (two) it's short of.
+			var shoes := maxi(int(targets.get("shoes", 0)) - trade_stock(world, h, "shoes"), 0)
+			var packs := maxi(int(targets.get("pack", 0)) - trade_stock(world, h, "pack"), 0)
+			out["leather"] = ceili(shoes / 2.0) + packs * 2 - trade_stock(world, h, "leather")
 		"inn":
 			var for_sale_g := INN_MEALS_FOR_SALE * 1000 / int(GRAIN_MEALS_PER_KG) * BUYER_FOOD_DAYS
 			var food_g := ceili(float(plan["food"]["need_meals"]) / GRAIN_MEALS_PER_KG) * 1000

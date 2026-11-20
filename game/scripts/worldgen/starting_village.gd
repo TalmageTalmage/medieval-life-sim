@@ -74,6 +74,7 @@ static func build(world: WorldState) -> Dictionary:
 	_station(world, "butchering_block", hunt + Vector2i(7, 5), hunter.owner_key(), hunter.id)
 	# The hunter lives 200 tiles from the hamlet's well, so he has his own.
 	_station(world, "well", hunt + Vector2i(4, 5), hunter.owner_key(), hunter.id)
+	_station(world, "tanning_pit", hunt + Vector2i(9, 5), hunter.owner_key(), hunter.id)  # D35
 	# Hale Market: the square, the commons, the lord's barn and bakehouse, the smithy.
 	var square := _station(world, "market_square", Vector2i(500, 110), Ownership.commons(TOWN))
 	world.market.add_board(world, TOWN, square.id)
@@ -89,6 +90,12 @@ static func build(world: WorldState) -> Dictionary:
 	var town_barn: Station = _workplace(world, "barn", Vector2i(482, 94), true, "south", lord, 0, ["barn"])[0]
 	var town_bake := _workplace(world, "bakehouse", Vector2i(488, 122), true, "north", lord, 0, ["oven", "quern"])
 	var forge: Station = _workplace(world, "smithy", Vector2i(518, 94), false, "south", smith.owner_key(), smith.id, ["forge"])[0]
+	# The shop's workbench, for its leatherwork (D35): in the shop, where there's room.
+	var shop_home: Household = h["shop"]
+	for tile in _spots(world.building_at(shop_home.home_tile)):
+		if world.station_at(tile) == null:
+			_station(world, "workbench", tile, shop_home.owner_key(), shop_home.id)
+			break
 
 	# Rights and licences (GDD §9.5, §25).
 	var own := world.ownership

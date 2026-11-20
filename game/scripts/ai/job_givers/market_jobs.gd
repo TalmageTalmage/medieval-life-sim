@@ -527,19 +527,24 @@ class HiredWork extends JobGiver:
 
 
 ## Paid for a hired day (Labour.pay): after 17:00 the worker brings the employer's things back to
-## its home and is paid there, then goes home. Not for a day not started.
+## its home and is paid there, then goes home. A day never started isn't paid, but anything of
+## the employer's in hand still goes back (HouseholdJobs.ReturnGoods too, after the day).
 class Wages extends JobGiver:
 	func kind() -> String:
 		return "wages"
 
 	func offer(ctx: AIContext) -> Dictionary:
 		var hire := Labour.hire_of(ctx.world, ctx.pawn)
-		if hire.is_empty() or bool(hire["paid"]) or not bool(hire["worked"]) or ctx.hour < Labour.PAY_HOUR \
-				or not ctx.has_home():
+		if hire.is_empty() or bool(hire["paid"]) or ctx.hour < Labour.PAY_HOUR or not ctx.has_home():
 			return {}
 		var employer: Household = ctx.world.households.get(int(hire["employer"]))
 		if employer == null:
 			return {}
+		var holding := false
+		for stack in ctx.pawn.inventory.stacks:
+			holding = holding or stack.owner == employer.owner_key()
+		if not bool(hire["worked"]) and not holding:
+			return {}  # a day never started: nothing to be paid for or to bring back
 		var place := "home:%d" % employer.id
 		var actions: Array = [JobScripts.go(employer.home_tile)]
 		for stack in ctx.pawn.inventory.stacks:

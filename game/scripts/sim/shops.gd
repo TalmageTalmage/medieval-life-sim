@@ -18,9 +18,9 @@ const STAFF_RANGE := 10
 const MEAL_PRICE_F := 2
 ## What each trade sells at its counter.
 const GOODS := {
-	"woodward": ["firewood", "plank", "charcoal", "arrow", "quarterstaff", "club", "flail"],
+	"woodward": ["firewood", "plank", "charcoal", "arrow", "quarterstaff", "club", "flail", "bark"],
 	"baker": ["bread", "flour"],
-	"hunter": ["venison_smoked", "venison_salted"],
+	"hunter": ["venison_smoked", "venison_salted", "leather"],
 	"smith": ["axe", "sickle", "knife"],
 	"shop": ["salt", "linen_strips", "tunic", "hood", "cloak", "shoes", "pack"],
 }

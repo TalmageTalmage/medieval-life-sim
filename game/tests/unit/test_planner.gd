@@ -60,7 +60,7 @@ func test_a_specialists_first_plan() -> void:
 	assert_true(buys_firewood)
 	var woodward: Household = built[1]["woodward"]
 	# Before the boards have history: its own 4 days of fuel plus half its stock space.
-	assert_eq(woodward.plan["targets"], {"firewood": 10 + 200, "plank": 10, "charcoal": 15, "arrow": 8})
+	assert_eq(woodward.plan["targets"], {"firewood": 10 + 200, "plank": 10, "charcoal": 15, "arrow": 8, "bark": 10000})
 	assert_eq(float(woodward.plan["fuel"]["urgency"]), 0.0, "the woodward has wood")
 
 

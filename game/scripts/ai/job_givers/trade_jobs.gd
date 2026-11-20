@@ -71,11 +71,14 @@ class Woodward extends JobGiver:
 				var pile := "station:%d" % block.id
 				actions.append(JobScripts.go(block.tile))
 				actions.append(JobScripts.drop(pile, "log"))
+				actions.append(_optional(JobScripts.drop(pile, "bark")))  # the bark stripped from it (D35)
 				for i in 2:
 					actions.append(JobScripts.go(tree))
 					actions.append(JobScripts.take(WorldState.ground_ref(tree), "log", 1))
+					actions.append(_optional(JobScripts.take(WorldState.ground_ref(tree), "bark", 2000)))
 					actions.append(JobScripts.go(block.tile))
 					actions.append(JobScripts.drop(pile, "log"))
+					actions.append(_optional(JobScripts.drop(pile, "bark")))
 				return job(55.0, "ww:%d:fell" % hid, actions)
 		var firewood := HouseholdPlanner.trade_stock(ctx.world, ctx.household, "firewood")
 		if logs >= 1 and axe != null and firewood < ctx.target("firewood", FIREWOOD_TARGET) and ctx.is_free("ww:%d:split" % hid):
@@ -116,6 +119,10 @@ class Woodward extends JobGiver:
 			actions.append({"type": "work", "recipe": "burn_charcoal", "station": clamp.id})
 			return job(ctx.boosted(50.0, "make", "charcoal"), "ww:%d:charcoal" % hid, actions)
 		return {}
+
+	static func _optional(a: Dictionary) -> Dictionary:
+		a["optional"] = true
+		return a
 
 	static func _nearest_free_tree(ctx: AIContext, from: Vector2i) -> Vector2i:
 		var best := Vector2i(-1, -1)
@@ -422,6 +429,18 @@ class Hunter extends JobGiver:
 			var n := mini(smokehouse.pile.count("venison_smoked", key), floori(ctx.room_kg() * 1000.0))
 			if n > 0:
 				return job(57.0, "hunter:%d:smoked" % hid, haul_home(ctx, smokehouse, "venison_smoked", n))
+		# Leather out of the tanning pit: home, to sell (D35).
+		var pit := ctx.home_station("tanning_pit")
+		if pit != null and pit.batch.is_empty() and pit.pile.count("leather", key) > 0 and ctx.is_free("hunter:%d:leather" % hid):
+			var n := mini(pit.pile.count("leather", key), floori(ctx.room_kg() / ctx.db.item("leather").weight_kg(1)))
+			if n > 0:
+				return job(56.0, "hunter:%d:leather" % hid, haul_home(ctx, pit, "leather", n))
+		# Hides into the empty pit, up to four, with their bark and water from home, while tanning pays.
+		if pit != null and pit.batch.is_empty() and pit.user_id == 0 and ctx.target("leather") > 0 \
+				and ctx.is_free("hunter:%d:tan" % hid):
+			var tan: Variant = _tan(ctx, block, pit)
+			if tan != null:
+				return job(56.0, "hunter:%d:tan" % hid, tan)
 		# Venison at the block: into the smokehouse, a load at a time, or home to roast. While the
 		# smokehouse is busy, whole loads wait at the block for it; only the rest goes home.
 		var raw := block.pile.count("venison_raw", key)
@@ -500,6 +519,33 @@ class Hunter extends JobGiver:
 		actions.append({"type": "work", "recipe": "smoke_venison", "station": smokehouse.id, "count": loads})
 		return actions
 
+	## A load of the tanning pit: hides from the block (or home), bark and water from home. null
+	## if there's not a hide with its bark and water.
+	static func _tan(ctx: AIContext, block: Station, pit: Station) -> Variant:
+		var key := ctx.household.owner_key()
+		var at_block := block.pile.count("hide", key)
+		var hides := at_block + ctx.home_count("hide")
+		var def := ctx.db.workstation(pit.def_id)
+		var n := mini(mini(hides, def.batch_loads), mini(ctx.home_count("bark") / HouseholdPlanner.BARK_PER_HIDE_G, ctx.home_count("water")))
+		var unit := ctx.db.item("hide").weight_kg(1) + 2.0 + ctx.db.item("water").weight_kg(1)
+		n = mini(n, floori(ctx.room_kg() / unit))
+		if n <= 0:
+			return null
+		var home := home_ref(ctx)
+		var actions: Array = []
+		var from_block := mini(at_block, n)
+		if from_block > 0:
+			actions.append(JobScripts.go(block.tile))
+			actions.append(JobScripts.take("station:%d" % block.id, "hide", from_block, key))
+		actions.append(JobScripts.go(ctx.household.home_tile))
+		if n > from_block:
+			actions.append(JobScripts.take(home, "hide", n - from_block, key))
+		actions.append(JobScripts.take(home, "bark", n * HouseholdPlanner.BARK_PER_HIDE_G, key))
+		actions.append(JobScripts.take(home, "water", n, key))
+		actions.append(JobScripts.go(pit.tile))
+		actions.append({"type": "work", "recipe": "tan_hide", "station": pit.id, "count": n})
+		return actions
+
 	## Whether the smokehouse is smoking a batch or someone is loading it.
 	static func _smokehouse_busy(smokehouse: Station) -> bool:
 		return smokehouse != null and (not smokehouse.batch.is_empty() or smokehouse.user_id != 0)
@@ -528,3 +574,42 @@ class Hunter extends JobGiver:
 				best_d = d
 				best = a
 		return best
+
+
+## The shop's leatherwork (GDD §30, D35): shoes and packs made at its workbench from leather
+## bought on the board, toward the plan's targets, and carried home to the counter.
+class Leatherworker extends JobGiver:
+	const RECIPES := {"shoes": "make_shoes", "pack": "make_pack"}
+	const LEATHER := {"shoes": 1, "pack": 2}
+
+	func kind() -> String:
+		return "leatherwork"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_work_time() or not ctx.has_home() or ctx.household.role != "shop":
+			return {}
+		var bench := ctx.home_station("workbench")
+		if bench == null:
+			return {}
+		var hid := ctx.household.id
+		var key := ctx.household.owner_key()
+		var home := home_ref(ctx)
+		for item_id: String in RECIPES:
+			if bench.pile.count(item_id, key) > 0 and ctx.is_free("lw:%d:%s_home" % [hid, item_id]):
+				return job(57.0, "lw:%d:%s_home" % [hid, item_id], haul_home(ctx, bench, item_id, bench.pile.count(item_id, key)))
+		for item_id: String in RECIPES:
+			var stock := HouseholdPlanner.trade_stock(ctx.world, ctx.household, item_id)
+			var need := int(LEATHER[item_id])
+			if stock >= ctx.target(item_id) or ctx.home_count("leather") < need or not ctx.is_free("lw:%d" % hid):
+				continue
+			var knife: Variant = ctx.fetch_tool("knife")
+			if knife == null:
+				return {}
+			var actions: Array = []
+			actions.append_array(knife)
+			actions.append(JobScripts.go(ctx.household.home_tile))
+			actions.append(JobScripts.take(home, "leather", need, key))
+			actions.append(JobScripts.go(bench.tile))
+			actions.append({"type": "work", "recipe": str(RECIPES[item_id]), "station": bench.id})
+			return job(ctx.boosted(54.0, "make", item_id), "lw:%d" % hid, actions)
+		return {}

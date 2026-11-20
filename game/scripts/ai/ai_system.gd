@@ -25,17 +25,18 @@ var givers: Array[JobGiver] = [
 	FireJobs.Escape.new(), FireJobs.Fight.new(), FireJobs.KeepAway.new(), FireJobs.ReturnBucket.new(),
 	NeedsJobs.Sleep.new(), NeedsJobs.Eat.new(), NeedsJobs.Steal.new(),
 	HouseholdJobs.Fuel.new(), HouseholdJobs.Cook.new(), HouseholdJobs.BarnGrain.new(), HouseholdJobs.Water.new(),
+	HouseholdJobs.ReturnGoods.new(),
 	MarketJobs.Trip.new(), MarketJobs.Collect.new(), MarketJobs.Shopping.new(), MarketJobs.Dues.new(),
 	MarketJobs.Remit.new(), MarketJobs.Repair.new(), MarketJobs.Carter.new(), MarketJobs.Stall.new(), MarketJobs.Borrow.new(),
 	MarketJobs.Alms.new(), MarketJobs.Repay.new(), MarketJobs.Wages.new(), MarketJobs.HiredWork.new(),
 	HouseholdJobs.Dress.new(),
 	TradeJobs.Farmer.new(), TradeJobs.Woodward.new(), TradeJobs.Baker.new(), TradeJobs.Smith.new(),
-	TradeJobs.Innkeeper.new(), TradeJobs.Hunter.new(),
+	TradeJobs.Innkeeper.new(), TradeJobs.Hunter.new(), TradeJobs.Leatherworker.new(),
 	HouseholdJobs.Deadwood.new(), HouseholdJobs.Torches.new(), HouseholdJobs.PutAway.new(), HouseholdJobs.Rest.new(),
 ]
 
 ## Someone hired for the day (Labour) doesn't work their own trade until it's over.
-const TRADE_KINDS := ["farmer", "woodward", "baker", "smith", "inn", "hunter"]
+const TRADE_KINDS := ["farmer", "woodward", "baker", "smith", "inn", "hunter", "leatherwork"]
 
 ## Dev statistics (not part of the world's state): jobs taken by kind, and
 ## failures by kind and reason.

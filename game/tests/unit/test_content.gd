@@ -3,7 +3,7 @@ extends TestCase
 ## the design doc (GDD §28-31), and "everything comes from somewhere".
 
 ## Items with no use yet in Phase 1, on purpose (GDD §28).
-const NO_USE_YET := ["bone", "hide", "linen_strips"]
+const NO_USE_YET := ["bone", "linen_strips"]  # hides are tanned since 12a
 
 
 func _db() -> ContentDB:
@@ -16,9 +16,9 @@ func test_content_loads_and_validates() -> void:
 	var problems := db.validate()
 	assert_eq(problems.size(), 0, str(problems))
 	assert_eq(db.skills.size(), 19)
-	assert_eq(db.items.size(), 38)
-	assert_eq(db.recipes.size(), 26)
-	assert_eq(db.workstations.size(), 17)
+	assert_eq(db.items.size(), 40)
+	assert_eq(db.recipes.size(), 29)
+	assert_eq(db.workstations.size(), 18)
 	assert_eq(db.plants.size(), 2)
 	assert_eq(db.animals.size(), 2)
 	assert_eq(db.traits.size(), 9)

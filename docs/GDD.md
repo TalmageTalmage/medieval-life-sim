@@ -424,7 +424,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 - **Phase 4**: summary settlements and LOD switching, the full trade network, migration, mints, price laws, serf labor days, the Church's tithe.
 - **Phase 5**: war.
 - **Phase 7**: births, natural death, legacy.
-- **Phase 8**: tanning and leatherwork.
+- **Phase 8**: tanning and leatherwork *(brought forward to Phase 1c, step 12a, D35)*.
 
 **Deferred: to be designed later**
 - Mood, Warmth, Thirst, Hygiene
@@ -434,7 +434,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 
 **Phase 1 limits**
 - **Imports run down**: the town's imported stock (iron bars, salt, cloth, clothing) comes from world creation and runs down. Resupply arrives with the trade network in Phase 4.
-- **Hides have no buyer** until tanning arrives.
+- **Hides**: tanned by the hunter since step 12a (D35).
 - **Burned buildings** stay burned until Phase 3.
 - **The whole map is simulated in full**: streaming affects only what's rendered and the tile data, not who is simulated.
 
@@ -463,8 +463,8 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 |---|---|---|---|---|---|
 | Farmer | 3 (couple + teen) | serfs | grows the hamlet's wheat, threshes; cooks its own grain as pottage | grain (bulk), straw | firewood, venison, tools |
 | Baker | 2 (baker + apprentice) | free | runs the lord's hamlet oven and mill as tenant | bread (shop, and a stall on Hale Market's market days), flour; milling and oven use as services | grain, firewood, salt |
-| Woodward | 2 (couple) | free | holds the lord's **cutting licence**: fells, splits, saws, burns charcoal, makes arrows, staves, clubs and flails | firewood, planks, charcoal, arrows, staves (yard shop); rents a bed | grain, bread, venison, tools |
-| Hunter | 1 | free | holds the lord's **hunting licence**: hunts, butchers, smokes, salts | venison (smokehouse shop) | grain, bread, arrows, salt, firewood |
+| Woodward | 2 (couple) | free | holds the lord's **cutting licence**: fells (stripping the bark), splits, saws, burns charcoal, makes arrows, staves, clubs and flails | firewood, planks, charcoal, arrows, staves, bark (yard shop); rents a bed | grain, bread, venison, tools |
+| Hunter | 1 | free | holds the lord's **hunting licence**: hunts, butchers, smokes, salts, tans his hides | venison (smokehouse shop), leather | grain, bread, arrows, salt, firewood, bark |
 | Reeve | 1 (elderly) | free | the lord's officer: collects rents and the lord's share, keeps the barn reserve, takes reports of crimes | the lord's surplus grain | food |
 | **Player** | 1 | free | **lodger** at the woodward's (§40) | — | — |
 
@@ -480,7 +480,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 |---|---|---|---|---|---|
 | The manor | 5 (lord, lady, steward, 2 servants) | noble / free | the lord's household; the steward collects town rents, stall fees and the hamlet reeve's remittances | the lord's surplus grain | food, firewood, imports, venison |
 | Smith | 3 (smith, spouse, journeyman) | free | forges and repairs tools from iron bars and charcoal | axes, sickles, knives (shop); repairs (service) | charcoal, planks, food |
-| General shop | 2 | free | sells imported goods from stock | salt, linen, clothing, cloth (shop) | food, firewood |
+| General shop | 2 | free | sells imported goods from stock; makes shoes and packs from leather (D35) | salt, linen, clothing, cloth, shoes, packs (shop) | food, firewood, leather |
 | Inn | 3 | free | cooks and lodges | meals, beds (services); gossip | grain, bread, venison, firewood |
 | Town baker | 2 | free | runs the lord's town oven and mill as tenant | bread, flour; milling and oven use | grain, firewood |
 | Carter | 2 | free | runs the **cart route**, and trades on his own account | rides, freight; whatever he carries | straw (mule fodder), food |
@@ -613,7 +613,9 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 | Salted venison (1 kg) | 1 | 4f | 5 | 32 days | salting | 2 meals |
 | Salt (1 kg) | 1 | 6f | 5 | — | general shop (import) | salting |
 | Iron bar | 4 | 24f | — | — | smith (import) | forging |
-| Hide | 4 | 12f | — | 8 days | butchery | no buyer in Phase 1 |
+| Hide | 4 | 4f | — | 8 days | butchery | tanning |
+| Bark (1 kg) | 1 | 0.5f | 10 | — | felling (2 kg a tree) | tanning |
+| Leather | 2 | 9f | 2 | — | tanning pit | shoes, packs |
 | Bone | 1 | 0 | — | — | butchery | none yet |
 | Arrow | 0.05 | 1f | 40 | — | workbench (8 per plank) | archery (50% recoverable) |
 
@@ -628,8 +630,9 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 | Hunting bow | two-handed | 1 | 64f | 600 | starting stock (bowyer later) |
 | Bucket | off hand | 1 | 8f | 1000 | starting stock |
 | Quarterstaff / club | weapon | 2 / 1.5 | 4f / 2f | 300 / 200 | woodward |
-| Tunic, hood, cloak, shoes | clothing | — | 40f, 16f, 96f, 24f | worn 80 / 96 / 160 / 48 days | general shop |
-| Pack | back | 1 | 24f | — | general shop |
+| Tunic, hood, cloak | clothing | — | 40f, 16f, 96f | worn 80 / 96 / 160 days | general shop |
+| Shoes | clothing | 0.8 | 24f | worn 48 days | general shop's workbench (from leather) |
+| Pack | back | 1 | 24f | — | general shop's workbench (from leather) |
 | Linen strips | — | 0.1 | 2f | consumable | general shop |
 
 *Food has a taste (its mood tag): smoked, salted and roast venison are tasty, bread is plain, pottage is dull. Until Mood exists, taste only sets what households will pay for food (§33); then the same tags feed Mood. Warmth values on clothing are kept in the data for later.*
@@ -657,6 +660,8 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 | Lord's barn | hamlet (reeve) and manor (steward) | grain storage, separate stacks per owner |
 | Sawpit, workbench, chopping block, charcoal clamp | woodward's yard | planks, small wooden goods, firewood, charcoal |
 | Smokehouse, butchering block | hunter | venison; the smokehouse takes up to 4 loads at once (a deer's worth) |
+| Tanning pit | hunter's yard | leather; up to 4 hides at once |
+| Workbench | general shop | shoes and packs (what's made goes straight to the counter) |
 | Forge + anvil | smithy | tools, repairs; light (3) |
 | Inn kitchen + beds | inn | meals, lodging |
 | Well | each settlement's commons | water |
@@ -669,7 +674,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 
 | Recipe | Where | Inputs | Tool | Skill | Time | Output |
 |---|---|---|---|---|---|---|
-| Fell & buck tree | lord's forest (licence) | — | axe | Woodcutting | 45 min | 3 logs |
+| Fell & buck tree | lord's forest (licence) | — | axe | Woodcutting | 45 min | 3 logs + 2 kg bark |
 | Gather deadwood | forest floor | — | — | Foraging | 15 min | 1 firewood |
 | Split firewood | chopping block | 1 log | axe | Woodcutting | 20 min | 5 firewood |
 | Saw planks | sawpit | 1 log | — | Carpentry | 40 min | 4 planks |
@@ -691,9 +696,17 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Smoke venison | smokehouse | 4 kg venison + 2 firewood per load, up to 4 loads at once | — | Cooking | 20 min a load, then 6 h (unattended) after the last | 4 kg smoked a load |
 | Salt venison | any table | 4 kg venison + 1 kg salt | knife | Cooking | 30 min | 4 kg salted |
 | Butcher deer | butchering block | 1 carcass | knife | Hunting | 40 min | 15 kg venison + 1 hide + 2 bone |
+| Tan a hide | tanning pit | 1 hide + 2 kg bark + 1 water, up to 4 at once | — | Leatherwork | 30 min, then 6 days (unattended) | 1 leather |
+| Make shoes | workbench (shop) | 1 leather | knife | Leatherwork | 2 h | 2 pairs of shoes |
+| Make a pack | workbench (shop) | 2 leather | knife | Leatherwork | 3 h | 1 pack |
 | Draw water | well, stream | — | bucket | — | 2 min | 1 water |
 | Hunt deer | lord's forest (licence) | arrows | bow | Hunting, Archery | stalk, then a shot every draw (§36) | 1 carcass where it falls |
 | Bandage | anywhere | 1 linen strips | — | Medicine | 5 min | stops bleeding |
+
+**Tanning and leatherwork** (D35, step 12a; starting values to tune):
+- **Bark**: the woodward strips 2 kg a tree as he fells and keeps it at his chopping block; what he has beyond his use he offers on the board.
+- **The hunter** tans while it pays: when the pit is empty he loads it with up to 4 hides (from the block or home), each with 2 kg of bark and a water from home, and brings the leather home when it's done. He bids for the bark his hides need.
+- **The general shop** makes shoes and packs at its workbench while it has fewer than its targets (up to 6 pairs and 2 packs), and bids for the leather they take. The carter brings leather from the hamlet's board when the town's wants it.
 
 **Hearth fuel**: 1 firewood every 8 hours, or every 4 hours in winter; from 21:00 to 05:00 the fire is banked and burns half as fast, so a hearth uses 2.5 bundles a day (5 in winter).
 
@@ -778,7 +791,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **The lord**: the steward hands the lord's household half the lord's coin beyond his 300d coffer target to spend the same way.
 - **Winter fuel**: through autumn, households also buy toward winter's fuel (twice the daily need for each autumn day so far), so the winter portion is in stock by its start. The woodward keeps up to 400 firewood for sale.
 - **The daily rhythm** (utility AI defaults): up at 05:00, work from 06:00 for about 11 hours (Industrious about 13, Lazy about 9), meals around 07:00 and 18:00 or whenever Hunger falls below 50, the hearth banked for the night in the evening, and bed at 21:00, two to a bed. Someone below 15 Hunger or 8 Rest drops their work for food or sleep.
-- **Who does what**: any adult cooks pottage (for the members who would eat now: awake, and below their eating threshold or at a mealtime), fetches water and grain from the barn, keeps the hearth going and gathers deadwood when the household runs low. Each trade works its chain: the woodward fells, splits, saws and burns charcoal; the bakers mill, knead and bake (kneading a whole baking of 4 dough only when they have 2 firewood for the oven and 2 hours of the work day left); the farmers sow in spring, then harvest and thresh. The hunter has his own well, being far from the hamlet's. Someone with nothing else to do, in their own settlement by day, takes home any of the household's tools or coin they still carry, so the others can find them (a job cut short can leave the household's only axe in someone's hands).
+- **Who does what**: any adult cooks pottage (for the members who would eat now: awake, and below their eating threshold or at a mealtime), fetches water and grain from the barn, keeps the hearth going and gathers deadwood when the household runs low. Each trade works its chain: the woodward fells, splits, saws and burns charcoal; the bakers mill, knead and bake (kneading a whole baking of 4 dough only when they have 2 firewood for the oven and 2 hours of the work day left); the farmers sow in spring, then harvest and thresh. The hunter has his own well, being far from the hamlet's. Someone with nothing else to do, in their own settlement by day, takes home any of the household's tools or coin they still carry, so the others can find them (a job cut short can leave the household's only axe in someone's hands). Someone holding another household's things (a hired day cut short: the farm's flail) takes them back to that household before their own trade work, unless the day's hire there still needs them.
 - **When it plans**: every day at 05:00 (before anyone wakes), and once when the world is created. The plan is kept on the household and shown when hovering over its home.
 - **Horizon**: a farming household plans its food until its next harvest (and keeps its seed corn until the fields are sown, then again from harvest for next year). Households that buy their food plan 2 days ahead.
 - **Urgency**: 0 with 4 or more days of supply, rising to 1 when there's none. Buy bids rise with it, up to 2.5×.

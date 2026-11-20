@@ -245,6 +245,42 @@ class PutAway extends JobGiver:
 		return job(2.0, "put_away:%d" % ctx.pawn.id, actions)
 
 
+## Someone else's things in hand (a hired day cut short: the farm's flail, the woodward's axe):
+## taken back to that household's home, unless the day's hire there still needs them. A chore,
+## so the owner isn't left without its tools.
+class ReturnGoods extends JobGiver:
+	func kind() -> String:
+		return "return_goods"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.has_home():
+			return {}
+		var own := ctx.household.owner_key()
+		var hire := Labour.hire_of(ctx.world, ctx.pawn)
+		var working_for := ""
+		if Labour.at_work(ctx.world, ctx.pawn):
+			working_for = Ownership.household(int(hire["employer"]))
+		var owner := ""
+		for stack in ctx.pawn.inventory.stacks:
+			if Ownership.kind_of(stack.owner) == "household" and stack.owner != own and stack.owner != working_for:
+				owner = stack.owner
+				break
+		if owner == "":
+			return {}
+		var to: Household = ctx.world.households.get(Ownership.id_of(owner).to_int())
+		if to == null or to.home_tile.x < 0:
+			return {}
+		var place := "home:%d" % to.id
+		var actions: Array = [JobScripts.go(to.home_tile)]
+		for stack in ctx.pawn.inventory.stacks:
+			if stack.owner == owner:
+				var back := JobScripts.drop(place, stack.item_id, stack.quantity)
+				back["stack"] = stack.id
+				back["optional"] = true
+				actions.append(back)
+		return job(63.0, "return:%d" % ctx.pawn.id, actions)
+
+
 ## Changing out of worn-out clothes when the household has new ones in its stores.
 class Dress extends JobGiver:
 	func kind() -> String:

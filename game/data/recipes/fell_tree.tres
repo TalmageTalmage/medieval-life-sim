@@ -10,7 +10,8 @@ stations = PackedStringArray()
 site = "tree"
 required_right = "cutting_licence"
 outputs = Dictionary[String, int]({
-"log": 3
+"log": 3,
+"bark": 2000
 })
 tool = "axe"
 skill = "woodcutting"

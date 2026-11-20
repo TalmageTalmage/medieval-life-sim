@@ -122,6 +122,7 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 	return {"seed": seed_value, "days": days, "every": every, "people": world.people.size(), "alive": alive_now,
 		"alive_by_day": alive_by_day, "deaths": deaths, "winters": winters, "winter_marks": winter_marks, "prices": prices, "coin": coin,
 		"spoiled": _spoiled_text(world, all_days), "ledger": world.ledger_problems.duplicate(),
+		"made": _made(all_days, {"leather": "recipe:tan_hide", "shoes": "recipe:make_shoes", "pack": "recipe:make_pack", "bark": "recipe:fell_tree"}),
 		"thefts": int(world.stats.get("thefts", 0)), "thefts_seen": int(world.stats.get("thefts_seen", 0)),
 		"alms": int(world.stats.get("alms", 0)), "reported": _reported_thefts(world),
 		"loans": world.loans.size(), "lent_f": int(world.stats.get("lent_f", 0)), "repaid_f": int(world.stats.get("repaid_f", 0)),
@@ -160,6 +161,9 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 	print("  alms given %d times; food thefts %d (%d seen, %d reported)" % [r["alms"], r["thefts"], r["thefts_seen"], r["reported"]])
 	print("  credit: %d loans, %df lent, %df repaid, %df overdue at the end" % [r["loans"], r["lent_f"], r["repaid_f"], r["overdue_f"]])
 	print("  labour: %d hires %s, %df paid in wages, %df owed unpaid" % [r["hires"], str(r["hires_by_task"]), r["wages_f"], r["wages_owed_f"]])
+	var made: Dictionary = r["made"]
+	print("  leather: %d tanned, %d pairs of shoes and %d packs made, %.0f kg of bark stripped" % [int(made.get("leather", 0)),
+		int(made.get("shoes", 0)), int(made.get("pack", 0)), int(made.get("bark", 0)) / 1000.0])
 	var coin_parts := PackedStringArray()
 	var coin: Array = r["coin"]
 	for i in mini(5, coin.size()):
@@ -213,6 +217,16 @@ func _parse_seeds(text: String) -> Array[int]:
 
 
 ## "1.5 kg grain, 3 bread" for the spoilage in some days' ledger flows.
+## What some recipes made over the run ({item: units}), from the ledger's flows.
+static func _made(days: Array, made_by: Dictionary) -> Dictionary:
+	var out := {}
+	for flows in days:
+		for item_id: String in made_by:
+			var key := "%s|%s|%s" % [item_id, Ledger.CREATED, made_by[item_id]]
+			out[item_id] = int(out.get(item_id, 0)) + int((flows as Dictionary).get(key, 0))
+	return out
+
+
 static func _spoiled_text(world: WorldState, days: Array) -> String:
 	var totals := {}
 	for flows in days:

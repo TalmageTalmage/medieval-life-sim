@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_bark0"]
+
+[resource]
+script = ExtResource("1_bark0")
+id = "bark"
+display_name = "Bark"
+description = "Oak bark stripped from a felled tree, for tanning hides."
+category = 0
+measure = 1
+base_value_f = 0.5
+bulk_lot = 10000
+mood_tags = PackedStringArray()
