@@ -1120,10 +1120,10 @@ These specs were written earlier and are kept for Phase 2.
 ## C3. Credit and wants
 - **Credit**: up to 8d to someone whose opinion is +20 or higher, due within 4 days. Unpaid debts stay as claims, and the creditor's opinion drops by 10 per overdue day. Built in Phase 1c (step 10a, D29):
   - **Who borrows**: a household short of coin, at the dawn plan, for something it needs: food or fuel it bids for urgently (urgency 0.5 or more), or its trade's inputs (the smith's charcoal and planks, the bakers' grain and firewood, the inn's grain, the carter's straw).
-  - **Who lends**: the other households of its settlement whose head thinks +20 or better of its head, the one with the most to spare first. Each lends what it can spare: its coin at home beyond its savings target, its own bids and the dues it owes. A household owes at most 8d in all.
+  - **Who lends**: the other households of its settlement whose head thinks +10 or better of its head (D31: a neighbour in good standing; Phase 1's opinions stay near the +10 neighbours start at, so the +20 above comes back with Phase 2), the one with the most to spare first. Each lends what it can spare: its coin at home beyond its savings target, its own bids and the dues it owes. A household owes at most 8d in all.
   - **The coin**: set aside at the lender's home at once, the borrower's from then on; the household plans its bids again with it, and someone fetches it that morning, before asking for alms or paying for the day's deals. Credit comes before alms.
   - **Repaying**: from the first coin left after the day's bids and the dues it owes, oldest loan first, never on the day it was lent; someone carries it to the lender's home.
-  - **Overdue**: due 4 days after it was lent; each day after, the lender's head thinks 10 worse of the borrower's head (so one overdue day takes a lender at +20 below it). An unpaid loan stays as the lender's claim; enforcing debts is deferred.
+  - **Overdue**: due 4 days after it was lent; each day after, the lender's head thinks 10 worse of the borrower's head (so one overdue day takes a neighbour at +10 below it). An unpaid loan stays as the lender's claim; enforcing debts is deferred.
 - **Wants**:
   - **Savings target**: 4 days of food spending (×2 if Greedy).
   - **Once savings are met**: replace tools at 40% durability.

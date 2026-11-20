@@ -5,12 +5,12 @@ Where the build stands and what each finished part found. The newest is at the t
 ## Now (2026-11-20)
 - **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 10 credit and wants, 11 hired labour and wages, 12 the new chains (tanning, brewing, textiles, pottery), 13 NPC routines, 14 the balance pass, 15 the burned-barn test without the player. Then 1b. See PLAN.md.
 - **Step 9** (theft and witnesses) is built; **NPC food theft is switched off** until the balance pass (D28: `WorldState.npc_theft`, the console's `theft on`, `--theft` for the sim and the survey).
-- **Step 10a** (credit between neighbours, D29) is built, but at §C3's +20 nobody ever lends: Phase 1's opinions stay near +10 (D31 asks). Next: 10b, wants in place of the comforts (D30).
+- **Step 10a** (credit between neighbours, D29) is built; lenders need +10 (D31: at §C3's +20 nobody ever lent, since Phase 1's opinions stay near +10). Next: 10b, wants in place of the comforts (D30).
 - **Tests**: 305 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with 28 loans (at +10), reloaded every day; and 40 days on seed 4 with thefts.
-- **Balance** (60 days, seeds 1–8, the survey, theft off): 229 of 288 alive at +20 (no loans; the baseline), 259 with credit at +10. Seed 5 collapses to 4 of 36 without credit, when firewood runs out in year 3's winter; with credit at +10 it keeps 34. Runs swing by ±30 between builds, so compare totals over 8 seeds.
+- **Balance** (60 days, seeds 1–8, the survey, theft off): 259 of 288 alive with credit (the baseline for 10b); 229 without. Seed 5 collapses to 4 of 36 without credit, when firewood runs out in year 3's winter; with it, 34. Runs swing by ±30 between builds, so compare totals over 8 seeds.
 - **Left for the balance pass** (step 14): firewood running out (town households without their winter fuel, D22; the woodward's household starving with grain and coin once its firewood is lost, since its planner never counts it short of fuel; firewood at its cap in town), and the producers whose trades don't pay (farmers, the smith, the bakers), who end at their 8d credit limit, overdue, while coin pools at the inn, the shop and the carter.
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans and coin in one report; `--theft` turns NPC theft on, `--credit-opinion=N` tries another lending threshold. Run it before and after any change that touches food, prices or work.
-- **Open**: D27 (reports; can wait for the balance pass) and D31 (the opinion a lender needs).
+- **Open**: D27 (reports; can wait for the balance pass).
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
@@ -22,6 +22,9 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### D31: lenders need +10
+- `Credit.MIN_OPINION` is 10 (it was §C3's 20, at which no loan was ever made). The alms tests in `test_planner.gd` and `test_services.gd` now have every neighbour think less of the household, since a trusted household borrows before it asks for alms. The survey at +10 is 10a's: 259 of 288 alive, 308 loans.
 
 ### 10a: credit between neighbours (D29)
 - **Built** (`sim/credit.gd`, GDD §C3): at the dawn plan, a household short of coin for urgent food or fuel (urgency 0.5 or more) or its trade's inputs borrows from the other households of its settlement whose head thinks +20 or better of its head (`Credit.min_opinion`), the one with the most to spare first. A lender spares its coin at home beyond its savings target, its own bids and its dues. At most 8d owed in all. The coin is set aside at the lender's home as the borrower's, the borrower plans its bids again with it, and someone fetches it (`MarketJobs.Borrow`, score 69, before alms at 68 and paying deals at 65). Repaid from coin left after the day's bids and owed dues, oldest first, never the day it was lent (`MarketJobs.Repay`, score 63; the `repay` action). Due in 4 days; each overdue day the lender's head thinks 10 worse of the borrower's. Loans are kept in `WorldState.loans` (saved and hashed). Coin lent and waiting counts as the household's for its plan, its alms and the theft rule. The planner's `_orders` now reports `short_f` (coin short of what it needs) and `left_f` (coin left after its bids).

@@ -11,7 +11,7 @@ extends SceneTree
 ##   --empty      skip the starting village (households, stations, trees, stores)
 ##   --csv=path   write one row of stats per day
 ##   --theft      NPCs steal food when starving (off by default until the balance pass, D28)
-##   --credit-opinion=N  the opinion a lender needs of a borrower (default 20, GDD §C3)
+##   --credit-opinion=N  the opinion a lender needs of a borrower (default 10, D31)
 ##   --reload     save the world to a file and load it back halfway through every day, then go on
 ##                with the loaded world (with --twin, the twin runs on unsaved: a saving check)
 ## Exit code 1 if the ledger finds unexplained changes, the twin worlds diverge or a reload

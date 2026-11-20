@@ -38,6 +38,25 @@ func _head(key: String) -> Pawn:
 	return Market.head(w, h[key].owner_key())
 
 
+## Nobody in town thinks well enough of the smith's head to lend.
+func _distrusted() -> void:
+	var smith_head := _head("smith")
+	for household_id in w.households:
+		var other: Household = w.households[household_id]
+		var head := Market.head(w, other.owner_key())
+		if other != h["smith"] and head != null and other.settlement == "hale_market":
+			OpinionSystem.change(w, head, smith_head, Credit.MIN_OPINION - 1 - OpinionSystem.opinion(w, head, smith_head))
+
+
+## The smith's loans.
+func _loans_of(household: Household) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for loan_id in w.loans:
+		if int(w.loans[loan_id]["borrower"]) == household.id:
+			out.append(w.loans[loan_id])
+	return out
+
+
 ## The shop's head thinks well enough of the smith's head to lend.
 func _trusted() -> void:
 	var shop_head := _head("shop")
@@ -59,14 +78,15 @@ func test_short_of_coin_for_food_it_borrows_from_a_neighbour_who_trusts_it() -> 
 	var smith: Household = h["smith"]
 	var shop: Household = h["shop"]
 	_strip(smith)
+	_distrusted()
 	HouseholdPlanner.plan_all(w)
 	assert_true(float(smith.plan["orders"]["short_f"]) > 0.0, "no food and no coin: short")
-	assert_eq(w.loans.size(), 0, "nobody thinks +20 of the smith yet: neighbours start at +10")
+	assert_eq(_loans_of(smith).size(), 0, "nobody thinks +10 of the smith")
 	_trusted()
 	var shop_coin := Market.coin_held(w, shop.owner_key())
 	HouseholdPlanner.plan_all(w)
-	assert_eq(w.loans.size(), 1)
-	var loan: Dictionary = w.loans.values()[0]
+	assert_eq(_loans_of(smith).size(), 1)
+	var loan: Dictionary = _loans_of(smith)[0]
 	assert_eq(int(loan["lender"]), shop.id)
 	assert_eq(int(loan["borrower"]), smith.id)
 	var amount := int(loan["amount_f"])
@@ -89,11 +109,12 @@ func test_credit_comes_before_alms() -> void:
 	_strip(smith)
 	var barn := HouseholdPlanner.settlement_barn(w, smith.settlement)
 	w.create_items(barn.pile, "grain", 20 * KG, Ownership.faction(StartingVillage.BARONY), "test")
+	_distrusted()
 	HouseholdPlanner.plan_all(w)
 	check(int(smith.plan["alms"]) > 0, "nobody lends: alms")
 	_trusted()
 	HouseholdPlanner.plan_all(w)
-	assert_eq(w.loans.size(), 1)
+	assert_eq(_loans_of(smith).size(), 1)
 	assert_eq(int(smith.plan["alms"]), 0, "coin lent counts: no alms")
 	assert_eq(HouseholdPlanner.alms_due(w, smith), 0)
 
@@ -103,6 +124,7 @@ func test_the_coin_is_fetched_from_the_lender() -> void:
 	var smith: Household = h["smith"]
 	var shop: Household = h["shop"]
 	_strip(smith)
+	_distrusted()
 	_trusted()
 	HouseholdPlanner.plan_all(w)
 	var amount := Credit.to_collect_f(w, smith)
@@ -157,7 +179,7 @@ func test_an_overdue_loan_costs_10_a_day() -> void:
 	w.clock.tick += SimClock.TICKS_PER_DAY
 	Credit.dawn(w)
 	assert_eq(OpinionSystem.opinion(w, _head("shop"), _head("smith")), before + OpinionSystem.OVERDUE_DEBT_PER_DAY)
-	assert_false(Credit.lenders(w, smith).has(shop), "below +20 now: the shop won't lend again")
+	assert_false(Credit.lenders(w, smith).has(shop), "below +10 now: the shop won't lend again")
 
 
 func test_at_most_8d_owed_and_the_lender_keeps_its_savings() -> void:
@@ -180,9 +202,10 @@ func test_loans_survive_a_save() -> void:
 	_village()
 	var smith: Household = h["smith"]
 	_strip(smith)
+	_distrusted()
 	_trusted()
 	HouseholdPlanner.plan_all(w)
-	assert_eq(w.loans.size(), 1)
+	assert_eq(_loans_of(smith).size(), 1)
 	var loaded := SaveManager.from_bytes(SaveManager.to_bytes(w))
 	assert_eq(loaded["error"], "")
 	var copy: WorldState = loaded["world"]

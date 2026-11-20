@@ -6,8 +6,9 @@ extends RefCounted
 ##   urgently (urgency 0.5 or more), or its trade's inputs (the smith's charcoal and planks, the
 ##   bakers' grain and firewood, the inn's grain, the carter's straw). The planner works out
 ##   the shortfall (HouseholdPlanner._orders).
-## Who lends: the households of its settlement, richest first, whose head thinks +20 or better
-##   of the borrower's head. Each lends what it can spare: its coin at home beyond its savings
+## Who lends: the households of its settlement, richest first, whose head thinks +10 or better
+##   of the borrower's head (D31: §C3 says +20, but Phase 1's opinions stay near the +10
+##   neighbours start at, so +20 comes back with Phase 2). Each lends what it can spare: its coin at home beyond its savings
 ##   target, its own bids and its dues. A household owes at most 8d in all.
 ## The coin: set aside at the lender's home at once, the borrower's from then on, and fetched
 ##   by someone of the borrower's (MarketJobs.Borrow). The borrower plans its bids again with it.
@@ -20,7 +21,7 @@ extends RefCounted
 
 const LIMIT_F := 32  # 8d
 const DUE_DAYS := 4
-const MIN_OPINION := 20
+const MIN_OPINION := 10
 ## The opinion a lender needs of the borrower: MIN_OPINION, unless a survey compares another
 ## (the survey's and the sim's --credit-opinion).
 static var min_opinion := MIN_OPINION

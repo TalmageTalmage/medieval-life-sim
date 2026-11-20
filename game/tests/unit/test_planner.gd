@@ -265,5 +265,10 @@ func test_flour_is_not_food_for_alms() -> void:
 	w.create_items(HouseholdPlanner.settlement_barn(w, baker.settlement).pile, "grain", 20 * KG,
 		Ownership.faction(StartingVillage.BARONY), "test")
 	assert_eq(HouseholdPlanner.eatable_meals(w, baker), 0.0, "flour needs the oven and its firewood")
+	var bakers_head := Market.head(w, baker.owner_key())
+	for other_id in w.households:  # nobody thinks well enough of them to lend: credit comes before alms
+		var head := Market.head(w, (w.households[other_id] as Household).owner_key())
+		if head != null and head != bakers_head:
+			OpinionSystem.change(w, head, bakers_head, -20)
 	HouseholdPlanner.plan_all(w)
 	assert_eq(int(baker.plan["alms"]), 2000, "2 kg of flour and no coin: alms")

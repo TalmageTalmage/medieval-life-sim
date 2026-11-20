@@ -68,8 +68,8 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 ## Status (2026-11-20)
 - **Phase 1a's steps 1–8 are done** (through 8: the dev tools). **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, content first. Next in 1c: 10 credit and wants, 11 hired labour and wages, 12 the new chains (tanning, brewing, textiles, pottery), 13 NPC routines, 14 the balance pass, 15 the burned-barn test. Then 1b.
 - **Step 9 is built** (9a NPC food theft, `sim/theft.gd`; 9b reports, `sim/law.gd`), but **NPC food theft is switched off** until the balance pass (`WorldState.npc_theft`; console `theft on`; `--theft` for the sim and survey).
-- **Step 10a is built**: credit between neighbours (`sim/credit.gd`), but at §C3's +20 nobody lends, since Phase 1's opinions stay near +10 (D31). **Next: 10b, wants** (D30).
+- **Step 10a is built**: credit between neighbours (`sim/credit.gd`); lenders need +10 (D31). **Next: 10b, wants** (D30).
 - 305 tests pass. Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload, 24 days with loans, and 40 days with thefts and reports.
-- **Balance**: 60-day runs, seeds 1–8, theft off: 229 of 288 alive (no loans at +20), 259 with credit at +10. Firewood running out (seed 5; the woodward's household), town winter fuel (D22) and the producers whose trades don't pay wait for the balance pass (step 14). Details in `docs/STATUS.md`.
-- **Open decisions**: D27 (reports; can wait for the balance pass), D31 (the opinion a lender needs), in `docs/DECISIONS.md`.
+- **Balance**: 60-day runs, seeds 1–8, theft off: 259 of 288 alive with credit (229 without). Firewood running out (seed 5; the woodward's household), town winter fuel (D22) and the producers whose trades don't pay wait for the balance pass (step 14). Details in `docs/STATUS.md`.
+- **Open decisions**: D27 (reports; can wait for the balance pass), in `docs/DECISIONS.md`.
 - **Before starting a part**, read its section of `docs/STATUS.md` and any open decision it touches.

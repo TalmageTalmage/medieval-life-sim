@@ -10,7 +10,7 @@ extends SceneTree
 ##   --no-dry-loss     summer dry spells cost the wheat nothing (for comparing with and without)
 ##   --deaths          list every death (default: the first 6 of each seed)
 ##   --theft           NPCs steal food when starving (off by default until the balance pass, D28)
-##   --credit-opinion=N  the opinion a lender needs of a borrower (default 20, GDD §C3)
+##   --credit-opinion=N  the opinion a lender needs of a borrower (default 10, D31)
 ## Exit code 1 if any seed's ledger finds unexplained changes.
 
 const STAPLES := ["grain", "bread", "firewood"]

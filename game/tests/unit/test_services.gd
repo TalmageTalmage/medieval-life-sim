@@ -188,6 +188,11 @@ func test_a_household_with_no_food_and_no_coin_is_given_alms() -> void:
 				w.destroy_items(p.inventory, stack, stack.quantity, "test")
 	var lord := Ownership.faction(StartingVillage.BARONY)
 	var barn := HouseholdPlanner.settlement_barn(w, smith.settlement)
+	var smiths_head := Market.head(w, smith.owner_key())
+	for other_id in w.households:  # nobody thinks well enough of them to lend: credit comes before alms
+		var head := Market.head(w, (w.households[other_id] as Household).owner_key())
+		if head != null and head != smiths_head:
+			OpinionSystem.change(w, head, smiths_head, -20)
 	HouseholdPlanner.plan_all(w)
 	assert_eq(int(smith.plan["alms"]), 0, "nothing of the lord's in the town barn before the harvest")
 	w.create_items(barn.pile, "grain", 20 * KG, lord, "test")  # the lord's share, after a harvest
