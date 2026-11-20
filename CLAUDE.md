@@ -25,7 +25,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 - **Market and services**:
   - `sim/market.gd`: the boards, deals and the dawn clearing price.
   - `sim/credit.gd`: loans between neighbours (`WorldState.loans`), agreed in the dawn plan; the `Borrow` and `Repay` jobs are in `market_jobs.gd`.
-  - `sim/household_planner.gd`: daily plans, orders, comforts, the cost floor and the lord's rules.
+  - `sim/household_planner.gd`: daily plans, orders, wants (the comforts before 10b), the cost floor and the lord's rules.
   - `sim/obligations.gd`: dues.
   - `sim/shops.gd`: shops, stalls and the inn.
   - `sim/services.gd`: repairs and tenant fees.
@@ -68,8 +68,8 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 ## Status (2026-11-20)
 - **Phase 1a's steps 1–8 are done** (through 8: the dev tools). **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, content first. Next in 1c: 10 credit and wants, 11 hired labour and wages, 12 the new chains (tanning, brewing, textiles, pottery), 13 NPC routines, 14 the balance pass, 15 the burned-barn test. Then 1b.
 - **Step 9 is built** (9a NPC food theft, `sim/theft.gd`; 9b reports, `sim/law.gd`), but **NPC food theft is switched off** until the balance pass (`WorldState.npc_theft`; console `theft on`; `--theft` for the sim and survey).
-- **Step 10a is built**: credit between neighbours (`sim/credit.gd`); lenders need +10 (D31). **Next: 10b, wants** (D30).
-- 305 tests pass. Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload, 24 days with loans, and 40 days with thefts and reports.
-- **Balance**: 60-day runs, seeds 1–8, theft off: 259 of 288 alive with credit (229 without). Firewood running out (seed 5; the woodward's household), town winter fuel (D22) and the producers whose trades don't pay wait for the balance pass (step 14). Details in `docs/STATUS.md`.
-- **Open decisions**: D27 (reports; can wait for the balance pass), in `docs/DECISIONS.md`.
+- **Step 10 is built**: 10a credit between neighbours (`sim/credit.gd`; lenders need +10, D31), 10b wants in place of the comforts (`HouseholdPlanner.plan_wants`, D30). Wants cost lives (223 of 288 alive against 279 with the comforts): **D32 asks whether to keep them**. The tools fix (`HouseholdJobs.PutAway`) stays either way.
+- 308 tests pass (run one suite at a time: two at once clash over the test saves in Godot's user folder). Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload, 24 days with loans, and 40 days with thefts and reports.
+- **Balance**: 60-day runs, seeds 1–8, theft off: 223 of 288 alive with wants, 279 with the comforts. Firewood running out when the woodward's household starves, town winter fuel (D22) and the producers whose trades don't pay wait for the balance pass (step 14). Details in `docs/STATUS.md`.
+- **Open decisions**: D27 (reports; can wait for the balance pass), D32 (wants or comforts), in `docs/DECISIONS.md`.
 - **Before starting a part**, read its section of `docs/STATUS.md` and any open decision it touches.

@@ -1,5 +1,5 @@
 extends TestCase
-## The cart route, market days and comforts (GDD §24, §24.1, §33).
+## The cart route, market days and wants (GDD §24, §24.1, §C3).
 
 const KG := 1000
 
@@ -152,10 +152,10 @@ func test_clothes_wear_out_and_are_replaced() -> void:
 	HouseholdPlanner.plan_all(w)
 	var wants_shoes := false
 	for entry in smith.plan["shopping"]:
-		wants_shoes = wants_shoes or (entry["item"] == "shoes" and entry.get("comfort", false))
-	assert_true(wants_shoes, "worn-out shoes are a comfort to replace on market day")
-	check(int(smith.plan["comforts"]["inn_meals"]) > 0, "and meals at the inn")
-	var table: Dictionary = smith.plan["comforts"]["table"]
+		wants_shoes = wants_shoes or (entry["item"] == "shoes" and entry.get("want", false))
+	assert_true(wants_shoes, "worn-out shoes are a want to replace on market day")
+	check(int(smith.plan["wants"]["inn_meals"]) > 0, "and meals at the inn")
+	var table: Dictionary = smith.plan["wants"]["table"]
 	assert_eq(str(table.get("item", "")), "bread", "the rest on a better table: bread, with no venison sold in town")
 	assert_eq(int(table.get("qty", 0)), 3 * 2 * HouseholdPlanner.TABLE_DAYS, "two days of meals for three")
 	var new_shoes := w.create_items(smith.stores, "shoes", 1, smith.owner_key(), "test")[0]

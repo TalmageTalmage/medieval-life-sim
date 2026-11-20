@@ -8,8 +8,9 @@ extends RefCounted
 ##   the shortfall (HouseholdPlanner._orders).
 ## Who lends: the households of its settlement, richest first, whose head thinks +10 or better
 ##   of the borrower's head (D31: §C3 says +20, but Phase 1's opinions stay near the +10
-##   neighbours start at, so +20 comes back with Phase 2). Each lends what it can spare: its coin at home beyond its savings
-##   target, its own bids and its dues. A household owes at most 8d in all.
+##   neighbours start at, so +20 comes back with Phase 2). Each lends what it can spare: its
+##   coin at home beyond its savings target, what it keeps aside (dues soon and owed, its own
+##   loans) and its own bids. A household owes at most 8d in all.
 ## The coin: set aside at the lender's home at once, the borrower's from then on, and fetched
 ##   by someone of the borrower's (MarketJobs.Borrow). The borrower plans its bids again with it.
 ## Repaying: from the borrower's first coin above its day's needs (what's left after its bids
@@ -146,17 +147,15 @@ static func lenders(world: WorldState, h: Household) -> Array[Household]:
 	return out
 
 
-## Coin a household can lend now: what it keeps at home, less its savings target, its own bids
-## and the dues it owes (all from its plan).
+## Coin a household can lend now: what it keeps at home, less its savings target, what it keeps
+## aside (dues soon and owed, its own loans) and its own bids (all from its plan).
 static func lendable_f(world: WorldState, h: Household) -> int:
 	if h.plan.is_empty() or not h.plan.has("coin"):
 		return 0
 	var key := h.owner_key()
-	var keep := float(h.plan["coin"]["savings_target"])
+	var keep := float(h.plan["coin"]["savings_target"]) + float(h.plan["coin"].get("kept_aside", 0.0))
 	for o: Dictionary in h.plan["orders"]["buy"]:
 		keep += int(o["qty"]) * float(o["price"])
-	for due: Dictionary in h.plan.get("owed", []):
-		keep += int(due["amount_f"])
 	var free := float(world.market.free_coin(world, key)) - keep
 	return maxi(mini(h.stores.count("coin", key), floori(free)), 0)
 

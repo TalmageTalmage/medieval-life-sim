@@ -113,7 +113,7 @@ static func plan_all(world: WorldState) -> void:
 		var h: Household = world.households[household_id]
 		plan_shopping(world, h)
 		plan_trip(world, h)
-		plan_comforts(world, h)
+		plan_wants(world, h)
 
 
 ## The steward gives the lord's household its keep each dawn from the lord's coin at the
@@ -123,57 +123,63 @@ const MANOR_KEEP_F := 60
 const LORD_COFFER_TARGET_F := 1200
 
 
-## Comforts (GDD §33), on market days: a household spends up to half its coin beyond its
-## savings target (half a year's coin costs) and dues owed, x its head's comfort spending
-## (Frugal 0.5, Spendthrift 2): 40% on clothes (worn-out ones first, then any below 60% of
-## their life), 40% on meals at the inn (one each), 20% put toward a better tool, a new one
-## for its trade when its best is below 75% (saved up over market days until it can be
-## bought). What those don't spend goes on a better table: tasty food (smoked venison) from
-## a shop in its settlement, or bread where there's none, up to TABLE_DAYS days of the
-## household's meals. The lord's household spends half the lord's coin beyond his coffer
-## target, handed to it by the steward.
-const COMFORT_SHARE := 0.5
+## Wants (GDD §C3, D30), in place of Phase 1's comforts:
+##   - The savings target: 4 days of the household's food spending (its meals at what it pays
+##     for them: grain as pottage, and half bread for households that buy their food), x2 if its
+##     head is Greedy. Dues falling due in the next 8 days, dues owed and loans owed are kept
+##     aside on top.
+##   - Once savings are met: tools below 40% of their life are mended or replaced, as a worn-out
+##     one (below 20%) always is (HouseholdPlanner.plan_household, plan_shopping).
+##   - With coin over twice the target, on market days: half of what's above it (and above the
+##     dues and loans), x the head's spending (Frugal 0.5, Spendthrift 2), goes 40% on clothes
+##     (worn-out ones first, then any below 60% of their life), 40% on meals at the inn (one
+##     each) and 20% put toward a spare tool of its trade (a second, while it has only one).
+##     What those don't spend goes on a better table: tasty food (smoked venison) from a shop
+##     in its settlement, or bread where there's none, up to TABLE_DAYS days of meals.
+## The lord's household spends half the lord's coin beyond his coffer target, handed to it by
+## the steward, the same way.
+const WANT_SHARE := 0.5
 const TABLE_DAYS := 2
-## The savings target: this much of a year's expected coin costs.
-const SAVINGS_YEAR_SHARE := 0.5
+const SAVINGS_FOOD_DAYS := 4.0
+const EXTRAS_ABOVE := 2.0
+const DUES_AHEAD_DAYS := 8
+const TOOL_WANT_BELOW := 0.4
 const CLOTHES_SHARE := 0.4
 const MEALS_SHARE := 0.4
 const CLOTHES_WORN_BELOW := 0.6
-const BETTER_TOOL_BELOW := 0.75
-## The tool a better one is bought of, by trade (everyone else: a knife).
+const SPARE_TOOLS := 2
+## The tool a spare one is bought of, by trade (everyone else: a knife).
 const TRADE_TOOL := {"farmer": "sickle", "woodward": "axe"}
 
 
-static func plan_comforts(world: WorldState, h: Household) -> void:
+static func plan_wants(world: WorldState, h: Household) -> void:
 	var plan := h.plan
 	if not plan.has("coin") or not Shops.is_market_day(world):
-		plan["comforts"] = {}
+		plan["wants"] = {}
 		return
 	var key := h.owner_key()
 	var budget := 0.0
 	if h.role == "manor":
 		var lord := Ownership.faction(h.faction_id)
 		var excess := Market.coin_held(world, lord) - LORD_COFFER_TARGET_F
-		budget = maxf(excess, 0.0) * COMFORT_SHARE * _head_multiplier(world, h, "comfort_spend_mult")
+		budget = maxf(excess, 0.0) * WANT_SHARE * _head_multiplier(world, h, "comfort_spend_mult")
 		var handed := mini(floori(budget), h.stores.count("coin", lord))
 		if handed > 0:
 			Shops._hand_over(world, h.stores, h.stores, "coin", handed, lord, key)
 		budget = handed
 	else:
-		var owed := 0
-		for o in plan.get("owed", []):
-			owed += int(o["amount_f"])
-		var spare := float(world.market.free_coin(world, key)) - float(plan["coin"]["savings_target"]) - owed
-		budget = maxf(spare, 0.0) * COMFORT_SHARE * _head_multiplier(world, h, "comfort_spend_mult")
+		var coin: Dictionary = plan["coin"]
+		var extra := float(world.market.free_coin(world, key)) - EXTRAS_ABOVE * float(coin["savings_target"]) \
+			- float(coin["kept_aside"])
+		budget = maxf(extra, 0.0) * WANT_SHARE * _head_multiplier(world, h, "comfort_spend_mult")
 	var shopping: Array = plan.get("shopping", [])
-	# A better tool: is one wanted? If so its share is saved toward it.
+	# A spare tool of its trade: is one wanted? If so its share is saved toward it.
 	var tool_id := str(TRADE_TOOL.get(h.role, "knife"))
-	var best := -1.0
-	var d_tool := world.content.item(tool_id)
+	var usable := 0
 	for tool in plan.get("tools", []):
-		if tool["item"] == tool_id:
-			best = maxf(best, float(tool["left"]))
-	var tool_wanted := best < BETTER_TOOL_BELOW and d_tool != null
+		if tool["item"] == tool_id and float(tool["left"]) > 0.0:
+			usable += 1
+	var tool_wanted := usable < SPARE_TOOLS and world.content.item(tool_id) != null
 	var tool_share := budget * (1.0 - CLOTHES_SHARE - MEALS_SHARE) if tool_wanted else 0.0
 	# Clothes: worn-out ones first, then the most worn, unless new ones wait at home.
 	var clothes_budget := budget * CLOTHES_SHARE
@@ -194,18 +200,18 @@ static func plan_comforts(world: WorldState, h: Household) -> void:
 			continue  # one of each kind a market day
 		var price := _town_price(world, h, str(entry[1]))
 		if clothes_spent + price <= clothes_budget:
-			shopping.append({"item": entry[1], "qty": 1, "max": price * 1.1, "urgency": 0.0, "comfort": true})
+			shopping.append({"item": entry[1], "qty": 1, "max": price * 1.1, "urgency": 0.0, "want": true})
 			clothes_spent += price
 			buying[entry[1]] = true
 	# Meals at the inn, one each, from their share and what the clothes left.
 	var meals_budget := budget - tool_share - clothes_spent
 	var meals := mini(int(plan["members"]), floori(meals_budget / Shops.MEAL_PRICE_F))
-	# The better tool, once enough has been put by for it.
+	# The spare tool, once enough has been put by for it.
 	if tool_wanted:
 		h.tool_fund += tool_share
 		var price := _town_price(world, h, tool_id)
 		if h.tool_fund >= price:
-			shopping.append({"item": tool_id, "qty": 1, "max": price * 1.1, "urgency": 0.0, "comfort": true})
+			shopping.append({"item": tool_id, "qty": 1, "max": price * 1.1, "urgency": 0.0, "want": true})
 			h.tool_fund -= price
 	else:
 		h.tool_fund = 0.0
@@ -221,11 +227,11 @@ static func plan_comforts(world: WorldState, h: Household) -> void:
 			var wanted := ceili(int(plan["members"]) * MEALS_PER_DAY * TABLE_DAYS / d.meals * d.units_per_display_unit())
 			var qty := mini(wanted, floori(table_budget / unit))
 			if qty * d.weight_kg(1) >= 0.5:  # a loaf or half a kg at least
-				shopping.append({"item": food_id, "qty": qty, "max": unit * 1.1, "urgency": 0.0, "comfort": true})
+				shopping.append({"item": food_id, "qty": qty, "max": unit * 1.1, "urgency": 0.0, "want": true})
 				table = {"item": food_id, "qty": qty}
 			break
 	plan["shopping"] = shopping
-	plan["comforts"] = {"budget": budget, "inn_meals": meals, "clothes": clothes_spent, "tool_fund": h.tool_fund, "table": table}
+	plan["wants"] = {"budget": budget, "inn_meals": meals, "clothes": clothes_spent, "tool_fund": h.tool_fund, "table": table}
 
 
 static func _has_spare(h: Household, item_id: String) -> bool:
@@ -443,21 +449,27 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	for inv in _household_inventories(world, h):
 		coin += inv.count("coin", key)
 	var dues := []
-	var dues_year := 0
 	for due in h.dues:
 		var due_day := _next_day_of_year(day, int(due["due_day_of_year"]))
 		dues.append({"what": due["what"], "amount_f": due["amount_f"], "in_days": due_day - day})
-		dues_year += int(due["amount_f"])
 	plan["owed"] = Obligations.owed(world, h)
-	var yearly := float(dues_year)
-	if not farm and h.role != "baker":
-		yearly += members * MEALS_PER_DAY * SimClock.DAYS_PER_YEAR * world.price_of("bread", h.settlement)
-	if h.role != "woodward":
-		yearly += hearths * StationSystem.HEARTH_HOURS_PER_DAY / per_unit * 20.0 * world.price_of("firewood", h.settlement)  # 16 days, winter counted double
-	var savings := yearly * SAVINGS_YEAR_SHARE * _head_multiplier(world, h, "savings_mult")
+	var owed_dues := 0
+	for due: Dictionary in plan["owed"]:
+		owed_dues += int(due["amount_f"])
+	var dues_ahead := 0
+	for due: Dictionary in dues:
+		if int(due["in_days"]) >= 1 and int(due["in_days"]) <= DUES_AHEAD_DAYS:
+			dues_ahead += int(due["amount_f"])
+	var savings := food_spending_per_day(world, h, members) * SAVINGS_FOOD_DAYS * _head_multiplier(world, h, "savings_mult")
 	var committed := world.market.committed_coin(key)
+	var kept_aside := float(dues_ahead + owed_dues + Credit.owed_f(world, h))
 	plan["coin"] = {"have": coin, "committed": committed, "dues": dues, "savings_target": savings,
-		"spare": maxf(coin - committed - savings, 0.0)}
+		"kept_aside": kept_aside, "spare": maxf(coin - committed - savings - kept_aside, 0.0)}
+	# Tools (GDD §C3): below 40% they're mended or replaced once savings are met; below 20% always.
+	var savings_met := coin - committed - kept_aside >= savings
+	for tool: Dictionary in tools:
+		var left := float(tool["left"])
+		tool["replace"] = left < TOOL_REPLACE_BELOW or (savings_met and left < TOOL_WANT_BELOW)
 
 	# What the trade makes for sale: its own use plus the demand it has seen.
 	var targets := {}
@@ -1046,6 +1058,17 @@ static func ready_food_to_buy(world: WorldState, h: Household) -> String:
 ## Ready food is too dear when a meal of it costs more than this many times a meal of pottage
 ## cooked at home (GDD §33): households that can cook then buy grain for all their meals.
 const READY_FOOD_DEAR := 3.0
+
+
+## What the household spends on food a day (GDD §C3's savings target is 4 days of it): its meals
+## at what it pays for them. Grain cooked as pottage; households that buy their food (not the
+## farmers or the bakers) eat half bread, at its board price.
+static func food_spending_per_day(world: WorldState, h: Household, members: int) -> float:
+	var bread_share := 0.0 if h.role == "baker" or not h.field_tiles.is_empty() else BREAD_SHARE
+	var bread := world.content.item("bread")
+	var bread_meal := world.price_of("bread", h.settlement) * bread.units_per_display_unit() / bread.meals
+	var meal := bread_share * bread_meal + (1.0 - bread_share) * pottage_meal_cost(world, h.settlement)
+	return members * MEALS_PER_DAY * meal
 
 
 ## What a meal of pottage costs a household to cook: half a kg of grain at its board's price,

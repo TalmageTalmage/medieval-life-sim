@@ -12,7 +12,10 @@ Each open question lists its options with the recommended one first. Values mark
   - **b**: a, and a bad name costs alms: the officers refuse alms to anyone Hostile (−40) or worse with the Barony. Harsher on repeat thieves' households.
   - **c**: a, and a report reaches the whole settlement (a stand-in for Phase 2's rumours): everyone in the thief's settlement thinks 15 worse of them.
   - **d**: the robbed learn only what they saw; who did it reaches them with Phase 2's rumours. Milder.
-
+- **D32. Wants cost lives** (asked 2026-11-20, after 10b). Wants as decided in D30 (a) leave 223 of 288 alive in 60 days on 8 seeds, against 279 with the comforts they replace (both with the tools fix). Neither part alone explains it: savings of 16 days of food instead of 4 gave 228, keeping tools until 20% gave 242. What's clear: with savings of 4 days of food, the households whose trades pay least (the woodward, the bakers, the town farmers) spend their buffer on market days and borrow more (341 loans on 8 seeds, 3260f lent and 1452f overdue at the end, against 292, 2837f and 1236f), and on seeds 5 and 8 the woodward's household starves and firewood runs out for everyone. Options:
+  - **a (recommended)**: keep Phase 1's comforts for now (wants as built come out; the tools fix stays: 279 alive). Bring wants back at the balance pass (step 14), once the producers' trades pay, and judge them there.
+  - **b**: keep wants as built (223) and let the balance pass deal with what they show.
+  - **c**: a mix, untested: the comforts' savings target (half a year's coin costs) and spending, with §C3's tool rules (mend or replace at 40%, a spare tool) added.
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).
 - **D2. Rain chances** (2026-11-18): a, keep 35 / 20 / 40 / 30%.

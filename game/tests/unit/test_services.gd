@@ -303,9 +303,9 @@ func test_the_lords_share_goes_in_with_the_grain() -> void:
 func test_the_manor_gets_its_keep_and_the_lord_sells_his_spare_grain() -> void:
 	_village()
 	var manor: Household = h["manor"]
-	var comforts := int(manor.plan["comforts"]["budget"])
-	check(comforts > 0, "day 1 is a market day: the lord spends a quarter of what's beyond his coffer target")
-	assert_eq(Market.coin_held(w, manor.owner_key()), HouseholdPlanner.MANOR_KEEP_F + comforts, "its keep, and the lord's comforts")
+	var wants := int(manor.plan["wants"]["budget"])
+	check(wants > 0, "day 1 is a market day: the lord spends a quarter of what's beyond his coffer target")
+	assert_eq(Market.coin_held(w, manor.owner_key()), HouseholdPlanner.MANOR_KEEP_F + wants, "its keep, and the lord's wants")
 	var barn := HouseholdPlanner.settlement_barn(w, "hale_market")
 	var lord := Ownership.faction("barony_of_hale")
 	w.create_items(barn.pile, "grain", 45 * KG, lord, "test")
