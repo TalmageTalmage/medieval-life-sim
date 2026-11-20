@@ -23,6 +23,12 @@ Where the build stands and what each finished part found. The newest is at the t
 
 ## Done
 
+### Fix: tools and coin left in someone's hands
+- **Found in 10b**: on seed 4, Agnes Woodward collected the axe from its repair, but her job was cut short before she put it away. Tools are fetched from home, so Ralph, who could fell, never found it; Agnes can't fell (a log needs 40 kg of room, she has 38). Firewood stopped, the household starved on days 29–30 and firewood ran out for everyone.
+- **Built**: `HouseholdJobs.PutAway` (score 2, just above resting): someone with nothing else to do, in their own settlement by day, takes the household's tools and coin home (tools by stack, the rest by `stash`).
+- **Survey** (60 days, seeds 1–8, theft off, on 10a and D31): 279 of 288 alive (259 without it): 34, 36, 31, 36, 34, 36, 36, 36.
+- **Tests** (`test_ai.gd`, 1): an idle person with the woodward's axe and coin puts them away, and the woodward can fetch the axe from home.
+
 ### D31: lenders need +10
 - `Credit.MIN_OPINION` is 10 (it was §C3's 20, at which no loan was ever made). The alms tests in `test_planner.gd` and `test_services.gd` now have every neighbour think less of the household, since a trusted household borrows before it asks for alms. The survey at +10 is 10a's: 259 of 288 alive, 308 loans.
 

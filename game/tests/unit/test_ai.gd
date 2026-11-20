@@ -141,3 +141,45 @@ func test_the_village_is_deterministic() -> void:
 	b.run_ticks(b.ticks_until_next_day() + 6000)
 	assert_eq(a.daily_hashes, b.daily_hashes)
 	assert_eq(a.compute_hash(), b.compute_hash())
+
+
+## A job cut short can leave the household's only axe in the hands of someone who can't fell
+## (a log needs 40 kg of room). With nothing else to do, they take it home, where the woodward
+## finds it.
+func test_an_idle_person_puts_the_households_tools_and_coin_away() -> void:
+	var built := _village()
+	var w: WorldState = built[0]
+	var h: Dictionary = built[1]
+	var people: Dictionary = built[2]
+	var wood: Household = h["woodward"]
+	var key := wood.owner_key()
+	var ralph: Pawn = people["woodward"][0]
+	var agnes: Pawn = people["woodward"][1]
+	var axe: ItemStack = null
+	for inv: Inventory in [wood.stores, ralph.inventory, agnes.inventory]:
+		for stack in inv.stacks:
+			if stack.item_id == "axe" and axe == null:
+				axe = stack
+				inv.remove_stack(stack)
+	assert_true(axe != null, "the woodward has an axe")
+	agnes.inventory.add(axe)
+	w.create_items(agnes.inventory, "coin", 7, key, "test")
+	w.clock.tick = 10 * SimClock.TICKS_PER_HOUR
+	agnes.tile = wood.home_tile + Vector2i(4, 4)
+	var HouseholdJobs := preload("res://scripts/ai/job_givers/household_jobs.gd")
+	var offer := HouseholdJobs.PutAway.new().offer(AIContext.new(w, agnes, w.clock.tick, {}, {}))
+	assert_false(offer.is_empty())
+	check(float(offer["score"]) > 1.0 and float(offer["score"]) < 10.0, "only instead of resting")
+	agnes.ai_enabled = false
+	JobSystem.abort(w, agnes)
+	agnes.actions = offer["actions"]
+	for i in 2000:
+		w.step()
+		if agnes.actions.is_empty():
+			break
+	assert_true(wood.stores.find(axe.id) != null, "the axe is at home")
+	assert_eq(agnes.inventory.count("coin", key), 0, "and the coin")
+	assert_true(HouseholdJobs.PutAway.new().offer(AIContext.new(w, agnes, w.clock.tick, {}, {})).is_empty(), "nothing left to put away")
+	var fetch: Variant = AIContext.new(w, ralph, w.clock.tick, {}, {}).fetch_tool("axe")
+	assert_true(fetch != null, "Ralph can fetch it from home")
+	assert_eq(w.ledger_problems.size(), 0)

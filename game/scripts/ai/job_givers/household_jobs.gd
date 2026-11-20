@@ -211,6 +211,40 @@ class Rest extends JobGiver:
 		return job(1.0, "rest:%d" % ctx.pawn.id, actions)
 
 
+## Leftovers: someone with nothing else to do (it scores just above resting), in their own
+## settlement by day, who carries the household's tools or coin takes them home, so the others
+## can find them there. A job cut short (by hunger, a fire or a failure) can leave a tool in
+## someone's hands; tools are fetched from home, so nobody else could use it (the woodward's
+## only axe, once).
+class PutAway extends JobGiver:
+	func kind() -> String:
+		return "put_away"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.has_home() or not ctx.is_daytime() \
+				or ctx.world.settlement_at(ctx.pawn.tile) != ctx.household.settlement:
+			return {}
+		var key := ctx.household.owner_key()
+		var home := home_ref(ctx)
+		var actions: Array = []
+		var coin := false
+		for stack in ctx.pawn.inventory.stacks:
+			if stack.owner != key:
+				continue
+			if stack.item_id == "coin":
+				coin = true
+			elif ctx.db.item(stack.item_id).category == ItemDef.Category.TOOL and not ctx.pawn.worn_clothing().has(stack):
+				var drop := JobScripts.drop(home, stack.item_id, 1)
+				drop["stack"] = stack.id
+				drop["optional"] = true
+				actions.append(drop)
+		if actions.is_empty() and not coin:
+			return {}
+		actions.push_front(JobScripts.go(ctx.household.home_tile))
+		actions.append(JobScripts.stash(home))
+		return job(2.0, "put_away:%d" % ctx.pawn.id, actions)
+
+
 ## Changing out of worn-out clothes when the household has new ones in its stores.
 class Dress extends JobGiver:
 	func kind() -> String:

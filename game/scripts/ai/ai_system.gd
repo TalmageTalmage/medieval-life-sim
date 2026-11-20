@@ -31,7 +31,7 @@ var givers: Array[JobGiver] = [
 	HouseholdJobs.Dress.new(),
 	TradeJobs.Farmer.new(), TradeJobs.Woodward.new(), TradeJobs.Baker.new(), TradeJobs.Smith.new(),
 	TradeJobs.Innkeeper.new(), TradeJobs.Hunter.new(),
-	HouseholdJobs.Deadwood.new(), HouseholdJobs.Torches.new(), HouseholdJobs.Rest.new(),
+	HouseholdJobs.Deadwood.new(), HouseholdJobs.Torches.new(), HouseholdJobs.PutAway.new(), HouseholdJobs.Rest.new(),
 ]
 
 ## Dev statistics (not part of the world's state): jobs taken by kind, and
