@@ -60,6 +60,9 @@ var dropped_torches: Dictionary = {}
 var alarms: Array[Dictionary] = []
 ## Tiles put out with water (FireSystem): tile -> the tick they're dry again.
 var soaked: Dictionary = {}
+## Whether NPCs steal food by the rule of GDD §17 (Theft). Off until the balance pass (D28): the
+## economy is built and balanced without it first. The console's `theft on` turns it on.
+var npc_theft := false
 ## Every crime (Law.record): crime id -> {"id", "crime", "pawn", "tile", "tick", "subject", "victim",
 ## "witnesses", "reporters" (the witnesses who'd tell), "reported": {} or {"tick", "by", "to"},
 ## and any details}. Kept for good: reports, and later the chronicle, need them.
@@ -678,6 +681,7 @@ func get_hash_state() -> Dictionary:
 		"soaked": soaked,
 		"events": events,
 		"crimes": crimes,
+		"npc_theft": npc_theft,
 	}
 
 
@@ -783,6 +787,7 @@ func _load_state(s: Dictionary) -> void:
 	soaked = s["soaked"]
 	events.assign(s["events"])
 	crimes = s.get("crimes", {})  # not in saves before 9b
+	npc_theft = bool(s.get("npc_theft", false))
 	unreported.clear()
 	var crime_ids := crimes.keys()
 	crime_ids.sort()

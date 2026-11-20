@@ -1,7 +1,8 @@
 class_name Theft
 extends RefCounted
 ## The NPC food theft rule (GDD §17, §37), the last step of a household's rationing (§10:
-## eat less, buy, eat the seed corn, ask for alms, steal).
+## eat less, buy, eat the seed corn, ask for alms, steal). Only while WorldState.npc_theft is on
+## (off until the balance pass, D28).
 ##
 ## Who steals: someone whose Hunger is at or below their theft_threshold (15), when
 ##   - their household has no food it can eat now: under a meal of ready food, or, if it
@@ -29,7 +30,7 @@ const CRIME := "theft"
 ## Whether the rule says this person steals now (everything but who's watching, which they
 ## judge where they steal).
 static func wants_to_steal(world: WorldState, p: Pawn) -> bool:
-	if not p.alive or p.hunger > p.theft_threshold:
+	if not world.npc_theft or not p.alive or p.hunger > p.theft_threshold:
 		return false
 	var h: Household = world.households.get(p.household_id)
 	if h == null:

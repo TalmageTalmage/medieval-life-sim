@@ -64,10 +64,10 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 - **Check-ins**: steps are split into parts (like 5a, 5b, 5c), with a check-in after each one.
 - **Reports**: give honest results (tests, twin sim, the alive count, prices), in plain language.
 
-## Status (2026-11-19)
-- **Phase 1a's steps 1–8 are done** (through 8: the dev tools). **D24 changed the order**: the player side (1b) waits until the economy is built and balanced. Phase 1c's economy work comes first as steps 9–12 (theft and witnesses, NPC routines, the balance pass, the burned-barn test without the player), then economy content from later phases (steps 13–15, D25), then 1b.
-- **Step 9 is done**: 9a the NPC food theft rule (`sim/theft.gd`), 9b reports to the lord's officers (`sim/law.gd`). **Next: step 10, NPC routines**, which starts with a question: the GDD has no spec for it.
-- 295 tests pass. Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload, and 40 days with thefts and reports.
-- **Balance**: 60-day runs, seeds 1–8, end with 268 of 288 alive. Seed 5 still collapses when firewood runs out; that, town winter fuel (D22) and the broke producers who die first wait for the balance pass (step 11). Details in `docs/STATUS.md`.
-- **Open decision**: D27 (reports to the lord's officers), in `docs/DECISIONS.md`.
+## Status (2026-11-20)
+- **Phase 1a's steps 1–8 are done** (through 8: the dev tools). **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, content first. Next in 1c: 10 credit and wants, 11 hired labour and wages, 12 the new chains (tanning, brewing, textiles, pottery), 13 NPC routines, 14 the balance pass, 15 the burned-barn test. Then 1b.
+- **Step 9 is built** (9a NPC food theft, `sim/theft.gd`; 9b reports, `sim/law.gd`), but **NPC food theft is switched off** until the balance pass (`WorldState.npc_theft`; console `theft on`; `--theft` for the sim and survey). **Next: step 10, credit and wants** (D29, D30).
+- 297 tests pass. Twin runs are clean (16 days: 36/36), also with --reload and --churn --reload, and 40 days with thefts and reports.
+- **Balance**: 60-day runs, seeds 1–8, theft off, end with 229 of 288 alive (the baseline for the content steps). Seed 5 collapses when firewood runs out; that, town winter fuel (D22) and the broke producers who die first wait for the balance pass (step 14). Details in `docs/STATUS.md`.
+- **Open decisions**: D27 (reports; can wait for the balance pass), D29 (credit), D30 (wants), in `docs/DECISIONS.md`.
 - **Before starting a part**, read its section of `docs/STATUS.md` and any open decision it touches.

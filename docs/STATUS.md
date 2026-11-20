@@ -2,14 +2,14 @@
 
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
-## Now (2026-11-19)
-- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 changed the order**: the player side (1b) waits until the economy is built and balanced. Phase 1c's economy work comes first as steps 9–12 (theft and witnesses, NPC routines, the balance pass, the burned-barn test without the player), then economy content from later phases (steps 13–15, D25), then 1b. See PLAN.md.
-- **Step 9** (theft and witnesses) is done: 9a the NPC food theft rule, 9b reports to the lord's officers. Next: step 10, NPC routines, which starts with a question (the GDD has no spec for it).
-- **Tests**: 295 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; and 40 days on seed 4 with 36 thefts, reloaded every day.
-- **Balance** (60 days, seeds 1–8, the survey): 268 of 288 alive (265 after 9a, 240 before it). Four seeds lose nobody. Seed 5 still collapses (26 alive) when firewood runs out in year 3's winter. Runs swing by ±30 between builds, so compare totals over 8 seeds.
-- **Left for the balance pass** (step 11): firewood running out (town households without their winter fuel, D22; the woodward going broke on a cheap hamlet board, firewood at its cap in town), and the first deaths among broke producers (smiths, bakers, around days 39–46) while coin pools at the inn, the shop and the carter.
-- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts (seen and reported) and coin in one report; `--no-theft` turns the theft rule off to compare. Run it before and after any change that touches food, prices or work.
-- **Open**: D27 (reports to the lord's officers).
+## Now (2026-11-20)
+- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 10 credit and wants, 11 hired labour and wages, 12 the new chains (tanning, brewing, textiles, pottery), 13 NPC routines, 14 the balance pass, 15 the burned-barn test without the player. Then 1b. See PLAN.md.
+- **Step 9** (theft and witnesses) is built: 9a the NPC food theft rule, 9b reports to the lord's officers. **NPC food theft is switched off** until the balance pass (D28): `WorldState.npc_theft`, the console's `theft on`, `--theft` for the sim and the survey. Reports still work for any crime. Next: step 10, credit and wants (D29 and D30 are its questions).
+- **Tests**: 297 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; and 40 days on seed 4 with thefts, reloaded every day.
+- **Balance** (60 days, seeds 1–8, the survey, theft off): 229 of 288 alive. This is the baseline for the content steps. With theft on it was 268; seed 5 collapses to 4 of 36 without it, when firewood runs out in year 3's winter. Runs swing by ±30 between builds, so compare totals over 8 seeds.
+- **Left for the balance pass** (step 14): firewood running out (town households without their winter fuel, D22; the woodward going broke on a cheap hamlet board, firewood at its cap in town), and the first deaths among broke producers (bakers, farmers, smiths, from day 24) while coin pools at the inn, the shop and the carter.
+- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts (seen and reported) and coin in one report; `--theft` turns NPC theft on. Run it before and after any change that touches food, prices or work.
+- **Open**: D27 (reports; can wait for the balance pass), D29 (credit) and D30 (wants), the last two for step 10.
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
@@ -21,6 +21,11 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### D28: theft switched off; content before the balance pass
+- **Built**: `WorldState.npc_theft` (saved and hashed; off in a new world, and in saves from before it), checked first by `Theft.wants_to_steal`. The console's `theft [on|off]`; `--theft` for `headless_sim.gd` and the survey (it replaces the survey's `--no-theft`). The rest of 9a and 9b stays as it was: alms through the day, the crime records and reports.
+- **Survey** (60 days, seeds 1–8, theft off): 229 of 288 alive (seeds 30, 34, 35, 25, 4, 30, 36, 35); 9a's run with theft off gave 230. Deaths: bakers 8, farmers 8, the inn 3, the manor 3, smiths 3, the woodward's 2, the hunter 1. Seed 5 falls to 4 of 36 once firewood runs out.
+- **Tests** (2 more): theft switched off stops even a desperate thief, is off in a new world and is kept in a save; the console's switch.
 
 ### 9b: reports to the lord's officers
 - **Built** (`sim/law.gd`, GDD §37): every crime is kept in `WorldState.crimes` (saved and hashed; the record has who saw it, the owner wronged, whether and to whom it was reported). `WorldState.record_crime` goes through `Law.record`. Each theft (food, the lord's deer or trees, a harvest; not arson) turns its witnesses against the thief at once: −15, or −40 for one who was robbed (moved from 9a's `Theft` and now for every kind of theft). A witness outside the criminal's household reports to the reeve, the steward or the lord on meeting one: both awake, within 4 tiles, nothing between them; checked every 10 ticks by the `Law` system (after fire). An officer who sees a crime knows at once. Once reported: the criminal's reputation with the Barony falls by its `crime_reputation` (theft −10, poaching −15, timber −10, any other −10), and those robbed who didn't see it think 40 worse of the thief. `WorldState.unreported` lists the crimes still to tell (worked out again on loading).

@@ -902,7 +902,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Consequences**:
   - **Opinion**: for a theft (food, the lord's deer or trees, someone's harvest), each witness's opinion of you −15 at once, or −40 for a witness who was robbed. Once it's reported, those robbed who didn't see it learn who did it: −40. For goods of the lord's, the one robbed is the lord.
   - **Faction reputation**: −10 with the Barony once the report is made (poaching −15, stealing timber −10; any other crime, such as arson, −10). A bad name has no other effect yet in Phase 1.
-- **NPC food theft**: the rule in §17, with a threshold of 15 for everyone. In Phase 1 (D26):
+- **NPC food theft**: the rule in §17, with a threshold of 15 for everyone. It's built but switched off until the balance pass (D28), so the rest of the economy is built and balanced without it. In Phase 1 (D26):
   - **No food**: under a meal the household can eat now: ready food, or, if it can cook (its hearth lit, or fuel for it at home), ready food, grain and raw meat together. Food bought and not yet carried home counts, since it's coming.
   - **No alms**: the household has none to ask for today (§33): given already, or none to be had.
   - **Can't buy any**: its coin, less what it owes on open deals, is under the cheapest meal for sale in its settlement: a meal at the inn (2f), a meal of ready food at a counter or stall, or the smallest lot of food on the board (grain only if it can cook).

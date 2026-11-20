@@ -173,19 +173,17 @@ game/tests/            GUT tests + headless_sim.gd
 
 - **Done when**: a 60-day headless run keeps both settlements stable, two runs from the same seed hash identically, the ledger is clean, and saving and loading gives back the same state.
 
-**The order from here (D24, 2026-11-19)**: the player side waits until the whole economy is built and balanced. Phase 1c's economy work comes first (steps 9–12, run and checked without a player), then economy content pulled forward from later phases (D25), and only then 1b and the checks that need the player.
+**The order from here (D24, D28)**: the player side waits until the whole economy is built and balanced. Phase 1c's economy work comes first, the content before the balance pass, and only then 1b and the checks that need the player. NPC food theft (step 9) is built but switched off until the balance pass (D28).
 
 **1c — A living economy and the success test** (before 1b). Steps 9 onward, each split into parts with a check-in after each:
-9. **Theft and witnesses**: 9a the NPC food theft rule (GDD §17, §37); 9b witnesses report to the reeve or the steward, with the opinion and faction reputation changes.
-10. **NPC routines**: what the daily round still lacks, to be settled as a question when the step starts (the GDD has no spec yet).
-11. **The balance pass**: the hamlet runs a small grain surplus, the town a small deficit, and they trade. With it: the town's winter fuel (D22), the broke producers who die first, town firewood at its cap, and the stability checks of GDD §42.
-12. **The success test, without the player**: burning the hamlet's barn spikes local prices. Households with coin buy from Hale Market and those without ration, eat their seed and steal, and the town's price rises too, with no scripting. With it, the scripted consequence tests.
+9. **Theft and witnesses** (done): 9a the NPC food theft rule (GDD §17, §37); 9b witnesses report to the reeve or the steward, with the opinion and faction reputation changes. Switched off until step 14.
+10. **Credit and wants** (Phase 2's §C3, D25): credit between neighbours, and planner wants in place of the comforts stand-in.
+11. **Hired labour and wages**: odd jobs and wages (the deferred design, to be settled as a question when the step starts).
+12. **New production chains** that use what the map already has, a part each: tanning and leatherwork from the deer's hides, brewing from the grain, then textiles (a flax or wool chain) and pottery.
+13. **NPC routines**: what the daily round still lacks, to be settled as a question when the step starts (the GDD has no spec yet).
+14. **The balance pass**, with NPC food theft switched back on: the hamlet runs a small grain surplus, the town a small deficit, and they trade. With it: the town's winter fuel (D22), the broke producers who die first, town firewood at its cap, and the stability checks of GDD §42.
+15. **The success test, without the player**: burning the hamlet's barn spikes local prices. Households with coin buy from Hale Market and those without ration, eat their seed and steal, and the town's price rises too, with no scripting. With it, the scripted consequence tests.
 - **Done when**: the burned-barn test passes and the §42 checks that don't need the player pass.
-
-**Economy content from later phases** (after step 12, D25). Each addition gets its own balance check before the next:
-13. Phase 2's credit between neighbours and planner wants (the comforts stand-in goes).
-14. Hired labour and wages (odd jobs; the deferred design).
-15. Phase 8 chains that use what the map already has: tanning and leatherwork from the deer's hides, brewing from the grain, then textiles (a flax or wool chain) and pottery.
 - Phase 4's trade network waits for the bigger world.
 
 **1b — The player side** (after the economy).
@@ -282,4 +280,4 @@ game/tests/            GUT tests + headless_sim.gd
 No early cut: the first release comes after all phases (1–9) are done. Each phase ends with a playable internal build that passes its checks.
 
 ## Next action
-Phase 1c, step 10: NPC routines (see the order above and docs/STATUS.md).
+Phase 1c, step 10: credit and wants (see the order above and docs/STATUS.md).

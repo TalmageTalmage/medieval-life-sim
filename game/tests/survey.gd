@@ -9,13 +9,13 @@ extends SceneTree
 ##   --every=N         print the alive count every N days (default 10)
 ##   --no-dry-loss     summer dry spells cost the wheat nothing (for comparing with and without)
 ##   --deaths          list every death (default: the first 6 of each seed)
-##   --no-theft        nobody steals food (for comparing with and without the theft rule)
+##   --theft           NPCs steal food when starving (off by default until the balance pass, D28)
 ## Exit code 1 if any seed's ledger finds unexplained changes.
 
 const STAPLES := ["grain", "bread", "firewood"]
 const DEATHS_SHOWN := 6
 
-var _no_theft := false
+var _theft := false
 
 
 func _initialize() -> void:
@@ -24,13 +24,13 @@ func _initialize() -> void:
 	var days := str(args.get("days", "60")).to_int()
 	var every := maxi(1, str(args.get("every", "10")).to_int())
 	var all_deaths := args.has("deaths")
-	_no_theft = args.has("no-theft")
+	_theft = args.has("theft")
 	if args.has("no-dry-loss"):
 		for plant_id in ContentDB.shared().plants:
 			(ContentDB.shared().plant(str(plant_id)) as PlantDef).dry_spell_yield_loss = 0.0
 
 	print("Survey: seeds %s, %d days each%s%s" % [", ".join(seeds.map(func(s): return str(s))), days,
-		", no dry-spell losses" if args.has("no-dry-loss") else "", ", no food theft" if _no_theft else ""])
+		", no dry-spell losses" if args.has("no-dry-loss") else "", ", NPCs steal food" if _theft else ""])
 	var started := Time.get_ticks_usec()
 	var results: Array[Dictionary] = []
 	for seed_value in seeds:
@@ -64,9 +64,7 @@ func _initialize() -> void:
 func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 	var world := WorldState.new(seed_value)
 	StartingPeople.populate(world, StartingVillage.build(world))
-	if _no_theft:
-		for pawn_id in world.people_ids():
-			(world.people[pawn_id] as Pawn).theft_threshold = -1.0
+	world.npc_theft = _theft
 	var t0 := Time.get_ticks_usec()
 	var alive_by_day := PackedInt32Array()
 	var deaths: Array[Dictionary] = []

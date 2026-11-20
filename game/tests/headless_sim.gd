@@ -10,6 +10,7 @@ extends SceneTree
 ##   --churn      add a test system that changes random tiles every in-game hour
 ##   --empty      skip the starting village (households, stations, trees, stores)
 ##   --csv=path   write one row of stats per day
+##   --theft      NPCs steal food when starving (off by default until the balance pass, D28)
 ##   --reload     save the world to a file and load it back halfway through every day, then go on
 ##                with the loaded world (with --twin, the twin runs on unsaved: a saving check)
 ## Exit code 1 if the ledger finds unexplained changes, the twin worlds diverge or a reload
@@ -20,6 +21,7 @@ const TileChurnSystem := preload("res://tests/support/tile_churn_system.gd")
 ## The --reload save file: one per run (seed and process), removed at the end, so runs side
 ## by side don't load each other's worlds.
 var _reload_path := ""
+var _theft := false
 
 
 func _initialize() -> void:
@@ -31,6 +33,7 @@ func _initialize() -> void:
 	var empty := args.has("empty")
 	var csv_path := str(args.get("csv", ""))
 	var reload := args.has("reload")
+	_theft = args.has("theft")
 	_reload_path = "user://headless_reload-%d-%d%s" % [seed_value, OS.get_process_id(), SaveManager.EXTENSION]
 
 	var worlds: Array[WorldState] = [_make_world(seed_value, churn, empty)]
@@ -190,6 +193,7 @@ func _make_world(seed_value: int, churn: bool, empty: bool) -> WorldState:
 		StartingPeople.populate(world, StartingVillage.build(world))
 	if churn:
 		_add_churn(world)
+	world.npc_theft = _theft
 	return world
 
 
