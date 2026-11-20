@@ -12,6 +12,7 @@ extends SceneTree
 ##   --csv=path   write one row of stats per day
 ##   --theft      NPCs steal food when starving (off by default until the balance pass, D28)
 ##   --credit-opinion=N  the opinion a lender needs of a borrower (default 10, D31)
+##   --no-labour  nobody hires (to compare with and without the labour board)
 ##   --reload     save the world to a file and load it back halfway through every day, then go on
 ##                with the loaded world (with --twin, the twin runs on unsaved: a saving check)
 ## Exit code 1 if the ledger finds unexplained changes, the twin worlds diverge or a reload
@@ -35,6 +36,7 @@ func _initialize() -> void:
 	var csv_path := str(args.get("csv", ""))
 	var reload := args.has("reload")
 	_theft = args.has("theft")
+	Labour.enabled = not args.has("no-labour")
 	if args.has("credit-opinion"):
 		Credit.min_opinion = str(args["credit-opinion"]).to_int()
 	_reload_path = "user://headless_reload-%d-%d%s" % [seed_value, OS.get_process_id(), SaveManager.EXTENSION]
@@ -124,6 +126,8 @@ func _initialize() -> void:
 		print("Spoiled in all: %s" % ("nothing" if spoiled == "" else spoiled))
 		print("Crimes: %s" % _crimes_text(worlds[0]))
 		print("Credit: %s" % _credit_text(worlds[0]))
+		print("Labour: %d hires, %df paid in wages, %df owed for wages unpaid" % [int(worlds[0].stats.get("hires", 0)),
+			int(worlds[0].stats.get("wages_f", 0)), int(worlds[0].stats.get("wages_owed_f", 0))])
 		print("Deer: %s" % _deer_summary(worlds[0]))
 		print("Died: %s" % ("nobody" if deaths.is_empty() else "; ".join(deaths)))
 		var given := PackedStringArray()

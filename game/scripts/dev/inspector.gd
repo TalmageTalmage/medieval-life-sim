@@ -348,6 +348,10 @@ static func _pawn(world: WorldState, p: Pawn, lines: PackedStringArray) -> void:
 				goods.append("%s %s" % [world.content.item(item_id).format_quantity(int(e["goods"][item_id])), item_id])
 			what = "%s from %s" % [", ".join(goods), _owner_link(world, str(e["victim"]))]
 		crimes.append("%s of %s at %s (%s)" % [e["crime"], what, _when(int(e["tick"])), esc(Law.report_state(world, e))])
+	var hire := Labour.hire_of(world, p)
+	if not hire.is_empty():
+		lines.append("[b]Hired today[/b]   by %s for %df: %s" % [link(world, "household:%d" % int(hire["employer"])), int(hire["wage_f"]),
+			"paid" if bool(hire["paid"]) else ("working" if bool(hire["worked"]) else "not started")])
 	if crimes.size() > MAX_LIST:
 		crimes = crimes.slice(crimes.size() - MAX_LIST)
 		crimes.insert(0, "...")
@@ -455,6 +459,7 @@ static func _household(world: WorldState, h: Household, lines: PackedStringArray
 				due.get("to", "?"), int(due.get("due_day_of_year", 0)) + 1])
 		lines.append("[b]Dues[/b]   " + esc("; ".join(dues)))
 	_credit(world, h, lines)
+	_hands(world, h, lines)
 	if not h.spoiled.is_empty():
 		lines.append("  Spoiled lately: " + esc(str(h.spoiled)))
 	if not h.sold.is_empty():
@@ -644,6 +649,27 @@ static func _credit(world: WorldState, h: Household, lines: PackedStringArray) -
 	if waiting > 0:
 		parts.append("%df lent to it waiting at the lender's" % waiting)
 	lines.append("[b]Credit[/b]   " + "; ".join(parts))
+
+
+## Today's hires (Labour): the hands a household took on, and those of its own working for others.
+static func _hands(world: WorldState, h: Household, lines: PackedStringArray) -> void:
+	var took := PackedStringArray()
+	var gave := PackedStringArray()
+	var ids := world.hires.keys()
+	ids.sort()
+	for hire_id in ids:
+		var hire: Dictionary = world.hires[hire_id]
+		var worker: Pawn = world.people.get(int(hire["worker"]))
+		var text := "%s for %df (%s)" % [link(world, "pawn:%d" % int(hire["worker"])), int(hire["wage_f"]),
+			"paid" if bool(hire["paid"]) else ("working" if bool(hire["worked"]) else "not started")]
+		if int(hire["employer"]) == h.id:
+			took.append(text)
+		elif worker != null and worker.household_id == h.id:
+			gave.append(text + " at " + link(world, "household:%d" % int(hire["employer"])))
+	if not took.is_empty():
+		lines.append("[b]Hands today[/b]   " + ", ".join(took))
+	if not gave.is_empty():
+		lines.append("[b]Working for others today[/b]   " + ", ".join(gave))
 
 
 static func _faction(world: WorldState, f: Faction, lines: PackedStringArray) -> void:

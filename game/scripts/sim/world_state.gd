@@ -63,6 +63,9 @@ var soaked: Dictionary = {}
 ## Loans between households (Credit): loan id -> {"id", "lender", "borrower" (household ids),
 ## "amount_f", "day", "due_day", "repaid_f"}. Kept once repaid: an unpaid one is the lender's claim.
 var loans: Dictionary = {}
+## Today's hires (Labour): hire id -> {"id", "day", "settlement", "employer" (household id),
+## "worker" (pawn id), "task", "wage_f", "worked", "paid", "grants" (the day's rights)}.
+var hires: Dictionary = {}
 ## Whether NPCs steal food by the rule of GDD §17 (Theft). Off until the balance pass (D28): the
 ## economy is built and balanced without it first. The console's `theft on` turns it on.
 var npc_theft := false
@@ -686,6 +689,7 @@ func get_hash_state() -> Dictionary:
 		"crimes": crimes,
 		"npc_theft": npc_theft,
 		"loans": loans,
+		"hires": hires,
 	}
 
 
@@ -793,6 +797,7 @@ func _load_state(s: Dictionary) -> void:
 	crimes = s.get("crimes", {})  # not in saves before 9b
 	npc_theft = bool(s.get("npc_theft", false))
 	loans = s.get("loans", {})  # not in saves before 10a
+	hires = s.get("hires", {})  # not in saves before 11a
 	unreported.clear()
 	var crime_ids := crimes.keys()
 	crime_ids.sort()

@@ -2,6 +2,8 @@ extends RefCounted
 ## Jobs for the market (GDD §11): collecting what the household bought on a board,
 ## and going to the other settlement's board when a need is urgent.
 
+const TradeJobs := preload("res://scripts/ai/job_givers/trade_jobs.gd")
+
 
 ## Pay for and carry home goods the household bought: take the coin from home, pay
 ## at the seller's, carry away what can be carried, and put it in the stores.
@@ -489,3 +491,60 @@ class Repay extends JobGiver:
 				JobScripts.go(ctx.household.home_tile), JobScripts.stash(home_ref(ctx))])
 			return job(63.0, tag, actions)
 		return {}
+
+
+## Hired work (GDD §34, Labour): someone hired for the day does the employer's work as one of
+## its own: the job the employer's trade would give one of its members, with every action
+## marked for the employer (what's made is the employer's) and with the hire (the day counts as
+## worked). Nothing to do for the employer just now: nothing here (the worker's own trade waits).
+class HiredWork extends JobGiver:
+	var _trades := {"farmer": TradeJobs.Farmer.new()}
+
+	func kind() -> String:
+		return "hired"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not Labour.at_work(ctx.world, ctx.pawn):
+			return {}
+		var hire := Labour.hire_of(ctx.world, ctx.pawn)
+		var employer: Household = ctx.world.households.get(int(hire["employer"]))
+		if employer == null or not _trades.has(employer.role):
+			return {}
+		var for_employer := AIContext.new(ctx.world, ctx.pawn, ctx.tick, ctx.claims, ctx.claimed_sites)
+		for_employer.household = employer
+		var work: Dictionary = (_trades[employer.role] as JobGiver).offer(for_employer)
+		if work.is_empty():
+			return {}
+		for a: Dictionary in work["actions"]:
+			a["for"] = employer.owner_key()
+			a["hire"] = int(hire["id"])
+			if a["type"] == "take" and not a.has("owner"):
+				a["owner"] = employer.owner_key()  # the employer's seed and grain, not anyone else's
+		return job(float(work["score"]), str(work["tag"]), work["actions"])
+
+
+## Paid for a hired day (Labour.pay): after 17:00 the worker brings the employer's things back to
+## its home and is paid there, then goes home. Not for a day not started.
+class Wages extends JobGiver:
+	func kind() -> String:
+		return "wages"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		var hire := Labour.hire_of(ctx.world, ctx.pawn)
+		if hire.is_empty() or bool(hire["paid"]) or not bool(hire["worked"]) or ctx.hour < Labour.PAY_HOUR \
+				or not ctx.has_home():
+			return {}
+		var employer: Household = ctx.world.households.get(int(hire["employer"]))
+		if employer == null:
+			return {}
+		var place := "home:%d" % employer.id
+		var actions: Array = [JobScripts.go(employer.home_tile)]
+		for stack in ctx.pawn.inventory.stacks:
+			if stack.owner == employer.owner_key():
+				var back := JobScripts.drop(place, stack.item_id, stack.quantity)
+				back["stack"] = stack.id
+				back["optional"] = true
+				actions.append(back)
+		actions.append_array([{"type": "wage", "hire": int(hire["id"])}, JobScripts.go(ctx.household.home_tile),
+			JobScripts.stash(home_ref(ctx))])
+		return job(66.0, "wages:%d" % int(hire["id"]), actions)

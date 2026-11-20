@@ -27,12 +27,15 @@ var givers: Array[JobGiver] = [
 	HouseholdJobs.Fuel.new(), HouseholdJobs.Cook.new(), HouseholdJobs.BarnGrain.new(), HouseholdJobs.Water.new(),
 	MarketJobs.Trip.new(), MarketJobs.Collect.new(), MarketJobs.Shopping.new(), MarketJobs.Dues.new(),
 	MarketJobs.Remit.new(), MarketJobs.Repair.new(), MarketJobs.Carter.new(), MarketJobs.Stall.new(), MarketJobs.Borrow.new(),
-	MarketJobs.Alms.new(), MarketJobs.Repay.new(),
+	MarketJobs.Alms.new(), MarketJobs.Repay.new(), MarketJobs.Wages.new(), MarketJobs.HiredWork.new(),
 	HouseholdJobs.Dress.new(),
 	TradeJobs.Farmer.new(), TradeJobs.Woodward.new(), TradeJobs.Baker.new(), TradeJobs.Smith.new(),
 	TradeJobs.Innkeeper.new(), TradeJobs.Hunter.new(),
 	HouseholdJobs.Deadwood.new(), HouseholdJobs.Torches.new(), HouseholdJobs.PutAway.new(), HouseholdJobs.Rest.new(),
 ]
+
+## Someone hired for the day (Labour) doesn't work their own trade until it's over.
+const TRADE_KINDS := ["farmer", "woodward", "baker", "smith", "inn", "hunter"]
 
 ## Dev statistics (not part of the world's state): jobs taken by kind, and
 ## failures by kind and reason.
@@ -117,11 +120,14 @@ func offers(world: WorldState, p: Pawn, tick: int) -> Array[Dictionary]:
 	var taken := claims_and_sites(world)
 	var ctx := AIContext.new(world, p, tick, taken[0], taken[1])
 	var out: Array[Dictionary] = []
+	var hired := Labour.at_work(world, p)
 	for giver in givers:
 		var kind := giver.kind()
 		var entry := {"kind": kind, "score": -1.0, "tag": "", "first": "", "why": ""}
 		var cooldown := int(p.ai_cooldowns.get(kind, 0))
-		if cooldown > tick:
+		if hired and TRADE_KINDS.has(kind):
+			entry["why"] = "hired out today"
+		elif cooldown > tick:
 			entry["why"] = "cooling down for %d min" % ceili((cooldown - tick) * SimClock.GAME_SECONDS_PER_TICK / 60.0)
 		else:
 			var offer := giver.offer(ctx)
@@ -149,9 +155,10 @@ func offers(world: WorldState, p: Pawn, tick: int) -> Array[Dictionary]:
 func choose(world: WorldState, p: Pawn, tick: int, claims: Dictionary, sites: Dictionary) -> Dictionary:
 	var ctx := AIContext.new(world, p, tick, claims, sites)
 	var best := {}
+	var hired := Labour.at_work(world, p)
 	for giver in givers:
 		var kind := giver.kind()
-		if int(p.ai_cooldowns.get(kind, 0)) > tick:
+		if int(p.ai_cooldowns.get(kind, 0)) > tick or (hired and TRADE_KINDS.has(kind)):
 			continue
 		var offer := giver.offer(ctx)
 		if offer.is_empty():

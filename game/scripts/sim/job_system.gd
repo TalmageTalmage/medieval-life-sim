@@ -42,6 +42,9 @@ extends SimSystem
 ##        thinks someone sees them and isn't desperate
 ##   {"type": "repay", "loan": id, "qty": n}   at the lender's home: hand over up to n of the
 ##        household's coin carried toward a loan (see Credit.repay)
+##   {"type": "wage", "hire": id}       at the employer's home after a hired day: be paid (Labour.pay)
+## Any action may carry "for": an employer's owner key and "hire": id (Labour): work done for an
+## employer is the employer's, and a barn drop's lord's share is taken from the employer's grain.
 ##   {"type": "set_alight", "tile": Vector2i}   set a tile next to you alight with the lit torch in hand
 ##   {"type": "throw_water", "tile": Vector2i}  throw the bucket of water you carry on a burning tile
 ##        within 2 tiles (see FireSystem.throw_water)
@@ -233,6 +236,9 @@ func _step(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 		"repay":
 			var repaid := Credit.repay(world, p, int(a["loan"]), int(a["qty"]))
 			return DONE if repaid == "" else _fail(p, repaid)
+		"wage":
+			var paid := Labour.pay(world, p, int(a["hire"]))
+			return DONE if paid == "" else _fail(p, paid)
 		"throw_water":
 			if not a.has("end_tick"):
 				_hold(p, a, tick, THROW_TICKS)
@@ -474,25 +480,30 @@ static func sources(world: WorldState, p: Pawn, a: Dictionary) -> Array[Inventor
 	return out
 
 
-## How much of an item the worker can lawfully use from their sources.
+## How much of an item the worker can lawfully use from their sources. Work done for an employer
+## ("for", Labour) uses only the employer's goods.
 static func available(world: WorldState, p: Pawn, a: Dictionary, item_id: String) -> int:
 	var day := world.clock.day_index()
+	var only := str(a.get("for", ""))
 	var total := 0
 	for inv in sources(world, p, a):
 		for stack in inv.stacks:
-			if stack.item_id == item_id and world.ownership.check_take(world, p, stack, day)["allowed"]:
+			if stack.item_id == item_id and (only == "" or stack.owner == only) \
+					and world.ownership.check_take(world, p, stack, day)["allowed"]:
 				total += stack.quantity
 	return total
 
 
 static func _consume(world: WorldState, p: Pawn, a: Dictionary, item_id: String, qty: int, cause: String) -> int:
 	var day := world.clock.day_index()
+	var only := str(a.get("for", ""))
 	var remaining := qty
 	for inv in sources(world, p, a):
 		for stack in inv.stacks.duplicate():
 			if remaining <= 0:
 				return 0
-			if stack.item_id != item_id or not world.ownership.check_take(world, p, stack, day)["allowed"]:
+			if stack.item_id != item_id or (only != "" and stack.owner != only) \
+					or not world.ownership.check_take(world, p, stack, day)["allowed"]:
 				continue
 			var n := mini(remaining, stack.quantity)
 			world.consume_items(inv, stack, n, cause)
@@ -526,7 +537,10 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 	var site: Vector2i = a.get("site", p.tile)
 	var cause := "recipe:" + r.id
 	# Rights: work on someone else's land without the right is still done, unlawfully.
-	var owner := p.owner_key()
+	# Work done for an employer (Labour) is the employer's.
+	var owner := str(a.get("for", p.owner_key()))
+	if a.has("hire"):
+		Labour.note_work(world, int(a["hire"]))
 	if r.site != "" and r.required_right != "":
 		var subject := world.site_subject(r.site, site)
 		var verdict := world.ownership.check_recipe(world, p, r, subject, day)
@@ -535,7 +549,7 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 			world.record_crime(p, verdict["crime"], subject)
 	elif r.site == "ripe_wheat":
 		owner = str(world.crops[site]["owner"])
-		if not world.ownership.belongs_to(p, owner):
+		if not world.ownership.belongs_to(p, owner) and str(a.get("for", "")) != owner:
 			world.record_crime(p, "theft", "field", {"victim": owner})
 	for item_id in r.inputs:
 		_consume(world, p, a, item_id, r.inputs[item_id], cause)
@@ -675,7 +689,7 @@ func _drop(world: WorldState, p: Pawn, a: Dictionary) -> int:
 	var moved := world.move_items(p.inventory, to, item_id, qty, str(a.get("owner", "")))
 	p.forget_missing_equipment()
 	if moved > 0 and a.get("share", false):
-		Obligations.lords_share(world, p, place, moved)
+		Obligations.lords_share(world, p, place, moved, str(a.get("for", "")))
 	return DONE if moved > 0 else _fail(p, "carrying no " + item_id)
 
 

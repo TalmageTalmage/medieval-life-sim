@@ -161,8 +161,10 @@ static func pay(world: WorldState, p: Pawn, h: Household, index: int) -> String:
 
 ## The lord's share of grain just put in a barn: a tenth becomes his (and the reeve
 ## takes his wage from the hamlet's). Returns the share.
-static func lords_share(world: WorldState, p: Pawn, place: String, qty: int) -> int:
+static func lords_share(world: WorldState, p: Pawn, place: String, qty: int, for_owner: String = "") -> int:
 	var h: Household = world.households.get(p.household_id)
+	if Ownership.kind_of(for_owner) == "household":  # grain threshed by a hired hand is the employer's
+		h = world.households.get(Ownership.id_of(for_owner).to_int())
 	var inv := world.place_inventory(place)
 	if h == null or inv == null:
 		return 0

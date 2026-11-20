@@ -428,7 +428,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 
 **Deferred: to be designed later**
 - Mood, Warmth, Thirst, Hygiene
-- Odd jobs, hired labor and wages (needed by Phase 4 for caravan guards)
+- Odd jobs, hired labor and wages (needed by Phase 4 for caravan guards). *Brought forward to Phase 1c: day labour on the boards (D33, §34).*
 - Debt enforcement
 - The per-NPC desperation and willingness-to-steal system
 
@@ -860,6 +860,13 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **The player**: you know a board's prices after visiting it that day. The carter knows both boards.
   - **NPC households**: they see their own settlement's board every day. They know the other board's prices as of the last time one of them stood at it. At the start, everyone knows both boards' opening prices.
   - **The carter brings news** (until rumors, Phase 2): whenever he stands at the other settlement's board, the households of his own settlement know it as he saw it: its prices, and what's offered there.
+
+- **Hired labour** (D33, step 11a): a day's work is posted and taken on each settlement's board at dawn, like a good, at one wage for the day.
+  - **Employers** (11a: the farms): a household whose pressing work today (sowing in spring, reaping ripe wheat, threshing its sheaves) is more than its own adults can do in an 11-hour day asks for hands, 2 at most. A hand's day is reckoned at 6 minutes a tile sown, 9 a tile reaped and 5 a sheaf threshed, walking and carrying included. It bids up to what a hand's day brings in (a kilo of grain a tile reaped, at its board's price), within the coin it can spare beyond its savings target, the dues it owes and its own bids.
+  - **Workers**: adults of households short of coin (below their savings target) or with nothing pressing of their own (no agenda task at 0.3 or more), all but one of the household's adults (a household of one sends its one); not the lord's household, the reeve, the carter or the inn, nor a household wanting hands itself. They ask at least a day's food: two meals at what their household pays for them.
+  - **The wage**: hands are matched highest bid to lowest ask while the bid covers the ask, at one wage: with workers left over, the lowest that clears (the last hired worker's ask); with employers left wanting, the highest; otherwise halfway.
+  - **The day**: the worker has the employer's rights for the day (to take and handle its goods, use its stations and what it rents) and does the employer's work as one of its own, and what they make is the employer's. Their own trade waits that day; meals, sleep and chores don't.
+  - **Pay**: after 17:00 the worker brings back the employer's things and is paid at its home. A day never started isn't paid. What the employer can't pay, it owes the worker's household as a debt (§C3's terms: due in 4 days). A hire not settled by the next dawn is settled then.
 
 ## 35. Opinions (Phase 1)
 - **Starting values, changes, drift and effects**: as in §7.

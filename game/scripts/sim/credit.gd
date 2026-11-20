@@ -197,3 +197,14 @@ static func repay(world: WorldState, p: Pawn, loan_id: int, qty: int) -> String:
 	world.record_event({"type": "repaid", "loan": loan_id, "amount_f": n})
 	world.stats["repaid_f"] = int(world.stats.get("repaid_f", 0)) + n
 	return ""
+
+
+## A debt with no coin handed over (a wage the employer couldn't pay, Labour): the borrower owes
+## the lender, on a loan's terms (repaid from spare coin, due in 4 days, overdue costs opinion).
+static func record_debt(world: WorldState, lender_id: int, borrower_id: int, amount_f: int) -> Dictionary:
+	var day := world.clock.day_index()
+	var loan := {"id": world.ids.next("loan"), "lender": lender_id, "borrower": borrower_id, "amount_f": amount_f,
+		"day": day, "due_day": day + DUE_DAYS, "repaid_f": 0}
+	world.loans[int(loan["id"])] = loan
+	world.record_event({"type": "debt", "loan": loan["id"], "lender": lender_id, "borrower": borrower_id, "amount_f": amount_f})
+	return loan

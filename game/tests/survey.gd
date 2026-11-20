@@ -11,6 +11,7 @@ extends SceneTree
 ##   --deaths          list every death (default: the first 6 of each seed)
 ##   --theft           NPCs steal food when starving (off by default until the balance pass, D28)
 ##   --credit-opinion=N  the opinion a lender needs of a borrower (default 10, D31)
+##   --no-labour       nobody hires (to compare with and without the labour board)
 ## Exit code 1 if any seed's ledger finds unexplained changes.
 
 const STAPLES := ["grain", "bread", "firewood"]
@@ -26,6 +27,7 @@ func _initialize() -> void:
 	var every := maxi(1, str(args.get("every", "10")).to_int())
 	var all_deaths := args.has("deaths")
 	_theft = args.has("theft")
+	Labour.enabled = not args.has("no-labour")
 	if args.has("credit-opinion"):
 		Credit.min_opinion = str(args["credit-opinion"]).to_int()
 	if args.has("no-dry-loss"):
@@ -44,13 +46,14 @@ func _initialize() -> void:
 	print("")
 	print("Summary (%d days)" % days)
 	# The winter marks go last: their width grows with the number of winters run.
-	print("  seed  alive  first death  hamlet grain  town grain  town bread  alms  thefts  loans  lent  ledger    ready each winter")
+	print("  seed  alive  first death  hamlet grain  town grain  town bread  alms  thefts  loans  lent  hires  wages  ledger    ready each winter")
 	var failed := false
 	for r in results:
 		var first: String = "-" if (r["deaths"] as Array).is_empty() else "day %d" % int(r["deaths"][0]["day"])
-		print("  %4d  %2d/%2d  %-11s  %-12s  %-10s  %-10s  %4d  %6s  %5d  %4d  %-8s  %s" % [r["seed"], r["alive"], r["people"], first,
+		print("  %4d  %2d/%2d  %-11s  %-12s  %-10s  %-10s  %4d  %6s  %5d  %4d  %5d  %5d  %-8s  %s" % [r["seed"], r["alive"], r["people"], first,
 			_range_text(r["prices"], "hamlet", "grain"), _range_text(r["prices"], "hale_market", "grain"),
 			_range_text(r["prices"], "hale_market", "bread"), r["alms"], "%d/%d" % [r["thefts_seen"], r["thefts"]], r["loans"], r["lent_f"],
+			r["hires"], r["wages_f"],
 			"clean" if (r["ledger"] as Array).is_empty() else "PROBLEMS",
 			" ".join(r["winter_marks"])])
 		if not (r["ledger"] as Array).is_empty():
@@ -122,7 +125,8 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 		"thefts": int(world.stats.get("thefts", 0)), "thefts_seen": int(world.stats.get("thefts_seen", 0)),
 		"alms": int(world.stats.get("alms", 0)), "reported": _reported_thefts(world),
 		"loans": world.loans.size(), "lent_f": int(world.stats.get("lent_f", 0)), "repaid_f": int(world.stats.get("repaid_f", 0)),
-		"overdue_f": _overdue_f(world),
+		"overdue_f": _overdue_f(world), "hires": int(world.stats.get("hires", 0)), "wages_f": int(world.stats.get("wages_f", 0)),
+		"wages_owed_f": int(world.stats.get("wages_owed_f", 0)),
 		"seconds": (Time.get_ticks_usec() - t0) / 1000000.0}
 
 
@@ -154,6 +158,7 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 	print("  spoiled: " + ("nothing" if str(r["spoiled"]) == "" else str(r["spoiled"])))
 	print("  alms given %d times; food thefts %d (%d seen, %d reported)" % [r["alms"], r["thefts"], r["thefts_seen"], r["reported"]])
 	print("  credit: %d loans, %df lent, %df repaid, %df overdue at the end" % [r["loans"], r["lent_f"], r["repaid_f"], r["overdue_f"]])
+	print("  labour: %d hires, %df paid in wages, %df owed unpaid" % [r["hires"], r["wages_f"], r["wages_owed_f"]])
 	var coin_parts := PackedStringArray()
 	var coin: Array = r["coin"]
 	for i in mini(5, coin.size()):
