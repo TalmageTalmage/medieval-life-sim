@@ -187,3 +187,22 @@ func test_the_flax_plots_survive_a_save() -> void:
 	assert_eq(again.field_tiles.size(), 300, "the wheat strip")
 	assert_eq(again.flax_tiles.size(), 25, "and the flax plot")
 	assert_eq(again.flax_tiles[0], farm.flax_tiles[0])
+
+
+## A farm with no retted flax has no fibre to make, so the task isn't on its agenda (and doesn't
+## keep its people from hiring out, Labour); with retted flax at home, it is.
+func test_fibre_to_make_only_with_retted_flax() -> void:
+	_village()
+	_summer()
+	var farm: Household = h["t_farm_c"]
+	assert_true(farm.plan["targets"].has("flax_fibre"), "fibre pays")
+	var tasks := []
+	for entry: Dictionary in farm.plan["agenda"]:
+		tasks.append("%s %s" % [entry["task"], entry.get("item", "")])
+	check(not tasks.has("make flax_fibre"), "nothing to scutch: %s" % [tasks])
+	w.create_items(farm.stores, "retted_flax", 5 * KG, farm.owner_key(), "test")
+	farm.plan = HouseholdPlanner.plan_household(w, farm)
+	tasks.clear()
+	for entry: Dictionary in farm.plan["agenda"]:
+		tasks.append("%s %s" % [entry["task"], entry.get("item", "")])
+	check(tasks.has("make flax_fibre"), "retted flax at home: %s" % [tasks])

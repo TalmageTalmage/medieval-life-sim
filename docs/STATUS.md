@@ -2,17 +2,17 @@
 
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
-## Now (2026-11-20)
-- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 12 the new chains (12a tanning and leatherwork and 12b0's fixes done; then 12b textiles and pottery; brewing after the balance pass, D37), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test without the player. Then 1b. See PLAN.md.
+## Now (2026-11-21)
+- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 12 the new chains (12a tanning and leatherwork, 12b0's fixes and 12b flax and linen done; then 12c pottery; brewing after the balance pass, D37), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test without the player. Then 1b. See PLAN.md.
 - **Step 9** (theft and witnesses) is built; **NPC food theft is switched off** until the balance pass (D28: `WorldState.npc_theft`, the console's `theft on`, `--theft` for the sim and the survey).
 - **Step 10** is done: credit between neighbours (lenders need +10, D31); wants were built and taken out again (D32).
 - **Step 11** is done: the labour board (D33, kept on by D34): farm hands, the woodward's hands, haulers.
-- **Step 12a** is done: tanning and leatherwork (D35). **12b0** (D36 a) fixed the two known causes of collapse: the woodward's household plans its fuel like everyone else's, and the inn feeds its own people (a meal each kept back from guests; the starving with coin shop in the other settlement). It also fixed goods left in someone's hands (the woodward's grain). **Next: 12b, textiles, starting with D38** (brewing waits until after the balance pass, D37).
-- **Tests**: 324 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with loans; and 40 days on seed 4 with thefts.
-- **Balance** (60 days, seeds 1–16, the survey, theft off): 419 of 576 alive with the labour board (12a: 385; 11b: 453), 455 without (12a: 427; 11b: 507). The survey is still chaotic: single seeds swing by up to 20 between near-identical builds (12b0 before its last fix gave 429 and 478).
-- **Left for the balance pass** (step 14): the food supply (regional grain shortages before the harvest, when neither board has grain and the inn, the bakers and the town farms starve; the hamlet bakers' last flour, less than a baking, is counted as food but never baked); the inn's household still starving on a few seeds when the only food left, the hunter's venison, sits behind a shut counter (the hunter out hunting); town winter fuel (D22); the producers whose trades don't pay, who end at their 8d credit limit, overdue, while coin pools at the inn, the shop, the hunter and the carter; the woodward's household nearly broke with firewood at its floor price; the labour board's lean (D34); wants (D32); the leather chain's tuning (2–6 leather a seed, bark piling up unsold).
-- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans, hires (by task), the leather chain's output and coin in one report; `--theft` turns NPC theft on, `--credit-opinion=N` tries another lending threshold, `--no-labour` turns hiring off. Run it before and after any change that touches food, prices or work.
-- **Open**: D27 (reports; can wait for the balance pass) and D38 (textiles).
+- **Step 12a** is done: tanning and leatherwork (D35). **12b0** (D36 a) fixed the two known causes of collapse. **12b** is done: flax and linen (D38 a), the farms growing and scutching flax, the shop spinning, weaving and sewing. **Next: 12c, pottery, starting with D39.**
+- **Tests**: 331 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with loans; and 40 days on seed 4 with thefts.
+- **Balance** (60 days, seeds 1–16, the survey, theft off): 427 of 576 alive with the labour board (12b0: 419; 12a: 385; 11b: 453), 486 without (12b0: 455; 12a: 427; 11b: 507). Single seeds still swing by 20 or more between near-identical builds; seed 16 is a famine seed in every build (0–15 alive).
+- **Left for the balance pass** (step 14): the food supply (regional grain shortages before the harvest, when neither board has grain and the bakers, the town farms, the smiths and sometimes the inn starve; the hamlet bakers' last flour, less than a baking, counted as food but never baked; 2,000–2,700 sheaves a survey spoiling before they're threshed, up to 580 on a bad seed); the inn's household still starving on a few seeds when the only food left sits behind a shut counter; town winter fuel (D22); the producers whose trades don't pay, who end at their 8d credit limit, overdue, while coin pools at the inn, the shop, the hunter and the carter; the woodward's household nearly broke with firewood at its floor price; the labour board's lean (D34); wants (D32); the leather and linen chains' tuning (fibre piling up at the farms, few clothes bought, since replacing them is a comfort).
+- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans, hires (by task), the leather and linen chains' output and coin in one report; `--theft` turns NPC theft on, `--credit-opinion=N` tries another lending threshold, `--no-labour` turns hiring off. Run it before and after any change that touches food, prices or work.
+- **Open**: D27 (reports; can wait for the balance pass) and D39 (pottery).
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
@@ -24,6 +24,36 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 12b: flax and linen (D38)
+- **Built**:
+  - **Content**: flax (a plant like the wheat: sown in spring, 20 g of seed a tile, ripe in 7 days, hurt by frost and dry spells), flax seed, flax straw, retted flax, flax fibre (4f a kg, lots of 1 kg), linen yarn and linen (a bolt, 20f). A retting pit (30 kg at once) and a loom. Recipes: sow flax, pull flax (1 kg of straw and 40 g of seed a tile), ret flax (6 days), scutch flax (1 kg of retted flax to 200 g of fibre, 12 minutes), spin yarn (100 g an hour), weave linen (a kilo of yarn to a bolt in 4 hours), sew a tunic (3 hours), sew hoods (two, 2 hours), cut linen strips (20, 1 hour). Tunics, hoods and strips are made now; cloaks stay imported.
+  - **Map**: a 25-tile flax plot beside each farm's cottage (field tiles kept for flax: `WorldState.field_plants`, saved; `Household.flax_tiles`), each farm's retting pit on the stream's bank, the shop's loom, and 600 g of flax seed at each farm.
+  - **Generic crops**: sowing and harvesting recipes name their plant (`RecipeDef.plant`; site `ripe_crop`, effects `sow` and `harvest`), so flax uses the wheat's rules: seasons, frost, dry spells, the owner's rights.
+  - **The farms** (`TradeJobs.Farmer._pull_flax`, `_flax`): pull ripe flax before threshing; when the wheat leaves time, sow the plot in spring, take the straw to the pit, fetch the retted flax home and scutch it at the table toward the plan's fibre target (stock space 10 kg), which they offer on the board.
+  - **The shop** (`TradeJobs.Weaver`, kind "weaving"): spins, weaves and sews toward its targets (6 tunics, 6 hoods, 10 strips) and bids for the fibre the bolts it's short of take. The carter carries fibre.
+  - **Only with the makings** (`HouseholdPlanner.MAKINGS`): making fibre, the shop's linen clothes, its shoes and its packs is on the agenda only while some of what they're made from is at hand.
+- **Found**:
+  - **The chain runs**: 4–45 kg of fibre scutched a seed in 60 days (863 kg over the 32 runs), 0–16 bolts woven (96), 0–9 tunics (51) and 0–12 hoods (88). Fibre piles up at the farms (6–9 kg each by day 40 on seed 1), since the shop needs little: it starts above its targets, and clothes are bought only as a comfort.
+  - **Every farm counted as busy all year, until the makings rule**: a fibre target with no fibre put "make fibre" on its agenda at nearly 1.0 even with nothing to scutch, so its people weren't offered on the labour board (which takes only households with nothing pressing). With the board on, survival fell to 358 of 576 (12b0: 419) and 4,049 sheaves spoiled before threshing (12b0: 2,726). The same build with no flax ever sown gave 434 and 2,493. With the makings rule: 427 and 2,701, and 286 hires (before: 228; 12b0: 297). Without the board the rule changes almost nothing (487 before, 486 after).
+  - **A fire can end a farm's flax**: on seed 1 the Bonds' cottage burned on day 5 with 100 g of their seed. A farm whose seed burns between the harvest and spring can never sow flax again: nobody sells flax seed.
+  - **Seed 16 collapsed to 0 with the board on** (12b0: 13; with no flax: 14): the hamlet bakers starved on day 24 and the hamlet farm on days 28–29 after eating its seed, with 528 sheaves spoiled and grain at its 4.80 cap. Seed 16 spoils 400–580 sheaves in nearly every build.
+  - **The README** listed the leather chain's output under the sim; it's the survey's (fixed).
+- **Survey** (60 days, seeds 1–16, theft off; alive with the labour board / without):
+
+| seed | with | without | seed | with | without |
+|---|---|---|---|---|---|
+| 1 | 19 | 34 | 9 | 36 | 36 |
+| 2 | 29 | 36 | 10 | 26 | 36 |
+| 3 | 33 | 36 | 11 | 18 | 33 |
+| 4 | 32 | 36 | 12 | 36 | 30 |
+| 5 | 31 | 12 | 13 | 36 | 36 |
+| 6 | 12 | 34 | 14 | 27 | 36 |
+| 7 | 36 | 36 | 15 | 29 | 17 |
+| 8 | 27 | 25 | 16 | 0 | 13 |
+| 1–8 | 219 | 249 | 9–16 | 208 | 237 |
+
+- **Tests** (`test_linen.gd`, 7): the chain in the content; a farm sows its plot and pulls it (25 kg of straw and twice its seed home); it rets 10 kg in its pit by the stream, fetches it after 6 days and scutches it toward its target; the shop spins, weaves and sews a tunic; the shop bids for fibre and a farm offers its fibre; the flax plots survive a save; the fibre task is on the agenda only with retted flax at home. `test_village.gd` and `test_world_map.gd` count the flax plots (1,000 field tiles); `test_content.gd` the new items, recipes, stations and plant.
 
 ### D37: brewing after the balance pass
 - **Decided** (2026-11-21): brewing waits until after the balance pass, since grain already runs short before the harvest; 12b is textiles instead (D38 asks how). Nothing was built for it.

@@ -533,7 +533,7 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	for item_id in targets:
 		var stock := trade_stock(world, h, item_id)
 		var target: int = targets[item_id]
-		if stock < target:
+		if stock < target and _has_makings(world, h, item_id):
 			agenda.append({"task": "make", "item": item_id, "priority": float(target - stock) / target})
 	var fuel_u: float = plan["fuel"]["urgency"]
 	if fuel_u > 0.0:
@@ -546,6 +546,23 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	plan["credit"] = Credit.plan(world, h, plan)
 	plan["alms"] = alms_wanted(world, h, plan)
 	return plan
+
+
+## Goods a trade makes only from what it has bought or grown, and what it makes them from: the
+## task of making them is on its agenda only while some of that is at hand (D38). A farm without
+## retted flax has no fibre to scutch, so it isn't kept from hiring out its people (Labour) all year.
+const MAKINGS := {"flax_fibre": ["retted_flax"], "tunic": ["linen", "linen_yarn", "flax_fibre"],
+	"hood": ["linen", "linen_yarn", "flax_fibre"], "linen_strips": ["linen", "linen_yarn", "flax_fibre"],
+	"shoes": ["leather"], "pack": ["leather"]}
+
+
+static func _has_makings(world: WorldState, h: Household, item_id: String) -> bool:
+	if not MAKINGS.has(item_id):
+		return true
+	for input_id: String in MAKINGS[item_id]:
+		if trade_stock(world, h, input_id) > 0:
+			return true
+	return false
 
 
 ## The woodward's firewood beyond its home (D36): what's at its chopping block, and its logs
