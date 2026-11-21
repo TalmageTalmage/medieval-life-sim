@@ -188,3 +188,26 @@ func test_the_smith_makes_pots() -> void:
 	assert_eq(_run(potter, offer["actions"]), "")
 	check(Shops.for_sale(w, smith, "pot") >= 2, "fired pots at the counter")
 	assert_eq(w.ledger_problems.size(), 0)
+
+
+## A farm with no coin and no pot (seed 11: the rent took its coin, then the pot broke and it
+## starved with its grain): it borrows for a pot and offers grain for one (D39).
+func test_a_broke_farm_borrows_and_sells_grain_for_a_pot() -> void:
+	_village()
+	var farm: Household = h["t_farm_a"]
+	var key := farm.owner_key()
+	for pot in _pots(farm):
+		w.destroy_items(farm.stores, pot, 1, "test")
+	for inv in HouseholdPlanner._household_inventories(w, farm):
+		for stack: ItemStack in inv.stacks.duplicate():
+			if stack.item_id == "coin" and stack.owner == key:
+				w.destroy_items(inv, stack, stack.quantity, "test")
+	farm.plan = HouseholdPlanner.plan_household(w, farm)
+	assert_true(HouseholdPlanner.pot_wanted(farm.plan))
+	check(int(farm.plan["credit"]["want_f"]) >= 1, "it would borrow for the pot: %s" % [farm.plan["credit"]])
+	var grain := 0
+	for o: Dictionary in farm.plan["orders"]["sell"]:
+		if o["item"] == "grain":
+			grain += int(o["qty"])
+	check(grain * w.price_of("grain", farm.settlement) >= HouseholdPlanner.pot_budget(w, farm) * 0.99,
+		"and offers grain enough to pay for one: %d g" % grain)

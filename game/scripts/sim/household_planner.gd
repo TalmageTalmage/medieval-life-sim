@@ -331,8 +331,7 @@ static func plan_shopping(world: WorldState, h: Household) -> void:
 			shopping.append({"item": tool["item"], "qty": 1, "max": unit, "urgency": 0.0})
 	if not bool(plan.get("pot", true)):
 		# No pot to cook pottage in (D39): one at the smith's counter, before anything else.
-		shopping.append({"item": "pot", "qty": 1, "max": world.price_of("pot", h.settlement) * Shops.RETAIL_MARKUP * 1.5,
-			"urgency": TRIP_URGENCY})
+		shopping.append({"item": "pot", "qty": 1, "max": pot_budget(world, h), "urgency": TRIP_URGENCY})
 	for o in plan["orders"]["buy"]:
 		var item_id := str(o["item"])
 		var u := float(plan["fuel"]["urgency"]) if item_id == "firewood" else float(plan["food"]["urgency"])
@@ -557,6 +556,22 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	plan["credit"] = Credit.plan(world, h, plan)
 	plan["alms"] = alms_wanted(world, h, plan)
 	return plan
+
+
+## Whether the household wants a pot (D39): it has none, or its pot is worn below
+## TOOL_REPLACE_BELOW with no good one besides.
+static func pot_wanted(plan: Dictionary) -> bool:
+	if not bool(plan.get("pot", true)):
+		return true
+	for tool: Dictionary in plan.get("tools", []):
+		if tool["item"] == "pot" and bool(tool["replace"]) and not bool(tool.get("spare", false)):
+			return true
+	return false
+
+
+## What a household will pay for a pot at the counter (the shopping's most).
+static func pot_budget(world: WorldState, h: Household) -> float:
+	return world.price_of("pot", h.settlement) * Shops.RETAIL_MARKUP * 1.5
 
 
 ## The smith's pots made and in the making (D39): its pots, wet and dried pots, and those drying
@@ -1055,6 +1070,14 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 	var purse := float(world.market.free_coin(world, key) + Credit.to_collect_f(world, h))
 	# Coin short of what it needs (urgent food and fuel, its trade's inputs): what it would borrow.
 	var short := 0.0
+	# A pot first (D39): without one its grain can't be cooked. Its price is kept aside; what the
+	# household can't pay is borrowed (Credit), and a farm offers grain for it too (below).
+	var pot_short := 0.0
+	if pot_wanted(plan):
+		var pot_cost := pot_budget(world, h)
+		pot_short = maxf(pot_cost - purse, 0.0)
+		short += pot_short
+		purse = maxf(purse - pot_cost, 0.0)
 	var food: Dictionary = plan["food"]
 	var fuel: Dictionary = plan["fuel"]
 	var can_cook := (not bool(fuel["ration"]) and bool(plan.get("pot", true))) or h.role == "baker"
@@ -1111,6 +1134,11 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 			grain += s.pile.count("grain", key)
 		grain += h.stores.count("grain", key)
 		var keep := seed_g + ceili(need_meals * FOOD_MARGIN * SURPLUS_MARGIN / GRAIN_MEALS_PER_KG * 1000.0)
+		if pot_short > 0.0:
+			# Grain for the pot it can't pay for, out of its food grain if need be (not its seed).
+			var lot := world.content.item("grain").bulk_lot
+			var for_pot := ceili(pot_short / maxf(world.price_of("grain", h.settlement), 0.0001) / lot) * lot
+			keep = mini(keep, maxi(grain - for_pot, seed_g))
 		_ask(world, h, sell, "grain", grain - keep)
 	for item_id in plan["targets"]:
 		_ask(world, h, sell, item_id, trade_stock(world, h, item_id) - own_use(plan, item_id))

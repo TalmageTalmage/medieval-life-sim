@@ -3,7 +3,8 @@ extends RefCounted
 ## Credit between neighbours (GDD §C3, D29), agreed each dawn as households plan.
 ##
 ## Who borrows: a household whose coin falls short of what it needs: food or fuel it bids for
-##   urgently (urgency 0.5 or more), or its trade's inputs (the smith's charcoal and planks, the
+##   urgently (urgency 0.5 or more), a cooking pot it has none of (or one nearly worn out, D39),
+##   or its trade's inputs (the smith's charcoal and planks, the
 ##   bakers' grain and firewood, the inn's grain, the carter's straw). The planner works out
 ##   the shortfall (HouseholdPlanner._orders).
 ## Who lends: the households of its settlement, richest first, whose head thinks +10 or better
