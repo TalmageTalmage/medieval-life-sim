@@ -3,16 +3,16 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-20)
-- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 12 the new chains (12a tanning and leatherwork and 12b0's fixes done; then brewing, textiles, pottery), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test without the player. Then 1b. See PLAN.md.
+- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 12 the new chains (12a tanning and leatherwork and 12b0's fixes done; then 12b textiles and pottery; brewing after the balance pass, D37), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test without the player. Then 1b. See PLAN.md.
 - **Step 9** (theft and witnesses) is built; **NPC food theft is switched off** until the balance pass (D28: `WorldState.npc_theft`, the console's `theft on`, `--theft` for the sim and the survey).
 - **Step 10** is done: credit between neighbours (lenders need +10, D31); wants were built and taken out again (D32).
 - **Step 11** is done: the labour board (D33, kept on by D34): farm hands, the woodward's hands, haulers.
-- **Step 12a** is done: tanning and leatherwork (D35). **12b0** (D36 a) fixed the two known causes of collapse: the woodward's household plans its fuel like everyone else's, and the inn feeds its own people (a meal each kept back from guests; the starving with coin shop in the other settlement). It also fixed goods left in someone's hands (the woodward's grain). **Next: 12b, brewing, starting with D37.**
+- **Step 12a** is done: tanning and leatherwork (D35). **12b0** (D36 a) fixed the two known causes of collapse: the woodward's household plans its fuel like everyone else's, and the inn feeds its own people (a meal each kept back from guests; the starving with coin shop in the other settlement). It also fixed goods left in someone's hands (the woodward's grain). **Next: 12b, textiles, starting with D38** (brewing waits until after the balance pass, D37).
 - **Tests**: 324 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with loans; and 40 days on seed 4 with thefts.
 - **Balance** (60 days, seeds 1–16, the survey, theft off): 419 of 576 alive with the labour board (12a: 385; 11b: 453), 455 without (12a: 427; 11b: 507). The survey is still chaotic: single seeds swing by up to 20 between near-identical builds (12b0 before its last fix gave 429 and 478).
 - **Left for the balance pass** (step 14): the food supply (regional grain shortages before the harvest, when neither board has grain and the inn, the bakers and the town farms starve; the hamlet bakers' last flour, less than a baking, is counted as food but never baked); the inn's household still starving on a few seeds when the only food left, the hunter's venison, sits behind a shut counter (the hunter out hunting); town winter fuel (D22); the producers whose trades don't pay, who end at their 8d credit limit, overdue, while coin pools at the inn, the shop, the hunter and the carter; the woodward's household nearly broke with firewood at its floor price; the labour board's lean (D34); wants (D32); the leather chain's tuning (2–6 leather a seed, bark piling up unsold).
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans, hires (by task), the leather chain's output and coin in one report; `--theft` turns NPC theft on, `--credit-opinion=N` tries another lending threshold, `--no-labour` turns hiring off. Run it before and after any change that touches food, prices or work.
-- **Open**: D27 (reports; can wait for the balance pass) and D37 (brewing).
+- **Open**: D27 (reports; can wait for the balance pass) and D38 (textiles).
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
@@ -24,6 +24,9 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### D37: brewing after the balance pass
+- **Decided** (2026-11-21): brewing waits until after the balance pass, since grain already runs short before the harvest; 12b is textiles instead (D38 asks how). Nothing was built for it.
 
 ### 12b0: the woodward's fuel and the inn's food (D36)
 - **Built**:
