@@ -110,6 +110,13 @@ func eaters_now() -> int:
 	return n
 
 
+## Whether the household has a cooking pot at home or in this person's hands (D39).
+func has_pot() -> bool:
+	if household == null:
+		return false
+	return home_count("pot") > 0 or pawn.inventory.count("pot", household.owner_key()) > 0
+
+
 func ready_meals() -> float:
 	var total := 0.0
 	for item_id in FOOD_PREFERENCE:

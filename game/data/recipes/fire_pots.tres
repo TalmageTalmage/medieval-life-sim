@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_frpt0"]
+
+[resource]
+script = ExtResource("1_frpt0")
+id = "fire_pots"
+display_name = "Fire pots"
+stations = PackedStringArray("kiln")
+inputs = Dictionary[String, int]({
+"dry_pot": 2,
+"firewood": 1
+})
+outputs = Dictionary[String, int]({
+"pot": 2
+})
+skill = "masonry"
+work_minutes = 5.0
+wait_hours = 12.0

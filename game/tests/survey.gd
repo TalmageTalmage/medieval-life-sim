@@ -123,7 +123,9 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 		"alive_by_day": alive_by_day, "deaths": deaths, "winters": winters, "winter_marks": winter_marks, "prices": prices, "coin": coin,
 		"spoiled": _spoiled_text(world, all_days), "ledger": world.ledger_problems.duplicate(),
 		"made": _made(all_days, {"leather": "recipe:tan_hide", "shoes": "recipe:make_shoes", "pack": "recipe:make_pack", "bark": "recipe:fell_tree",
-			"flax_fibre": "recipe:scutch_flax", "linen": "recipe:weave_linen", "tunic": "recipe:sew_tunic", "hood": "recipe:sew_hoods"}),
+			"flax_fibre": "recipe:scutch_flax", "linen": "recipe:weave_linen", "tunic": "recipe:sew_tunic", "hood": "recipe:sew_hoods",
+			"pot": "recipe:fire_pots"}),
+		"pots_broken": _flow(all_days, "pot|%s|broken" % Ledger.DESTROYED),
 		"thefts": int(world.stats.get("thefts", 0)), "thefts_seen": int(world.stats.get("thefts_seen", 0)),
 		"alms": int(world.stats.get("alms", 0)), "reported": _reported_thefts(world),
 		"loans": world.loans.size(), "lent_f": int(world.stats.get("lent_f", 0)), "repaid_f": int(world.stats.get("repaid_f", 0)),
@@ -167,6 +169,7 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 		int(made.get("shoes", 0)), int(made.get("pack", 0)), int(made.get("bark", 0)) / 1000.0])
 	print("  linen: %.1f kg of flax fibre scutched, %d bolts woven, %d tunics and %d hoods sewn" % [int(made.get("flax_fibre", 0)) / 1000.0,
 		int(made.get("linen", 0)), int(made.get("tunic", 0)), int(made.get("hood", 0))])
+	print("  pots: %d fired, %d broken" % [int(made.get("pot", 0)), int(r["pots_broken"])])
 	var coin_parts := PackedStringArray()
 	var coin: Array = r["coin"]
 	for i in mini(5, coin.size()):
@@ -221,6 +224,14 @@ func _parse_seeds(text: String) -> Array[int]:
 
 ## "1.5 kg grain, 3 bread" for the spoilage in some days' ledger flows.
 ## What some recipes made over the run ({item: units}), from the ledger's flows.
+## The total of one ledger flow ("item|kind|cause") over the days.
+static func _flow(days: Array, key: String) -> int:
+	var total := 0
+	for flows in days:
+		total += int((flows as Dictionary).get(key, 0))
+	return total
+
+
 static func _made(days: Array, made_by: Dictionary) -> Dictionary:
 	var out := {}
 	for flows in days:

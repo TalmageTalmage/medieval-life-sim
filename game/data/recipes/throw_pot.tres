@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_thpt0"]
+
+[resource]
+script = ExtResource("1_thpt0")
+id = "throw_pot"
+display_name = "Throw a pot"
+stations = PackedStringArray("potters_wheel")
+inputs = Dictionary[String, int]({
+"clay": 2000
+})
+outputs = Dictionary[String, int]({
+"raw_pot": 1
+})
+skill = "masonry"
+work_minutes = 30.0

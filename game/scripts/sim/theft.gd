@@ -69,11 +69,11 @@ static func meals_at_hand(world: WorldState, h: Household) -> float:
 	return meals
 
 
-## Whether the household can cook: its hearth is lit, or it has fuel for it at home.
+## Whether the household can cook: it has a pot (D39), and its hearth is lit or it has fuel for it at home.
 static func can_cook(world: WorldState, h: Household) -> bool:
 	var hearth := JobScripts.household_station(world, h.id, "hearth")
-	if hearth == null:
-		return false
+	if hearth == null or h.stores.count("pot", h.owner_key()) <= 0:
+		return false  # no hearth, or no pot to cook pottage in (D39)
 	if hearth.fuel_hours > 0.0:
 		return true
 	var fuel := world.content.workstation(hearth.def_id).fuel_item

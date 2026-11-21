@@ -50,6 +50,8 @@ const GRAMS_PER_KG := 1000
 ## Each repair restores 50% but lowers the maximum by 20%. Worn-out clothes can
 ## still be worn until Warmth and Mood exist. 0 = no durability (and the item stacks).
 @export var max_durability: int = 0
+## Worn out, it breaks and is thrown away instead of being kept for repair (a cooking pot, D39).
+@export var breaks: bool = false
 ## Whether made pieces carry a quality (Poor / Plain / Good / Fine / Masterwork).
 @export var has_quality: bool = false
 ## Kept for the Warmth need (deferred).

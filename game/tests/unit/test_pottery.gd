@@ -1,0 +1,190 @@
+extends TestCase
+## Pottery (GDD §30, D39; step 12c): cooking pots made by the smith's household, worn by every
+## pottage cooked, and bought at the smith's counter before they break.
+
+const KG := 1000
+const TradeJobs := preload("res://scripts/ai/job_givers/trade_jobs.gd")
+const HouseholdJobs := preload("res://scripts/ai/job_givers/household_jobs.gd")
+
+var w: WorldState
+var h: Dictionary
+var people: Dictionary
+
+
+func _village() -> void:
+	w = WorldState.new(1)
+	h = StartingVillage.build(w)
+	people = StartingPeople.populate(w, h)
+	w.clock.tick = 8 * SimClock.TICKS_PER_HOUR
+	for pawn_id in w.people_ids():
+		var p: Pawn = w.people[pawn_id]
+		p.ai_enabled = false
+		JobSystem.abort(w, p)
+
+
+func _run(p: Pawn, actions: Array, limit: int = 8000) -> String:
+	p.last_failure = ""
+	p.actions = actions
+	for i in limit:
+		w.step()
+		if p.actions.is_empty():
+			break
+	return p.last_failure
+
+
+func _ctx(p: Pawn) -> AIContext:
+	return AIContext.new(w, p, w.clock.tick, {}, {})
+
+
+func _pots(household: Household) -> Array[ItemStack]:
+	var out: Array[ItemStack] = []
+	for inv in HouseholdPlanner._household_inventories(w, household):
+		for stack: ItemStack in inv.stacks:
+			if stack.item_id == "pot" and stack.owner == household.owner_key():
+				out.append(stack)
+	return out
+
+
+func test_the_chain_is_in_the_content() -> void:
+	var db := ContentDB.shared()
+	var pot := db.item("pot")
+	assert_eq(pot.category, ItemDef.Category.TOOL)
+	assert_eq(pot.max_durability, 60, "about 60 cookings")
+	assert_true(pot.breaks, "it breaks, and isn't mended")
+	assert_eq(db.recipe("cook_pottage").tool, "pot", "pottage is cooked in a pot")
+	assert_eq(db.recipe("throw_pot").inputs["clay"], 2 * KG)
+	assert_near(db.recipe("dry_pots").wait_hours, 48.0, 0.001, "2 days drying")
+	assert_eq(db.recipe("fire_pots").inputs, {"dry_pot": 2, "firewood": 1}, "a bundle fires two")
+	assert_near(db.recipe("fire_pots").wait_hours, 12.0, 0.001)
+	assert_eq(db.workstation("kiln").batch_loads, 10, "20 pots at once")
+
+
+func test_everyone_starts_with_a_pot() -> void:
+	_village()
+	for key in h:
+		var household: Household = h[key]
+		var pots := _pots(household)
+		check(not pots.is_empty(), "%s has a pot" % household.name)
+		check(pots[0].durability >= 15 and pots[0].durability <= 60, "part worn: %d" % pots[0].durability)
+	var smith: Household = h["smith"]
+	assert_eq(Shops.for_sale(w, smith, "pot"), 4, "4 for sale at the smith's, his own kept back")
+
+
+func test_cooking_wears_the_pot_and_a_worn_one_breaks() -> void:
+	_village()
+	var farm: Household = h["t_farm_a"]
+	var key := farm.owner_key()
+	var pot := _pots(farm)[0]
+	pot.durability = 2
+	var robert: Pawn = people["t_farm_a"][0]
+	var hearth := JobScripts.household_station(w, farm.id, "hearth")
+	hearth.fuel_hours = 8.0
+	w.create_items(farm.stores, "water", 4, key, "test")
+	w.create_items(farm.stores, "grain", 4 * KG, key, "test")
+	assert_eq(_run(robert, [JobScripts.go(hearth.tile), {"type": "work", "recipe": "cook_pottage", "station": hearth.id, "count": 1}]), "")
+	assert_eq(pot.durability, 1, "the pot by the hearth, not carried")
+	assert_eq(robert.inventory.count("pot", key), 0)
+	assert_eq(_run(robert, [JobScripts.go(hearth.tile), {"type": "work", "recipe": "cook_pottage", "station": hearth.id, "count": 3}]), "")
+	assert_eq(_pots(farm).size(), 0, "worn out, it broke and was thrown away")
+	assert_eq(farm.stores.count("pottage", key), 4, "two batches before it broke")
+	assert_eq(w.ledger_problems.size(), 0)
+	check(not Services.repairable(w, w.create_items(farm.stores, "pot", 1, key, "test")[0]), "a pot is never mended")
+
+
+func test_without_a_pot_bread_and_a_new_pot() -> void:
+	_village()
+	var farm: Household = h["t_farm_b"]
+	var key := farm.owner_key()
+	for pot in _pots(farm):
+		w.destroy_items(farm.stores, pot, 1, "test")
+	HouseholdPlanner.plan_all(w)
+	assert_false(bool(farm.plan["pot"]), "no pot")
+	var shopping := []
+	for entry: Dictionary in farm.plan["shopping"]:
+		shopping.append(entry["item"])
+	check(shopping.has("pot"), "a pot to buy: %s" % [shopping])
+	var bread := 0
+	for o: Dictionary in farm.plan["orders"]["buy"]:
+		if o["item"] == "bread":
+			bread += int(o["qty"])
+	check(bread > 0, "and bread while it can't cook its grain")
+	var cook_offer := HouseholdJobs.Cook.new().offer(_ctx(people["t_farm_b"][0]))
+	assert_true(cook_offer.is_empty() or str((cook_offer["actions"] as Array)[-1].get("recipe", "")) != "cook_pottage", "no pottage without a pot")
+	var wilfrid: Pawn = people["t_farm_b"][0]
+	w.clock.tick = 9 * SimClock.TICKS_PER_HOUR
+	var MarketJobs := preload("res://scripts/ai/job_givers/market_jobs.gd")
+	var offer := MarketJobs.Shopping.new().offer(_ctx(wilfrid))
+	assert_eq(str(offer.get("tag", "")), "shop:%d:pot" % farm.id)
+	assert_eq(_run(wilfrid, offer["actions"]), "")
+	assert_eq(_pots(farm).size(), 1, "bought at the smith's")
+
+
+func test_a_worn_pot_is_replaced_before_it_breaks() -> void:
+	_village()
+	var farm: Household = h["h_farmer"]
+	var pot := _pots(farm)[0]
+	pot.durability = 10
+	HouseholdPlanner.plan_all(w)
+	var wanted := 0
+	for entry: Dictionary in farm.plan["shopping"]:
+		if entry["item"] == "pot":
+			wanted += 1
+	assert_eq(wanted, 1, "a new one before it breaks")
+	w.create_items(farm.stores, "pot", 1, farm.owner_key(), "test")
+	HouseholdPlanner.plan_all(w)
+	wanted = 0
+	for entry: Dictionary in farm.plan["shopping"]:
+		if entry["item"] == "pot":
+			wanted += 1
+	assert_eq(wanted, 0, "not with a new one at hand")
+
+
+func test_the_smith_makes_pots() -> void:
+	_village()
+	var smith: Household = h["smith"]
+	var key := smith.owner_key()
+	for pot in _pots(smith):
+		if smith.stores.find(pot.id) != null:
+			w.destroy_items(smith.stores, pot, 1, "test")
+	HouseholdPlanner.plan_all(w)
+	check(int(smith.plan["targets"].get("pot", 0)) > 0, "pots pay: a target")
+	var bid := 0
+	for o: Dictionary in smith.plan["orders"]["buy"]:
+		if o["item"] == "firewood":
+			bid += int(o["qty"])
+	check(bid > 0, "firewood for the kiln")
+	var potter: Pawn = people["smith"][1]
+	var job := TradeJobs.Potter.new()
+	var offer := job.offer(_ctx(potter))
+	assert_eq(str(offer.get("tag", "")), "pots:%d" % smith.id, "clay first")
+	assert_eq(_run(potter, offer["actions"]), "")
+	assert_eq(smith.stores.count("clay", key), 20 * KG, "20 kg dug at the pit")
+	offer = job.offer(_ctx(potter))
+	assert_eq(_run(potter, offer["actions"], 20000), "")
+	var wheel := JobScripts.household_station(w, smith.id, "potters_wheel")
+	var thrown := wheel.pile.count("raw_pot", key)
+	check(thrown >= 2, "pots thrown at the wheel: %d" % thrown)
+	offer = job.offer(_ctx(potter))
+	assert_eq(str(offer.get("tag", "")), "pots:%d:dry" % smith.id)
+	assert_eq(_run(potter, offer["actions"]), "")
+	var shelf := JobScripts.household_station(w, smith.id, "drying_shelf")
+	assert_eq(int(shelf.batch.get("loads", 0)), thrown, "all on the shelf")
+	w.clock.tick = int(shelf.batch["done_tick"])
+	StationSystem.new().run(w, w.clock.tick)
+	assert_eq(shelf.pile.count("dry_pot", key), thrown, "dried after 2 days")
+	w.clock.tick = (w.clock.day_index() + 1) * SimClock.TICKS_PER_DAY + 8 * SimClock.TICKS_PER_HOUR
+	w.create_items(smith.stores, "firewood", 10, key, "test")
+	HouseholdPlanner.plan_all(w)
+	offer = job.offer(_ctx(potter))
+	assert_eq(str(offer.get("tag", "")), "pots:%d:fire" % smith.id)
+	assert_eq(_run(potter, offer["actions"]), "")
+	var kiln := JobScripts.household_station(w, smith.id, "kiln")
+	assert_eq(int(kiln.batch.get("loads", 0)) * 2, thrown - thrown % 2, "into the kiln, two to a bundle")
+	w.clock.tick = int(kiln.batch["done_tick"])
+	StationSystem.new().run(w, w.clock.tick)
+	w.clock.tick = (w.clock.day_index() + 1) * SimClock.TICKS_PER_DAY + 8 * SimClock.TICKS_PER_HOUR
+	offer = job.offer(_ctx(potter))
+	assert_eq(str(offer.get("tag", "")), "pots:%d:home" % smith.id)
+	assert_eq(_run(potter, offer["actions"]), "")
+	check(Shops.for_sale(w, smith, "pot") >= 2, "fired pots at the counter")
+	assert_eq(w.ledger_problems.size(), 0)

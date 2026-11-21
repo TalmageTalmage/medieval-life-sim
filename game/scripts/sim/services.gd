@@ -61,7 +61,7 @@ static func any_repairer(world: WorldState, prefer_settlement: String) -> Househ
 ## Whether a worn tool is still worth repairing.
 static func repairable(world: WorldState, stack: ItemStack) -> bool:
 	var d := world.content.item(stack.item_id)
-	return d.max_durability > 0 and stack.max_durability >= d.max_durability * REPAIRABLE_ABOVE
+	return d.max_durability > 0 and not d.breaks and stack.max_durability >= d.max_durability * REPAIRABLE_ABOVE
 
 
 ## Leaves a tool the pawn carries on the provider's forge (the fee already paid). "" or why not.

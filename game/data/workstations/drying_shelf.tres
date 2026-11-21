@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_drsh0"]
+
+[resource]
+script = ExtResource("1_drsh0")
+id = "drying_shelf"
+display_name = "Drying shelf"
+description = "In the smith's yard: wet pots dry for two days."
+batch_loads = 20

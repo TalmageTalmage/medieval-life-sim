@@ -424,7 +424,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 - **Phase 4**: summary settlements and LOD switching, the full trade network, migration, mints, price laws, serf labor days, the Church's tithe.
 - **Phase 5**: war.
 - **Phase 7**: births, natural death, legacy.
-- **Phase 8**: tanning and leatherwork *(brought forward to Phase 1c, step 12a, D35)*; textiles *(flax and linen brought forward to step 12b, D38; wool stays in Phase 8)*; brewing *(after Phase 1's balance pass, D37)*.
+- **Phase 8**: tanning and leatherwork *(brought forward to Phase 1c, step 12a, D35)*; textiles *(flax and linen brought forward to step 12b, D38; wool stays in Phase 8)*; pottery *(cooking pots brought forward to step 12c, D39)*; brewing *(after Phase 1's balance pass, D37)*.
 
 **Deferred: to be designed later**
 - Mood, Warmth, Thirst, Hygiene
@@ -481,7 +481,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 | Household | Members | Status | Work | Sells | Buys |
 |---|---|---|---|---|---|
 | The manor | 5 (lord, lady, steward, 2 servants) | noble / free | the lord's household; the steward collects town rents, stall fees and the hamlet reeve's remittances | the lord's surplus grain | food, firewood, imports, venison |
-| Smith | 3 (smith, spouse, journeyman) | free | forges and repairs tools from iron bars and charcoal | axes, sickles, knives (shop); repairs (service) | charcoal, planks, food |
+| Smith | 3 (smith, spouse, journeyman) | free | forges and repairs tools from iron bars and charcoal; makes cooking pots from clay in its yard (D39) | axes, sickles, knives, pots (shop); repairs (service) | charcoal, planks, firewood, food |
 | General shop | 2 | free | sells imported goods from stock; makes shoes and packs from leather (D35); spins, weaves and sews linen tunics, hoods and strips from flax fibre (D38) | salt, linen strips, clothing, shoes, packs (shop) | food, firewood, leather, flax fibre |
 | Inn | 3 | free | cooks and lodges | meals, beds (services); gossip | grain, bread, venison, firewood |
 | Town baker | 2 | free | runs the lord's town oven and mill as tenant | bread, flour; milling and oven use | grain, firewood |
@@ -571,6 +571,7 @@ Last year's harvest is in store, and the fields are ploughed but not yet sown.
   - **Smith**: 30 iron bars.
   - **General shop**: 80 kg salt, 40 linen strips, 10 tunics, 10 hoods, 4 cloaks, 10 pairs of shoes, 2 packs.
 - **Flax seed**: 600 g at each farm, for its 25-tile plot and 100 g over (D38).
+- **Cooking pots** (D39): every household has one, part worn (25–100% of its life left); the smith has 4 new ones for sale.
 - **Tools and clothing**: everyone has clothing and their trade's tools.
 - **Buckets**: one per household, plus 2 at each well (the hunter's own well included). A household without a bucket of its own (one lost in a fire) draws water with one of the well's and leaves it there.
 - **Food check** (meals the households could make from their stores, seed corn kept back; the harvest comes about 10 days in, at 2 meals a day each):
@@ -620,6 +621,9 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 | Bark (1 kg) | 1 | 0.5f | 10 | — | felling (2 kg a tree) | tanning |
 | Leather | 2 | 9f | 2 | — | tanning pit | shoes, packs |
 | Bone | 1 | 0 | — | — | butchery | none yet |
+| Clay (1 kg) | 1 | 0.1f | — | — | clay pit | pots (2 kg each) |
+| Wet pot | 2 | 0.5f | — | — | potter's wheel | drying |
+| Dried pot | 1.5 | 1f | — | — | drying shelf | firing |
 | Flax seed (1 kg) | 1 | 1f | — | — | pulling flax (40 g a tile) | sowing flax (20 g a tile) |
 | Flax straw (1 kg) | 1 | 0.3f | — | — | pulling flax | retting |
 | Retted flax (1 kg) | 1 | 0.4f | — | — | retting pit | scutching |
@@ -643,6 +647,7 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 | Shoes | clothing | 0.8 | 24f | worn 48 days | general shop's workbench (from leather) |
 | Pack | back | 1 | 24f | — | general shop's workbench (from leather) |
 | Linen strips | — | 0.1 | 2f | consumable | general shop (cut from linen) |
+| Cooking pot | — | 1.5 | 3f | 60 cookings, then it breaks (never mended) | smith's kiln (D39) |
 
 *Food has a taste (its mood tag): smoked, salted and roast venison are tasty, bread is plain, pottage is dull. Until Mood exists, taste only sets what households will pay for food (§33); then the same tags feed Mood. Warmth values on clothing are kept in the data for later.*
 
@@ -673,6 +678,8 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 | Workbench | general shop | shoes and packs (what's made goes straight to the counter) |
 | Loom | general shop | linen (straight to its stores); the shop's table is where it spins and sews |
 | Retting pit | each farm, on the stream's bank | retted flax; up to 30 kg at once |
+| Clay pit | the town's pasture (commons) | clay |
+| Potter's wheel, drying shelf, kiln | the smith's yard | pots: the shelf dries up to 20, the kiln fires up to 20 on 10 firewood |
 | Forge + anvil | smithy | tools, repairs; light (3) |
 | Inn kitchen + beds | inn | meals, lodging |
 | Well | each settlement's commons | water |
@@ -707,10 +714,14 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Weave linen | loom | 1 kg linen yarn | — | Tailoring | 4 h | 1 bolt of linen |
 | Sew a tunic / hoods | table | 1 linen | — | Tailoring | 3 h / 2 h | 1 tunic / 2 hoods |
 | Cut linen strips | table | 1 linen | — | Tailoring | 1 h | 20 linen strips |
+| Dig clay | clay pit | — | — | — | 30 min | 10 kg clay |
+| Throw a pot | potter's wheel | 2 kg clay | — | Masonry | 30 min | 1 wet pot |
+| Dry pots | drying shelf | 1 wet pot, up to 20 at once | — | — | 2 days (unattended) | 1 dried pot |
+| Fire pots | kiln | 2 dried pots + 1 firewood, up to 10 at once | — | Masonry | 5 min, then 12 h (unattended) | 2 cooking pots |
 | Mill flour | hand quern | 1 kg grain | — | Cooking | 15 min | 0.9 kg flour |
 | Knead dough | bakehouse | 1 kg flour + 1 water | — | Cooking | 15 min | 1 dough |
 | Bake bread | oven | 4 dough + 2 firewood | — | Cooking | 45 min | 8 loaves |
-| Cook pottage | lit hearth | 1 kg grain + 1 water | — | Cooking | 30 min | 2 pottage |
+| Cook pottage | lit hearth | 1 kg grain + 1 water | pot | Cooking | 30 min | 2 pottage |
 | Roast venison | lit hearth | 1 kg raw venison | — | Cooking | 20 min | 2 roast venison |
 | Smoke venison | smokehouse | 4 kg venison + 2 firewood per load, up to 4 loads at once | — | Cooking | 20 min a load, then 6 h (unattended) after the last | 4 kg smoked a load |
 | Salt venison | any table | 4 kg venison + 1 kg salt | knife | Cooking | 30 min | 4 kg salted |
@@ -730,6 +741,11 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 **Flax and linen** (D38, step 12b; starting values to tune):
 - **The farms**: each sows its flax plot in spring from its own seed, once its wheat is sown, and pulls it when ripe, before its threshing (so the frost doesn't take it), carrying the straw and seed home. It takes the straw to its retting pit (up to 30 kg at once), fetches the retted flax home after 6 days and scutches it at its table into fibre, toward its target: its stock space of 10 kg while there are buyers. It offers the fibre on the board. A hired farm hand does this work too.
 - **The general shop** spins fibre into yarn at its table (4 hours at a time), weaves a kilo of yarn into a bolt at its loom and sews tunics, hoods and linen strips while it has fewer than its targets (6 tunics, 6 hoods, 10 strips). It bids for the fibre they take. The carter carries fibre between the boards.
+
+**Pottery** (D39, step 12c; starting values to tune):
+- **Pots**: pottage is cooked in a pot, kept at home by the hearth (it isn't carried off). Each batch wears it by 1; at 0 it breaks and is thrown away, and it's never taken to the smith.
+- **Replacing it**: a household buys a new pot at the smith's counter once its pot is below 20% (like a worn tool), unless it has a good one besides. With no pot at all it buys one first, and a day's bread while it can't cook its grain.
+- **The smith's household** keeps up to 6 pots for sale (and one of its own). It digs clay at the town's pit (20 kg a trip), throws pots at its wheel (up to 10 at a time), sets them on its shelf to dry, fires the dried pots in its kiln with a bundle of firewood for every two, and brings them home to the counter. It bids for the kiln's firewood.
 
 **Hearth fuel**: 1 firewood every 8 hours, or every 4 hours in winter; from 21:00 to 05:00 the fire is banked and burns half as fast, so a hearth uses 2.5 bundles a day (5 in winter).
 
@@ -809,7 +825,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Targets**: food = meals over the horizon × 1.15; seed = 0.25 kg × field tiles; fuel = burning until the end of next winter × 1.1, with the winter portion in stock by the start of winter.
 - **Surplus**: anything above target × 1.1 is offered in bulk lots.
 - **Comforts** (Phase 1 stand-in for wants): a household keeps a savings target of half a year's expected coin costs. On each market day it spends up to half of any coin above that, in this order: replacing worn-out clothes, meals at the inn, a better tool. This keeps coin circulating to the shop, the inn and the smith instead of piling up with whoever earns most.
-- **Clothing and tools wear out**: clothes lose 1 durability per day worn (a tunic lasts 80 days, shoes 48); worn-out clothes can still be worn until Warmth and Mood exist, so replacing them is a comfort, not a need. Each tool repair lowers the tool's maximum durability by 20%, so tools are eventually replaced.
+- **Clothing and tools wear out**: clothes lose 1 durability per day worn (a tunic lasts 80 days, shoes 48); worn-out clothes can still be worn until Warmth and Mood exist, so replacing them is a comfort, not a need. Each tool repair lowers the tool's maximum durability by 20%, so tools are eventually replaced. A worn tool isn't replaced while the household has a good one of the kind besides. A cooking pot loses 1 for each batch of pottage and breaks at 0 (D39).
   - **Starting clothes**: last year's, with 15–100% of their life left.
   - **Changing**: someone whose clothes are worn out changes into new ones from the household's stores at home, and the old ones are thrown away.
 - **Comforts, in practice**:
@@ -832,7 +848,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Agenda priority**: `shortfall × urgency`, adding up to +50% to job scores, but never above the chores (water, grain from the barn, fuel, cooking) or meals. Pressing work orders a household's trade; it never makes people go hungry for it.
   - **Only with the makings** (D38): making a good from what the household buys or grows (fibre from retted flax; the shop's tunics, hoods and strips from fibre, yarn or linen; its shoes and packs from leather) is on its agenda only while some of that is at hand. Otherwise a farm with no flax to beat would count as busy all year and never hire out its people.
 - **Producing for sale**: a specialist keeps working its trade while the expected profit (known price × output − input cost) is positive and there are buyers or stock space.
-  - **Stock space**: the woodward keeps up to 400 firewood (so he cuts ahead for winter), 20 planks, 30 charcoal and 16 arrows for sale, the smith 2 axes, 2 sickles and 4 knives, the bakers 24 loaves, the hunter 10 kg of smoked venison and 6 leather, the farms 10 kg of flax fibre, the general shop 6 pairs of shoes, 2 packs, 6 tunics, 6 hoods and 10 linen strips (on top of their own use).
+  - **Stock space**: the woodward keeps up to 400 firewood (so he cuts ahead for winter), 20 planks, 30 charcoal and 16 arrows for sale, the smith 2 axes, 2 sickles, 4 knives and 6 pots, the bakers 24 loaves, the hunter 10 kg of smoked venison and 6 leather, the farms 10 kg of flax fibre, the general shop 6 pairs of shoes, 2 packs, 6 tunics, 6 hoods and 10 linen strips (on top of their own use).
   - **Goods that spoil**: with no history yet, a single lot; after that, the stock space less what spoiled on the household in the last 3 days (never below a lot).
   - **Goods that keep only a few days** (bread): made to sales instead. The stock for sale is 1.5 days of what the household sold over the last 3 days (on the boards, at its counter and at its stall), at least a lot (8 loaves) and at most the stock space (24). With no days behind it yet, a lot.
   - **Buyers**: it fills that space while it has seen bids for the good on a board it knows in the last 3 days, and otherwise keeps a single lot.
@@ -894,7 +910,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
     - **If the smith's household is gone** (nobody of it left alive): owners take their tools back from the forge, unmended, and nobody takes tools there.
 - **Trades buy their inputs** on the board (at 1.1× reference):
   - **Bakers**: grain for two bakings beyond what's needed to fill their stock, and the oven's firewood.
-  - **The smith**: planks and charcoal for the tools he's short of. Tools are sold only at the counter, so he keeps his stock space full (2 axes, 2 sickles, 4 knives).
+  - **The smith**: planks and charcoal for the tools he's short of, and firewood for the pots (a bundle fires two) beyond what his hearth needs. Tools and pots are sold only at the counter, so he keeps his stock space full (2 axes, 2 sickles, 4 knives, 6 pots).
   - **The inn**: grain for the meals it sells.
   - **The hunter**: bark for the hides he has to tan (D35).
   - **The general shop**: leather for the shoes and packs it's short of (D35), and flax fibre for the bolts of linen its tunics, hoods and strips are short of, less the fibre, yarn and linen it has (D38).

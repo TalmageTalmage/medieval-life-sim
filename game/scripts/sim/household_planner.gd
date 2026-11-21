@@ -53,7 +53,7 @@ const STOCK_SPACE := {
 	"woodward": {"firewood": 400, "plank": 20, "charcoal": 30, "arrow": 16, "bark": 20000},
 	"baker": {"bread": 24},
 	"hunter": {"venison_smoked": 10000, "leather": 6},
-	"smith": {"axe": 2, "sickle": 2, "knife": 4},
+	"smith": {"axe": 2, "sickle": 2, "knife": 4, "pot": 6},
 	"shop": {"shoes": 6, "pack": 2, "tunic": 6, "hood": 6, "linen_strips": 10},
 	"farmer": {"flax_fibre": 10000},
 }
@@ -73,7 +73,8 @@ const TRIP_GOODS := ["grain", "bread", "firewood"]
 const MADE_BY := {"firewood": "split_firewood", "plank": "saw_planks", "charcoal": "burn_charcoal",
 	"bread": "bake_bread", "venison_smoked": "smoke_venison", "axe": "forge_axe", "sickle": "forge_sickle", "arrow": "make_arrows",
 	"knife": "forge_knives", "bark": "fell_tree", "leather": "tan_hide", "shoes": "make_shoes", "pack": "make_pack",
-	"flax_fibre": "scutch_flax", "tunic": "sew_tunic", "hood": "sew_hoods", "linen_strips": "cut_linen_strips"}
+	"flax_fibre": "scutch_flax", "tunic": "sew_tunic", "hood": "sew_hoods", "linen_strips": "cut_linen_strips",
+	"pot": "fire_pots"}
 ## Flax fibre a bolt of linen takes (spun into yarn, then woven; D38), and what a bolt makes.
 const FIBRE_PER_BOLT_G := 1000
 const PER_BOLT := {"tunic": 1, "hood": 2, "linen_strips": 20}
@@ -325,9 +326,13 @@ static func plan_shopping(world: WorldState, h: Household) -> void:
 			continue
 		if tool["repairable"]:
 			repairs.append(tool["stack"])
-		else:
+		elif not bool(tool.get("spare", false)):
 			var unit := world.price_of(str(tool["item"]), h.settlement) * Shops.RETAIL_MARKUP * 1.2
 			shopping.append({"item": tool["item"], "qty": 1, "max": unit, "urgency": 0.0})
+	if not bool(plan.get("pot", true)):
+		# No pot to cook pottage in (D39): one at the smith's counter, before anything else.
+		shopping.append({"item": "pot", "qty": 1, "max": world.price_of("pot", h.settlement) * Shops.RETAIL_MARKUP * 1.5,
+			"urgency": TRIP_URGENCY})
 	for o in plan["orders"]["buy"]:
 		var item_id := str(o["item"])
 		var u := float(plan["fuel"]["urgency"]) if item_id == "firewood" else float(plan["food"]["urgency"])
@@ -487,15 +492,21 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	plan["fuel"] = {"daily": daily_fuel, "have": fuel_have, "days": fuel_days, "need_to_end_of_winter": to_winter_end,
 		"urgency": urgency(fuel_days), "ration": daily_fuel > 0.0 and fuel_days < FUEL_RATION_DAYS}
 
-	# Tools.
+	# Tools: one worn past TOOL_REPLACE_BELOW is mended, or replaced unless the household has a
+	# good one of the kind besides (a pot bought before the old one breaks).
 	var tools := []
+	var best := {}
 	for inv in _household_inventories(world, h):
 		for stack in inv.stacks:
 			if stack.max_durability > 0 and stack.owner == key and world.content.item(stack.item_id).category == ItemDef.Category.TOOL:
 				var left := float(stack.durability) / world.content.item(stack.item_id).max_durability
-				tools.append({"item": stack.item_id, "stack": stack.id, "left": left, "replace": left < TOOL_REPLACE_BELOW,
-					"repairable": Services.repairable(world, stack)})
+				best[stack.item_id] = maxf(float(best.get(stack.item_id, 0.0)), left)
+				tools.append({"item": stack.item_id, "stack": stack.id, "left": left, "repairable": Services.repairable(world, stack)})
+	for tool: Dictionary in tools:
+		tool["replace"] = float(tool["left"]) < TOOL_REPLACE_BELOW
+		tool["spare"] = float(best[tool["item"]]) >= TOOL_REPLACE_BELOW
 	plan["tools"] = tools
+	plan["pot"] = best.has("pot")
 
 	# Coin: dues, savings, spare. Coin lent to it and waiting at the lender's counts (Credit).
 	var coin := Credit.to_collect_f(world, h)
@@ -546,6 +557,23 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	plan["credit"] = Credit.plan(world, h, plan)
 	plan["alms"] = alms_wanted(world, h, plan)
 	return plan
+
+
+## The smith's pots made and in the making (D39): its pots, wet and dried pots, and those drying
+## on its shelf or in its kiln.
+static func pots_in_hand(world: WorldState, h: Household) -> int:
+	return trade_stock(world, h, "pot") + trade_stock(world, h, "raw_pot") + trade_stock(world, h, "dry_pot") \
+		+ in_batches(world, h, "dry_pots", "dry_pot") + in_batches(world, h, "fire_pots", "pot")
+
+
+## What the household's batches of a recipe (on its stations) will give of an item.
+static func in_batches(world: WorldState, h: Household, recipe_id: String, item_id: String) -> int:
+	var n := 0
+	for station_id in world.stations:
+		var s: Station = world.stations[station_id]
+		if s.household_id == h.id and str(s.batch.get("recipe", "")) == recipe_id:
+			n += int(world.content.recipe(recipe_id).outputs.get(item_id, 0)) * int(s.batch.get("loads", 1))
+	return n
 
 
 ## Goods a trade makes only from what it has bought or grown, and what it makes them from: the
@@ -786,7 +814,7 @@ static func mark_down_unsold(world: WorldState, h: Household) -> void:
 const IN_HOUSE := {
 	"baker": ["bread", "dough", "flour"],
 	"woodward": ["firewood", "plank", "charcoal", "arrow", "quarterstaff", "club", "flail"],
-	"smith": ["axe", "sickle", "knife"],
+	"smith": ["axe", "sickle", "knife", "pot", "dry_pot", "raw_pot"],
 	"hunter": ["venison_smoked", "venison_salted"],
 	"farmer": ["flax_fibre", "retted_flax"],
 	"shop": ["tunic", "hood", "linen_strips", "linen", "linen_yarn"],
@@ -796,7 +824,7 @@ const RECIPE_FOR := {"bread": "bake_bread", "dough": "knead_dough", "flour": "mi
 	"club": "make_clubs", "flail": "make_flail", "axe": "forge_axe", "sickle": "forge_sickle", "knife": "forge_knives",
 	"venison_smoked": "smoke_venison", "venison_salted": "salt_venison", "flax_fibre": "scutch_flax",
 	"retted_flax": "ret_flax", "tunic": "sew_tunic", "hood": "sew_hoods", "linen_strips": "cut_linen_strips",
-	"linen": "weave_linen", "linen_yarn": "spin_yarn"}
+	"linen": "weave_linen", "linen_yarn": "spin_yarn", "pot": "fire_pots", "dry_pot": "dry_pots", "raw_pot": "throw_pot"}
 ## Never selling below cost: a trade asks at least its cost plus this much for what it makes.
 const COST_MARKUP := 1.1
 ## Sellers compete: what didn't sell yesterday is asked for this much of yesterday's ask.
@@ -1029,7 +1057,7 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 	var short := 0.0
 	var food: Dictionary = plan["food"]
 	var fuel: Dictionary = plan["fuel"]
-	var can_cook := not bool(fuel["ration"]) or h.role == "baker"
+	var can_cook := (not bool(fuel["ration"]) and bool(plan.get("pot", true))) or h.role == "baker"
 	var short_meals: float = float(food["need_meals"]) - float(food["have_meals"])
 	if short_meals > 0.0:
 		var bid := minf(1.0 + 1.5 * float(food["urgency"]), MAX_BID)
@@ -1053,7 +1081,7 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 			if urgent:
 				short += _short(world, h, "grain", grain_g, bid, purse)
 			purse = _bid(world, h, buy, "grain", grain_g, bid, purse)
-	elif float(fuel["days"]) < 1.0 and h.role != "baker":
+	elif (float(fuel["days"]) < 1.0 or not bool(plan.get("pot", true))) and h.role != "baker":
 		var ready := 0.0
 		for item_id in READY_FOOD:
 			ready += world.content.item(item_id).meals_in(h.stores.count(item_id, key))
@@ -1215,6 +1243,13 @@ static func _trade_inputs(world: WorldState, h: Household, plan: Dictionary) -> 
 			var repairs := world.services.waiting_for(h.id).size()
 			out["charcoal"] = tools_short * 2 + repairs + 4 - trade_stock(world, h, "charcoal")
 			out["plank"] = planks_needed - trade_stock(world, h, "plank")
+			# Firewood for the kiln: a bundle fires two pots (D39), for the pots it's short of
+			# that aren't in the kiln yet, beyond the fuel its hearth needs.
+			if targets.has("pot"):
+				var fired := trade_stock(world, h, "pot") + in_batches(world, h, "fire_pots", "pot")
+				var firings := ceili(maxi(int(targets["pot"]) - fired, 0) / 2.0)
+				var spare_fuel := maxi(int(plan["fuel"]["have"]) - own_use(plan, "firewood"), 0)
+				out["firewood"] = firings - spare_fuel
 		"carter":
 			out["straw"] = CarterTrade.MULE_STRAW_KEPT - h.stores.count("straw", key)
 		"hunter":

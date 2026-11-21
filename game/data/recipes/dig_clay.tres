@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_dgcl0"]
+
+[resource]
+script = ExtResource("1_dgcl0")
+id = "dig_clay"
+display_name = "Dig clay"
+stations = PackedStringArray("clay_pit")
+outputs = Dictionary[String, int]({
+"clay": 10000
+})
+work_minutes = 30.0

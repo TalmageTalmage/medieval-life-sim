@@ -34,8 +34,8 @@ class Cook extends JobGiver:
 		if meals >= wanted:
 			return {}
 		var batches := mini(ceili((wanted - meals) / 2.0), mini(ctx.home_count("grain") / 1000, ctx.home_count("water")))
-		if batches <= 0:
-			return {}
+		if batches <= 0 or not ctx.has_pot():
+			return {}  # pottage is cooked in a pot (D39)
 		return job(72.0, "cook:%d" % ctx.household.id, [JobScripts.go(hearth.tile),
 			{"type": "work", "recipe": "cook_pottage", "station": hearth.id, "count": batches}])
 

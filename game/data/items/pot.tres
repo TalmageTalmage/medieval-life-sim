@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_cpot0"]
+
+[resource]
+script = ExtResource("1_cpot0")
+id = "pot"
+display_name = "Cooking pot"
+description = "Fired clay. Pottage is cooked in it; it breaks after about 60 cookings."
+category = 3
+piece_mass_kg = 1.5
+base_value_f = 3.0
+mood_tags = PackedStringArray()
+max_durability = 60
+breaks = true

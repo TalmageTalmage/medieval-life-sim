@@ -421,7 +421,7 @@ class Innkeeper extends JobGiver:
 		if hearth == null:
 			return {}
 		var batches := mini(ceili((wanted - meals) / 2.0), mini(ctx.home_count("grain") / 1000, ctx.home_count("water")))
-		if batches <= 0:
+		if batches <= 0 or not ctx.has_pot():
 			return {}
 		return job(ctx.boosted(56.0, "make", "pottage"), "inn:%d:cook" % ctx.household.id, [JobScripts.go(hearth.tile),
 			{"type": "work", "recipe": "cook_pottage", "station": hearth.id, "count": batches}])
@@ -726,3 +726,79 @@ class Weaver extends JobGiver:
 		if rounds <= 0:
 			return {}
 		return job(score - 1.0, tag, [JobScripts.go(table.tile), {"type": "work", "recipe": "spin_yarn", "station": table.id, "count": rounds}])
+
+
+## The smith's household's pottery (D39): clay dug at the town's pit, pots thrown at its wheel,
+## dried on its shelf (2 days) and fired in its kiln (12 hours, a bundle of firewood for every
+## two), then taken home to sell at its counter, toward the plan's target. Its yard stations
+## stand outside the house, so what they make waits in their piles to be carried on.
+class Potter extends JobGiver:
+	const CLAY_PER_POT_G := 2000
+	const DIG_G := 10000
+	## Digs a trip (20 kg of clay), and pots thrown at a time (5 hours).
+	const DIGS := 2
+	const THROWS := 10
+	## Firewood left at home for the hearth when stocking the kiln.
+	const FIREWOOD_KEPT := 3
+
+	func kind() -> String:
+		return "pottery"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_work_time() or not ctx.has_home() or ctx.household.role != "smith":
+			return {}
+		var wheel := ctx.home_station("potters_wheel")
+		var shelf := ctx.home_station("drying_shelf")
+		var kiln := ctx.home_station("kiln")
+		if wheel == null or shelf == null or kiln == null:
+			return {}
+		var hid := ctx.household.id
+		var key := ctx.household.owner_key()
+		var home := home_ref(ctx)
+		var pot_kg := ctx.db.item("pot").weight_kg(1)
+		# Fired pots home, to the counter.
+		var fired := kiln.pile.count("pot", key)
+		if fired > 0 and ctx.is_free("pots:%d:home" % hid):
+			var n := mini(fired, floori(ctx.room_kg() / pot_kg))
+			if n > 0:
+				return job(57.0, "pots:%d:home" % hid, haul_home(ctx, kiln, "pot", n))
+		# Dried pots into the empty kiln, a bundle of firewood from home for every two.
+		var dried := shelf.pile.count("dry_pot", key)
+		if dried >= 2 and kiln.batch.is_empty() and kiln.user_id == 0 and ctx.is_free("pots:%d:fire" % hid):
+			var load_kg := 2 * ctx.db.item("dry_pot").weight_kg(1) + ctx.db.item("firewood").weight_kg(1)
+			var loads := mini(mini(dried / 2, ctx.db.workstation(kiln.def_id).batch_loads),
+				mini(ctx.home_count("firewood") - FIREWOOD_KEPT, floori(ctx.room_kg() / load_kg)))
+			if loads > 0:
+				return job(56.0, "pots:%d:fire" % hid, [JobScripts.go(ctx.household.home_tile),
+					JobScripts.take(home, "firewood", loads, key), JobScripts.go(shelf.tile),
+					JobScripts.take("station:%d" % shelf.id, "dry_pot", loads * 2, key), JobScripts.go(kiln.tile),
+					{"type": "work", "recipe": "fire_pots", "station": kiln.id, "count": loads}])
+		# Wet pots onto the empty shelf.
+		var wet := wheel.pile.count("raw_pot", key)
+		if wet > 0 and shelf.batch.is_empty() and shelf.user_id == 0 and ctx.is_free("pots:%d:dry" % hid):
+			var n := mini(mini(wet, ctx.db.workstation(shelf.def_id).batch_loads), floori(ctx.room_kg() / ctx.db.item("raw_pot").weight_kg(1)))
+			if n > 0:
+				return job(56.0, "pots:%d:dry" % hid, [JobScripts.go(wheel.tile),
+					JobScripts.take("station:%d" % wheel.id, "raw_pot", n, key), JobScripts.go(shelf.tile),
+					{"type": "work", "recipe": "dry_pots", "station": shelf.id, "count": n}])
+		# Throw pots toward the target, digging the clay for them first.
+		var short := ctx.target("pot") - HouseholdPlanner.pots_in_hand(ctx.world, ctx.household)
+		if short <= 0 or not ctx.is_free("pots:%d" % hid):
+			return {}
+		var score := ctx.boosted(54.0, "make", "pot")
+		var room_g := floori((ctx.room_kg() - 0.5) * 1000.0)
+		var clay := ctx.home_count("clay")
+		if clay >= CLAY_PER_POT_G:
+			var n := mini(mini(short, THROWS), mini(clay, room_g) / CLAY_PER_POT_G)
+			if n > 0:
+				return job(score, "pots:%d" % hid, [JobScripts.go(ctx.household.home_tile),
+					JobScripts.take(home, "clay", n * CLAY_PER_POT_G, key), JobScripts.go(wheel.tile),
+					{"type": "work", "recipe": "throw_pot", "station": wheel.id, "count": n}])
+		var pit := ctx.nearest_usable("clay_pit")
+		var digs := mini(DIGS, room_g / DIG_G)
+		if pit == null or digs <= 0:
+			return {}
+		return job(score - 1.0, "pots:%d" % hid, [JobScripts.go(pit.tile),
+			{"type": "work", "recipe": "dig_clay", "station": pit.id, "count": digs},
+			JobScripts.take("station:%d" % pit.id, "clay", digs * DIG_G, key), JobScripts.go(ctx.household.home_tile),
+			JobScripts.drop(home, "clay")])

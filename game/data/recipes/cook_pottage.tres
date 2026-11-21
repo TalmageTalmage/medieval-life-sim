@@ -15,5 +15,6 @@ inputs = Dictionary[String, int]({
 outputs = Dictionary[String, int]({
 "pottage": 2
 })
+tool = "pot"
 skill = "cooking"
 work_minutes = 30.0

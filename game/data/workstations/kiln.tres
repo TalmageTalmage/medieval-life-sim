@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_kiln0"]
+
+[resource]
+script = ExtResource("1_kiln0")
+id = "kiln"
+display_name = "Kiln"
+description = "In the smith's yard: up to 20 pots fired at once."
+batch_loads = 10

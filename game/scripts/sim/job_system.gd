@@ -407,7 +407,7 @@ static func check_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef) 
 			return problem
 	elif not r.stations.is_empty():
 		return "%s needs a station" % r.display_name
-	if r.tool != "" and _tool(p, r.tool) == null:
+	if r.tool != "" and _work_tool(world, p, r.tool) == null:
 		return "needs a working %s" % world.content.item(r.tool).display_name.to_lower()
 	for item_id in r.inputs:
 		if available(world, p, a, item_id) < r.inputs[item_id]:
@@ -518,6 +518,21 @@ static func _tool(p: Pawn, tool_id: String) -> ItemStack:
 	return null
 
 
+## The tool for a piece of work: one the worker carries, or, at home, one of the household's
+## kept there (the pot by the hearth, D39), so nobody carries off the household's only pot.
+static func _work_tool(world: WorldState, p: Pawn, tool_id: String) -> ItemStack:
+	var carried := _tool(p, tool_id)
+	if carried != null:
+		return carried
+	var h: Household = world.households.get(p.household_id)
+	if h == null or not h.is_at_home(p.tile):
+		return null
+	for stack in h.stores.stacks:
+		if stack.item_id == tool_id and stack.durability > 0 and stack.owner == h.owner_key():
+			return stack
+	return null
+
+
 static func _repair_target(world: WorldState, p: Pawn, a: Dictionary) -> ItemStack:
 	var target_id := int(a.get("target", 0))
 	for inv in sources(world, p, a):
@@ -566,7 +581,12 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 			quality = WorkRules.quality_tier(value)
 			break
 	if r.tool != "":
-		_tool(p, r.tool).durability -= 1
+		var used := _work_tool(world, p, r.tool)
+		used.durability -= 1
+		if used.durability <= 0 and world.content.item(used.item_id).breaks:
+			# Worn out, a pot breaks (D39): thrown away, wherever it was.
+			var inv := p.inventory if p.inventory.find(used.id) != null else (world.households[p.household_id] as Household).stores
+			world.destroy_items(inv, used, 1, "broken")
 	if r.skill != "":
 		p.gain_skill_xp(world.content.skill(r.skill), WorkRules.xp_for(r), r.difficulty, day,
 			p.trait_multiplier(world.content, "xp_mult"))

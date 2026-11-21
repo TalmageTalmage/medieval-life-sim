@@ -90,6 +90,12 @@ static func build(world: WorldState) -> Dictionary:
 	var town_barn: Station = _workplace(world, "barn", Vector2i(482, 94), true, "south", lord, 0, ["barn"])[0]
 	var town_bake := _workplace(world, "bakehouse", Vector2i(488, 122), true, "north", lord, 0, ["oven", "quern"])
 	var forge: Station = _workplace(world, "smithy", Vector2i(518, 94), false, "south", smith.owner_key(), smith.id, ["forge"])[0]
+	# The smith's pottery (D39): wheel, drying shelf and kiln in the yard south of the smithy, and
+	# the clay pit on the town's pasture.
+	_station(world, "potters_wheel", Vector2i(518, 100), smith.owner_key(), smith.id)
+	_station(world, "drying_shelf", Vector2i(520, 100), smith.owner_key(), smith.id)
+	_station(world, "kiln", Vector2i(522, 100), smith.owner_key(), smith.id)
+	_station(world, "clay_pit", Vector2i(476, 145), Ownership.commons(TOWN))
 	# The shop's workbench, for its leatherwork (D35): in the shop, where there's room.
 	var shop_home: Household = h["shop"]
 	for tile in _spots(world.building_at(shop_home.home_tile)):
@@ -131,6 +137,7 @@ static func build(world: WorldState) -> Dictionary:
 	_fields(world, plan.hamlet_field, [[h["h_farmer"], 300]])
 	_fields(world, plan.town_field, [[h["t_farm_a"], 200], [h["t_farm_b"], 200], [h["t_farm_c"], 200]])
 	_flax_plots(world, h)
+	_pots(world, h)
 	_plant_forest(world)
 	FaunaSystem.release_herd(world, "deer")  # the lord's deer (GDD §31)
 	_stock_everyone(world, h, hamlet_barn, town_barn, hamlet_well, town_well, forge, block)
@@ -203,6 +210,21 @@ static func _station(world: WorldState, def_id: String, tile: Vector2i, owner: S
 	if world.station_at(tile) != null:
 		push_error("StartingVillage: two stations at %s" % tile)
 	return world.add_station(def_id, tile, owner, household_id)
+
+
+## Cooking pots (D39): every household has one, part worn (25-100% of its life left), and the
+## smith has 4 new ones for sale.
+const SMITH_POTS := 4
+
+
+static func _pots(world: WorldState, h: Dictionary) -> void:
+	var rng := world.rng.stream("pots")
+	for key in h:
+		var household: Household = h[key]
+		var pot: ItemStack = world.create_items(household.stores, "pot", 1, household.owner_key(), "worldgen")[0]
+		pot.durability = maxi(roundi(pot.max_durability * rng.randf_range(0.25, 1.0)), 1)
+	var smith: Household = h["smith"]
+	_stock(world, smith.stores, smith.owner_key(), {"pot": SMITH_POTS})
 
 
 ## The farms' flax (D38): each farm's plot beside its cottage (field tiles kept for flax, column

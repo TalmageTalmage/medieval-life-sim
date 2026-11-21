@@ -21,11 +21,11 @@ const GOODS := {
 	"woodward": ["firewood", "plank", "charcoal", "arrow", "quarterstaff", "club", "flail", "bark"],
 	"baker": ["bread", "flour"],
 	"hunter": ["venison_smoked", "venison_salted", "leather"],
-	"smith": ["axe", "sickle", "knife"],
+	"smith": ["axe", "sickle", "knife", "pot"],
 	"shop": ["salt", "linen_strips", "tunic", "hood", "cloak", "shoes", "pack"],
 }
 ## What a trade keeps for itself beyond its plan's own use (the smith's own knife).
-const KEEP := {"smith": {"knife": 1}}
+const KEEP := {"smith": {"knife": 1, "pot": 1}}
 
 
 ## Market days (GDD §9.2, §24): in a town whose square has stall spaces, every 2 days.

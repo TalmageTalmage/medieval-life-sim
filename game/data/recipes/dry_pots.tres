@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_drpt1"]
+
+[resource]
+script = ExtResource("1_drpt1")
+id = "dry_pots"
+display_name = "Dry pots"
+stations = PackedStringArray("drying_shelf")
+inputs = Dictionary[String, int]({
+"raw_pot": 1
+})
+outputs = Dictionary[String, int]({
+"dry_pot": 1
+})
+work_minutes = 1.0
+wait_hours = 48.0
