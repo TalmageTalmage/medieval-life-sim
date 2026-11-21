@@ -731,7 +731,9 @@ class Weaver extends JobGiver:
 ## The smith's household's pottery (D39): clay dug at the town's pit, pots thrown at its wheel,
 ## dried on its shelf (2 days) and fired in its kiln (12 hours, a bundle of firewood for every
 ## two), then taken home to sell at its counter, toward the plan's target. Its yard stations
-## stand outside the house, so what they make waits in their piles to be carried on.
+## stand outside the house, so what they make waits in their piles to be carried on. Its second
+## trade: it scores at most POTTERY_CEILING, below the smith's repairs (56) and finished tools
+## going home (57), so the farms' sickles aren't left waiting at the forge for pots.
 class Potter extends JobGiver:
 	const CLAY_PER_POT_G := 2000
 	const DIG_G := 10000
@@ -740,6 +742,7 @@ class Potter extends JobGiver:
 	const THROWS := 10
 	## Firewood left at home for the hearth when stocking the kiln.
 	const FIREWOOD_KEPT := 3
+	const POTTERY_CEILING := 55.0
 
 	func kind() -> String:
 		return "pottery"
@@ -761,7 +764,7 @@ class Potter extends JobGiver:
 		if fired > 0 and ctx.is_free("pots:%d:home" % hid):
 			var n := mini(fired, floori(ctx.room_kg() / pot_kg))
 			if n > 0:
-				return job(57.0, "pots:%d:home" % hid, haul_home(ctx, kiln, "pot", n))
+				return job(POTTERY_CEILING, "pots:%d:home" % hid, haul_home(ctx, kiln, "pot", n))
 		# Dried pots into the empty kiln, a bundle of firewood from home for every two.
 		var dried := shelf.pile.count("dry_pot", key)
 		if dried >= 2 and kiln.batch.is_empty() and kiln.user_id == 0 and ctx.is_free("pots:%d:fire" % hid):
@@ -769,7 +772,7 @@ class Potter extends JobGiver:
 			var loads := mini(mini(dried / 2, ctx.db.workstation(kiln.def_id).batch_loads),
 				mini(ctx.home_count("firewood") - FIREWOOD_KEPT, floori(ctx.room_kg() / load_kg)))
 			if loads > 0:
-				return job(56.0, "pots:%d:fire" % hid, [JobScripts.go(ctx.household.home_tile),
+				return job(POTTERY_CEILING, "pots:%d:fire" % hid, [JobScripts.go(ctx.household.home_tile),
 					JobScripts.take(home, "firewood", loads, key), JobScripts.go(shelf.tile),
 					JobScripts.take("station:%d" % shelf.id, "dry_pot", loads * 2, key), JobScripts.go(kiln.tile),
 					{"type": "work", "recipe": "fire_pots", "station": kiln.id, "count": loads}])
@@ -778,14 +781,14 @@ class Potter extends JobGiver:
 		if wet > 0 and shelf.batch.is_empty() and shelf.user_id == 0 and ctx.is_free("pots:%d:dry" % hid):
 			var n := mini(mini(wet, ctx.db.workstation(shelf.def_id).batch_loads), floori(ctx.room_kg() / ctx.db.item("raw_pot").weight_kg(1)))
 			if n > 0:
-				return job(56.0, "pots:%d:dry" % hid, [JobScripts.go(wheel.tile),
+				return job(POTTERY_CEILING, "pots:%d:dry" % hid, [JobScripts.go(wheel.tile),
 					JobScripts.take("station:%d" % wheel.id, "raw_pot", n, key), JobScripts.go(shelf.tile),
 					{"type": "work", "recipe": "dry_pots", "station": shelf.id, "count": n}])
 		# Throw pots toward the target, digging the clay for them first.
 		var short := ctx.target("pot") - HouseholdPlanner.pots_in_hand(ctx.world, ctx.household)
 		if short <= 0 or not ctx.is_free("pots:%d" % hid):
 			return {}
-		var score := ctx.boosted(54.0, "make", "pot")
+		var score := minf(ctx.boosted(50.0, "make", "pot"), POTTERY_CEILING)
 		var room_g := floori((ctx.room_kg() - 0.5) * 1000.0)
 		var clay := ctx.home_count("clay")
 		if clay >= CLAY_PER_POT_G:

@@ -1070,10 +1070,11 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 	var purse := float(world.market.free_coin(world, key) + Credit.to_collect_f(world, h))
 	# Coin short of what it needs (urgent food and fuel, its trade's inputs): what it would borrow.
 	var short := 0.0
-	# A pot first (D39): without one its grain can't be cooked. Its price is kept aside; what the
-	# household can't pay is borrowed (Credit), and a farm offers grain for it too (below).
+	# A pot first when it has none (D39): without one its grain can't be cooked. Its price is kept
+	# aside; what the household can't pay is borrowed (Credit), and a farm offers grain for it too
+	# (below). A worn pot is replaced at the counter when there's coin, like a worn tool.
 	var pot_short := 0.0
-	if pot_wanted(plan):
+	if not bool(plan.get("pot", true)):
 		var pot_cost := pot_budget(world, h)
 		pot_short = maxf(pot_cost - purse, 0.0)
 		short += pot_short
