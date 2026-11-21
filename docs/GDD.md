@@ -424,7 +424,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 - **Phase 4**: summary settlements and LOD switching, the full trade network, migration, mints, price laws, serf labor days, the Church's tithe.
 - **Phase 5**: war.
 - **Phase 7**: births, natural death, legacy.
-- **Phase 8**: tanning and leatherwork *(brought forward to Phase 1c, step 12a, D35)*.
+- **Phase 8**: tanning and leatherwork *(brought forward to Phase 1c, step 12a, D35)*; textiles *(flax and linen brought forward to step 12b, D38; wool stays in Phase 8)*; brewing *(after Phase 1's balance pass, D37)*.
 
 **Deferred: to be designed later**
 - Mood, Warmth, Thirst, Hygiene
@@ -433,7 +433,8 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 - The per-NPC desperation and willingness-to-steal system
 
 **Phase 1 limits**
-- **Imports run down**: the town's imported stock (iron bars, salt, cloth, clothing) comes from world creation and runs down. Resupply arrives with the trade network in Phase 4.
+- **Imports run down**: the town's imported stock (iron bars, salt, cloaks) comes from world creation and runs down. Resupply arrives with the trade network in Phase 4.
+- **Linen**: tunics, hoods and linen strips are made by the general shop from the farms' flax since step 12b (D38); cloaks are wool and still imported.
 - **Hides**: tanned by the hunter since step 12a (D35).
 - **Burned buildings** stay burned until Phase 3.
 - **The whole map is simulated in full**: streaming affects only what's rendered and the tile data, not who is simulated.
@@ -442,6 +443,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 - **West**: a **stream** runs north–south along the west edge.
   - **The hamlet** sits just east of it: market cross and well, cottages, the bakehouse, the lord's barn and threshing floor.
   - **Its field**: about **300 tiles** of wheat in strips to the south, beside the hamlet pasture.
+  - **Flax** (D38): each farm, the hamlet's and the town's three, has a plot of **25 tiles** beside its cottage, and a **retting pit** of its own on the stream's east bank, just west of the hamlet.
 - **Middle**: the **road** runs east about 400 tiles (~600 m) to Hale Market.
   - **The hunter's cottage**, smokehouse and butchering block sit north of the road, at the forest's edge.
   - **The woodward's yard** (sawpit, chopping block, workbench, charcoal clamp) sits north of the hamlet.
@@ -461,7 +463,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 
 | Household | Members | Status | Work | Sells | Buys |
 |---|---|---|---|---|---|
-| Farmer | 3 (couple + teen) | serfs | grows the hamlet's wheat, threshes; cooks its own grain as pottage | grain (bulk), straw | firewood, venison, tools |
+| Farmer | 3 (couple + teen) | serfs | grows the hamlet's wheat, threshes; grows, rets and scutches a flax plot (D38); cooks its own grain as pottage | grain (bulk), straw, flax fibre | firewood, venison, tools |
 | Baker | 2 (baker + apprentice) | free | runs the lord's hamlet oven and mill as tenant | bread (shop, and a stall on Hale Market's market days), flour; milling and oven use as services | grain, firewood, salt |
 | Woodward | 2 (couple) | free | holds the lord's **cutting licence**: fells (stripping the bark), splits, saws, burns charcoal, makes arrows, staves, clubs and flails | firewood, planks, charcoal, arrows, staves, bark (yard shop); rents a bed | grain, bread, venison, tools |
 | Hunter | 1 | free | holds the lord's **hunting licence**: hunts, butchers, smokes, salts, tans his hides | venison (smokehouse shop), leather | grain, bread, arrows, salt, firewood, bark |
@@ -480,11 +482,11 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 |---|---|---|---|---|---|
 | The manor | 5 (lord, lady, steward, 2 servants) | noble / free | the lord's household; the steward collects town rents, stall fees and the hamlet reeve's remittances | the lord's surplus grain | food, firewood, imports, venison |
 | Smith | 3 (smith, spouse, journeyman) | free | forges and repairs tools from iron bars and charcoal | axes, sickles, knives (shop); repairs (service) | charcoal, planks, food |
-| General shop | 2 | free | sells imported goods from stock; makes shoes and packs from leather (D35) | salt, linen, clothing, cloth, shoes, packs (shop) | food, firewood, leather |
+| General shop | 2 | free | sells imported goods from stock; makes shoes and packs from leather (D35); spins, weaves and sews linen tunics, hoods and strips from flax fibre (D38) | salt, linen strips, clothing, shoes, packs (shop) | food, firewood, leather, flax fibre |
 | Inn | 3 | free | cooks and lodges | meals, beds (services); gossip | grain, bread, venison, firewood |
 | Town baker | 2 | free | runs the lord's town oven and mill as tenant | bread, flour; milling and oven use | grain, firewood |
 | Carter | 2 | free | runs the **cart route**, and trades on his own account | rides, freight; whatever he carries | straw (mule fodder), food |
-| Farmers | 10 in 3 households | 2 serf households, 1 free | grow the town's wheat; cook their own grain as pottage | grain (bulk), straw | firewood, tools |
+| Farmers | 10 in 3 households | 2 serf households, 1 free | grow the town's wheat and a flax plot each (D38); cook their own grain as pottage | grain (bulk), straw, flax fibre | firewood, tools |
 
 - **Market day**: every 2 days in the square. A stall costs **1f per day**, paid to the lord. Hamlet folk can sell there.
   - **Stalls**: up to 4. A stall is paid for at the manor and kept from 08:00 to 16:00 while its holder stands in the square. It sells retail (like a shop, §34) from what the holder carries. Town buyers look for stalls alongside the shops.
@@ -568,6 +570,7 @@ Last year's harvest is in store, and the fields are ploughed but not yet sown.
 - **Imported stock** (runs down):
   - **Smith**: 30 iron bars.
   - **General shop**: 80 kg salt, 40 linen strips, 10 tunics, 10 hoods, 4 cloaks, 10 pairs of shoes, 2 packs.
+- **Flax seed**: 600 g at each farm, for its 25-tile plot and 100 g over (D38).
 - **Tools and clothing**: everyone has clothing and their trade's tools.
 - **Buckets**: one per household, plus 2 at each well (the hunter's own well included). A household without a bucket of its own (one lost in a fire) draws water with one of the well's and leaves it there.
 - **Food check** (meals the households could make from their stores, seed corn kept back; the harvest comes about 10 days in, at 2 meals a day each):
@@ -617,6 +620,12 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 | Bark (1 kg) | 1 | 0.5f | 10 | — | felling (2 kg a tree) | tanning |
 | Leather | 2 | 9f | 2 | — | tanning pit | shoes, packs |
 | Bone | 1 | 0 | — | — | butchery | none yet |
+| Flax seed (1 kg) | 1 | 1f | — | — | pulling flax (40 g a tile) | sowing flax (20 g a tile) |
+| Flax straw (1 kg) | 1 | 0.3f | — | — | pulling flax | retting |
+| Retted flax (1 kg) | 1 | 0.4f | — | — | retting pit | scutching |
+| Flax fibre (1 kg) | 1 | 4f | 1 | — | scutching | spinning |
+| Linen yarn (1 kg) | 1 | 10f | — | — | spinning | weaving |
+| Linen (bolt) | 1 | 20f | — | — | loom | a tunic, 2 hoods or 20 linen strips |
 | Arrow | 0.05 | 1f | 40 | — | workbench (8 per plank) | archery (50% recoverable) |
 
 **Tools and clothing**
@@ -630,10 +639,10 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 | Hunting bow | two-handed | 1 | 64f | 600 | starting stock (bowyer later) |
 | Bucket | off hand | 1 | 8f | 1000 | starting stock |
 | Quarterstaff / club | weapon | 2 / 1.5 | 4f / 2f | 300 / 200 | woodward |
-| Tunic, hood, cloak | clothing | — | 40f, 16f, 96f | worn 80 / 96 / 160 days | general shop |
+| Tunic, hood, cloak | clothing | — | 40f, 16f, 96f | worn 80 / 96 / 160 days | general shop (tunics and hoods sewn from linen, D38; cloaks imported) |
 | Shoes | clothing | 0.8 | 24f | worn 48 days | general shop's workbench (from leather) |
 | Pack | back | 1 | 24f | — | general shop's workbench (from leather) |
-| Linen strips | — | 0.1 | 2f | consumable | general shop |
+| Linen strips | — | 0.1 | 2f | consumable | general shop (cut from linen) |
 
 *Food has a taste (its mood tag): smoked, salted and roast venison are tasty, bread is plain, pottage is dull. Until Mood exists, taste only sets what households will pay for food (§33); then the same tags feed Mood. Warmth values on clothing are kept in the data for later.*
 
@@ -662,6 +671,8 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 | Smokehouse, butchering block | hunter | venison; the smokehouse takes up to 4 loads at once (a deer's worth) |
 | Tanning pit | hunter's yard | leather; up to 4 hides at once |
 | Workbench | general shop | shoes and packs (what's made goes straight to the counter) |
+| Loom | general shop | linen (straight to its stores); the shop's table is where it spins and sews |
+| Retting pit | each farm, on the stream's bank | retted flax; up to 30 kg at once |
 | Forge + anvil | smithy | tools, repairs; light (3) |
 | Inn kitchen + beds | inn | meals, lodging |
 | Well | each settlement's commons | water |
@@ -688,6 +699,14 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Sow wheat | field tile | 0.25 kg grain | — | Farming | 5 min/tile | sown tile |
 | Harvest wheat | ripe tile | — | sickle | Farming | 6 min/tile | 1 sheaf |
 | Thresh | threshing floor | 1 sheaf | flail | Farming | 4 min | 1 kg grain + 1 straw |
+| Sow flax | flax plot tile | 20 g flax seed | — | Farming | 5 min/tile | sown tile |
+| Pull flax | ripe flax tile | — | — | Farming | 4 min/tile | 1 kg flax straw + 40 g seed |
+| Ret flax | retting pit | 1 kg flax straw, up to 30 at once | — | Farming | 2 min a kg, then 6 days (unattended) | 1 kg retted flax |
+| Scutch flax | table | 1 kg retted flax | — | Farming | 12 min | 200 g flax fibre |
+| Spin yarn | table | 100 g flax fibre | — | Tailoring | 1 h | 100 g linen yarn |
+| Weave linen | loom | 1 kg linen yarn | — | Tailoring | 4 h | 1 bolt of linen |
+| Sew a tunic / hoods | table | 1 linen | — | Tailoring | 3 h / 2 h | 1 tunic / 2 hoods |
+| Cut linen strips | table | 1 linen | — | Tailoring | 1 h | 20 linen strips |
 | Mill flour | hand quern | 1 kg grain | — | Cooking | 15 min | 0.9 kg flour |
 | Knead dough | bakehouse | 1 kg flour + 1 water | — | Cooking | 15 min | 1 dough |
 | Bake bread | oven | 4 dough + 2 firewood | — | Cooking | 45 min | 8 loaves |
@@ -708,6 +727,10 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **The hunter** tans while it pays: when the pit is empty he loads it with up to 4 hides (from the block or home), each with 2 kg of bark and a water from home, and brings the leather home when it's done. He bids for the bark his hides need.
 - **The general shop** makes shoes and packs at its workbench while it has fewer than its targets (up to 6 pairs and 2 packs), and bids for the leather they take. The carter brings leather from the hamlet's board when the town's wants it.
 
+**Flax and linen** (D38, step 12b; starting values to tune):
+- **The farms**: each sows its flax plot in spring from its own seed, once its wheat is sown, and pulls it when ripe, before its threshing (so the frost doesn't take it), carrying the straw and seed home. It takes the straw to its retting pit (up to 30 kg at once), fetches the retted flax home after 6 days and scutches it at its table into fibre, toward its target: its stock space of 10 kg while there are buyers. It offers the fibre on the board. A hired farm hand does this work too.
+- **The general shop** spins fibre into yarn at its table (4 hours at a time), weaves a kilo of yarn into a bolt at its loom and sews tunics, hoods and linen strips while it has fewer than its targets (6 tunics, 6 hoods, 10 strips). It bids for the fibre they take. The carter carries fibre between the boards.
+
 **Hearth fuel**: 1 firewood every 8 hours, or every 4 hours in winter; from 21:00 to 05:00 the fire is banked and burns half as fast, so a hearth uses 2.5 bundles a day (5 in winter).
 
 **Quality** (Phase 1, for everyone):
@@ -723,6 +746,11 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Frost** (any hour below 0 °C) kills every field still unharvested, ripe or not. In practice that's the first night of winter.
   - **Summer dry spells**: each summer day of a dry spell takes 7.5% off the yield of every field still standing, down to 70%, so a whole summer of dry spell costs the full 30%.
   - **Harvesting a hurt field**: each tile gives its sheaf with a chance equal to its yield.
+
+**Flax** (D38)
+- **Growth**: sown in spring on the farms' plots (20 g of seed a tile), matures in 7 days, like the wheat.
+- **Yield**: each tile gives 1 kg of flax straw and 40 g of seed (twice what was sown, so next year's seed is always there).
+- **Weather**: as for wheat: the frost kills what's still standing, and summer dry spells cut the yield by up to 30%.
 
 **Trees**
 - **Growth**: saplings mature in 32 days, and mature trees spread saplings: each has a 3% chance a day to seed one on open forest floor within 4 tiles, unless 3 trees already stand within 2 tiles of it (about 120 a year across a forest of 250).
@@ -803,7 +831,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Fuel rationing**: with under 2 days of fuel, the hearth is lit only to cook a meal that's needed now, not kept burning. Gathering deadwood rises with fuel urgency; at half urgency or more, people search anywhere in daylight and put it ahead of their trade.
 - **Agenda priority**: `shortfall × urgency`, adding up to +50% to job scores, but never above the chores (water, grain from the barn, fuel, cooking) or meals. Pressing work orders a household's trade; it never makes people go hungry for it.
 - **Producing for sale**: a specialist keeps working its trade while the expected profit (known price × output − input cost) is positive and there are buyers or stock space.
-  - **Stock space**: the woodward keeps up to 400 firewood (so he cuts ahead for winter), 20 planks, 30 charcoal and 16 arrows for sale, the smith 2 axes, 2 sickles and 4 knives, the bakers 24 loaves, the hunter 10 kg of smoked venison (on top of their own use).
+  - **Stock space**: the woodward keeps up to 400 firewood (so he cuts ahead for winter), 20 planks, 30 charcoal and 16 arrows for sale, the smith 2 axes, 2 sickles and 4 knives, the bakers 24 loaves, the hunter 10 kg of smoked venison and 6 leather, the farms 10 kg of flax fibre, the general shop 6 pairs of shoes, 2 packs, 6 tunics, 6 hoods and 10 linen strips (on top of their own use).
   - **Goods that spoil**: with no history yet, a single lot; after that, the stock space less what spoiled on the household in the last 3 days (never below a lot).
   - **Goods that keep only a few days** (bread): made to sales instead. The stock for sale is 1.5 days of what the household sold over the last 3 days (on the boards, at its counter and at its stall), at least a lot (8 loaves) and at most the stock space (24). With no days behind it yet, a lot.
   - **Buyers**: it fills that space while it has seen bids for the good on a board it knows in the last 3 days, and otherwise keeps a single lot.
@@ -867,6 +895,8 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Bakers**: grain for two bakings beyond what's needed to fill their stock, and the oven's firewood.
   - **The smith**: planks and charcoal for the tools he's short of. Tools are sold only at the counter, so he keeps his stock space full (2 axes, 2 sickles, 4 knives).
   - **The inn**: grain for the meals it sells.
+  - **The hunter**: bark for the hides he has to tan (D35).
+  - **The general shop**: leather for the shoes and packs it's short of (D35), and flax fibre for the bolts of linen its tunics, hoods and strips are short of, less the fibre, yarn and linen it has (D38).
 - **The lord's reserve rule** (reeve and steward): sell the lord's grain above 2× base, and buy below 0.5× base.
   - **Selling**: the lord's grain in each barn beyond a 20 kg reserve is always offered (at 1.05×). Above 2× base the reserve goes too.
   - **Buying**: below 0.5× base they bid to refill the reserve.

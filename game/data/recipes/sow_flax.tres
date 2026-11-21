@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_swfx0"]
+
+[resource]
+script = ExtResource("1_swfx0")
+id = "sow_flax"
+display_name = "Sow flax"
+stations = PackedStringArray()
+site = "field"
+plant = "flax"
+inputs = Dictionary[String, int]({
+"flax_seed": 20
+})
+skill = "farming"
+work_minutes = 5.0
+effect = "sow"

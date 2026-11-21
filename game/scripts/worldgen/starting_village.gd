@@ -96,6 +96,11 @@ static func build(world: WorldState) -> Dictionary:
 		if world.station_at(tile) == null:
 			_station(world, "workbench", tile, shop_home.owner_key(), shop_home.id)
 			break
+	# And its loom, for the linen it weaves (D38).
+	for tile in _spots(world.building_at(shop_home.home_tile)):
+		if world.station_at(tile) == null:
+			_station(world, "loom", tile, shop_home.owner_key(), shop_home.id)
+			break
 
 	# Rights and licences (GDD §9.5, §25).
 	var own := world.ownership
@@ -125,6 +130,7 @@ static func build(world: WorldState) -> Dictionary:
 	# Field strips (GDD §22): the hamlet's field is the farmer's; the town's is split three ways.
 	_fields(world, plan.hamlet_field, [[h["h_farmer"], 300]])
 	_fields(world, plan.town_field, [[h["t_farm_a"], 200], [h["t_farm_b"], 200], [h["t_farm_c"], 200]])
+	_flax_plots(world, h)
 	_plant_forest(world)
 	FaunaSystem.release_herd(world, "deer")  # the lord's deer (GDD §31)
 	_stock_everyone(world, h, hamlet_barn, town_barn, hamlet_well, town_well, forge, block)
@@ -197,6 +203,30 @@ static func _station(world: WorldState, def_id: String, tile: Vector2i, owner: S
 	if world.station_at(tile) != null:
 		push_error("StartingVillage: two stations at %s" % tile)
 	return world.add_station(def_id, tile, owner, household_id)
+
+
+## The farms' flax (D38): each farm's plot beside its cottage (field tiles kept for flax, column
+## by column), its retting pit on the stream's bank west of the hamlet, and seed for its plot.
+const FLAX_FARMS := ["h_farmer", "t_farm_a", "t_farm_b", "t_farm_c"]
+const RETTING_PIT_Y := 121
+const FLAX_SEED_SPARE_G := 100
+
+
+static func _flax_plots(world: WorldState, h: Dictionary) -> void:
+	var plan := world.plan
+	var seed_per_tile := world.content.plant("flax").seed_per_tile
+	for i in FLAX_FARMS.size():
+		var farm: Household = h[FLAX_FARMS[i]]
+		var rect: Rect2i = plan.flax_plots[i]
+		for x in range(rect.position.x, rect.end.x):
+			for y in range(rect.position.y, rect.end.y):
+				var tile := Vector2i(x, y)
+				world.fields[tile] = farm.owner_key()
+				world.field_plants[tile] = "flax"
+				farm.flax_tiles.append(tile)
+		var y := RETTING_PIT_Y + 2 * i
+		_station(world, "retting_pit", Vector2i(plan.stream_x[y] + WorldPlan.STREAM_WIDTH, y), farm.owner_key(), farm.id)
+		_stock(world, farm.stores, farm.owner_key(), {"flax_seed": farm.flax_tiles.size() * seed_per_tile + FLAX_SEED_SPARE_G})
 
 
 ## Gives out a field's tiles, column by column, in strips of the given sizes.

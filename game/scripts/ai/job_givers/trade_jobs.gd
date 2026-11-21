@@ -120,10 +120,6 @@ class Woodward extends JobGiver:
 			return job(ctx.boosted(50.0, "make", "charcoal"), "ww:%d:charcoal" % hid, actions)
 		return {}
 
-	static func _optional(a: Dictionary) -> Dictionary:
-		a["optional"] = true
-		return a
-
 	static func _nearest_free_tree(ctx: AIContext, from: Vector2i) -> Vector2i:
 		var best := Vector2i(-1, -1)
 		var best_d := INF
@@ -208,6 +204,10 @@ class Farmer extends JobGiver:
 				actions.append(JobScripts.go(floor_station.tile))
 				actions.append(JobScripts.drop("station:%d" % floor_station.id, "wheat_sheaf"))
 				return job(ctx.boosted(58.0, "harvest"), "harvest:%d:%d,%d" % [hid, ripe[0].x, ripe[0].y], actions)
+		# Pull ripe flax before the frost can take it (D38).
+		var pull := _pull_flax(ctx)
+		if not pull.is_empty():
+			return pull
 		# Thresh the household's sheaves, taking the grain to the barn and the straw home.
 		if floor_station != null and floor_station.pile.count("wheat_sheaf", ctx.household.owner_key()) > 0 \
 				and ctx.is_free("thresh:%d" % hid):
@@ -241,6 +241,75 @@ class Farmer extends JobGiver:
 					for i in n:
 						actions.append_array(JobScripts.work_site("sow_wheat", unsown[i]))
 					return job(ctx.boosted(55.0, "sow"), "sow:%d:%d,%d" % [hid, unsown[0].x, unsown[0].y], actions)
+		return _flax(ctx)
+
+	## Flax straw and seed a pulled tile gives, in kg.
+	const FLAX_TILE_KG := 1.04
+	## Flax a load of the retting pit is, and a round of scutching takes (giving 200 g of
+	## fibre); rounds of scutching at a time (4 hours).
+	const FLAX_LOAD_G := 1000
+	const FIBRE_PER_ROUND_G := 200
+	const SCUTCH_ROUNDS := 20
+
+	## Ripe flax on the farm's plot, pulled tile by tile and carried home (straw and seed).
+	static func _pull_flax(ctx: AIContext) -> Dictionary:
+		var hid := ctx.household.id
+		var ripe: Array[Vector2i] = []
+		for tile in ctx.household.flax_tiles:
+			if ctx.world.crops.has(tile) and ctx.world.is_ripe(ctx.world.crops[tile]) and not ctx.claimed_sites.has(tile):
+				ripe.append(tile)
+		var n := mini(ripe.size(), floori((ctx.room_kg() - 0.5) / FLAX_TILE_KG))
+		if n <= 0:
+			return {}
+		var actions: Array = []
+		for i in n:
+			actions.append_array(JobScripts.work_site("pull_flax", ripe[i]))
+		actions.append(JobScripts.go(ctx.household.home_tile))
+		for item_id: String in ["flax_straw", "flax_seed"]:
+			actions.append(_optional(JobScripts.drop(home_ref(ctx), item_id)))  # none if the weather took it
+		return job(57.0, "pull:%d:%d,%d" % [hid, ripe[0].x, ripe[0].y], actions)
+
+	## The rest of the farm's flax (D38), when its wheat leaves time: sowing the plot in spring
+	## from the seed at home; the straw into the farm's retting pit by the stream (6 days) and the
+	## retted flax back home; scutched at the table into fibre to sell, toward the plan's target.
+	static func _flax(ctx: AIContext) -> Dictionary:
+		var hid := ctx.household.id
+		var key := ctx.household.owner_key()
+		var home := home_ref(ctx)
+		if ctx.world.clock.season() == SimClock.Season.SPRING and ctx.is_free("flax:%d:sow" % hid):
+			var unsown: Array[Vector2i] = []
+			for tile in ctx.household.flax_tiles:
+				if not ctx.world.crops.has(tile) and not ctx.claimed_sites.has(tile):
+					unsown.append(tile)
+			var per_tile := ctx.db.plant("flax").seed_per_tile
+			var n := mini(unsown.size(), ctx.home_count("flax_seed") / per_tile)
+			if n > 0:
+				var actions: Array = [JobScripts.go(ctx.household.home_tile), JobScripts.take(home, "flax_seed", n * per_tile, key)]
+				for i in n:
+					actions.append_array(JobScripts.work_site("sow_flax", unsown[i]))
+				return job(ctx.boosted(54.0, "sow"), "flax:%d:sow" % hid, actions)
+		var pit := ctx.home_station("retting_pit")
+		if pit != null:
+			var retted := pit.pile.count("retted_flax", key)
+			if retted > 0 and ctx.is_free("flax:%d:fetch" % hid):
+				var n := mini(retted, floori(ctx.room_kg() - 0.5) * 1000)
+				if n > 0:
+					return job(56.0, "flax:%d:fetch" % hid, haul_home(ctx, pit, "retted_flax", n))
+			if pit.batch.is_empty() and retted == 0 and pit.user_id == 0 and ctx.is_free("flax:%d:ret" % hid):
+				var loads := mini(mini(ctx.home_count("flax_straw") / FLAX_LOAD_G, ctx.db.workstation(pit.def_id).batch_loads),
+					floori((ctx.room_kg() - 0.5) * 1000.0 / FLAX_LOAD_G))
+				if loads > 0:
+					return job(55.0, "flax:%d:ret" % hid, [JobScripts.go(ctx.household.home_tile),
+						JobScripts.take(home, "flax_straw", loads * FLAX_LOAD_G, key), JobScripts.go(pit.tile),
+						{"type": "work", "recipe": "ret_flax", "station": pit.id, "count": loads}])
+		var table := ctx.home_station("table")
+		var short := ctx.target("flax_fibre") - HouseholdPlanner.trade_stock(ctx.world, ctx.household, "flax_fibre")
+		if table != null and short > 0 and ctx.is_free("flax:%d:scutch" % hid):
+			var rounds := mini(mini(ctx.home_count("retted_flax") / FLAX_LOAD_G, SCUTCH_ROUNDS), ceili(float(short) / FIBRE_PER_ROUND_G))
+			if rounds > 0:
+				return job(ctx.boosted(53.0, "make", "flax_fibre"), "flax:%d:scutch" % hid, [JobScripts.go(ctx.household.home_tile),
+					JobScripts.take(home, "retted_flax", rounds * FLAX_LOAD_G, key), JobScripts.go(table.tile),
+					{"type": "work", "recipe": "scutch_flax", "station": table.id, "count": rounds}])
 		return {}
 
 
@@ -613,3 +682,47 @@ class Leatherworker extends JobGiver:
 			actions.append({"type": "work", "recipe": str(RECIPES[item_id]), "station": bench.id})
 			return job(ctx.boosted(54.0, "make", item_id), "lw:%d" % hid, actions)
 		return {}
+
+
+## The shop's linen (D38): it spins flax fibre into yarn at its table (an hour a 100 g), weaves
+## the yarn into bolts of linen at its loom and sews tunics, hoods and linen strips at the table,
+## toward the plan's targets. Its table and loom are in the shop, so what it makes goes straight
+## to its stores.
+class Weaver extends JobGiver:
+	const SEW := {"tunic": "sew_tunic", "hood": "sew_hoods", "linen_strips": "cut_linen_strips"}
+	const YARN_PER_BOLT_G := HouseholdPlanner.FIBRE_PER_BOLT_G
+	const SPIN_G := 100
+	## Rounds of spinning at a time (4 hours).
+	const SPIN_ROUNDS := 4
+
+	func kind() -> String:
+		return "weaving"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_work_time() or not ctx.has_home() or ctx.household.role != "shop":
+			return {}
+		var table := ctx.home_station("table")
+		var loom := ctx.home_station("loom")
+		var tag := "weave:%d" % ctx.household.id
+		if table == null or loom == null or not ctx.is_free(tag):
+			return {}
+		var bolts := 0
+		var first := ""
+		for item_id: String in SEW:
+			var short := ctx.target(item_id) - HouseholdPlanner.trade_stock(ctx.world, ctx.household, item_id)
+			if short > 0:
+				bolts += ceili(float(short) / int(HouseholdPlanner.PER_BOLT[item_id]))
+				if first == "":
+					first = item_id
+		if bolts <= 0:
+			return {}
+		var score := ctx.boosted(54.0, "make", first)
+		if ctx.home_count("linen") >= 1:
+			return job(score, tag, [JobScripts.go(table.tile), {"type": "work", "recipe": str(SEW[first]), "station": table.id}])
+		var yarn := ctx.home_count("linen_yarn")
+		if yarn >= YARN_PER_BOLT_G:
+			return job(score, tag, [JobScripts.go(loom.tile), {"type": "work", "recipe": "weave_linen", "station": loom.id}])
+		var rounds := mini(mini(ctx.home_count("flax_fibre") / SPIN_G, ceili(float(bolts * YARN_PER_BOLT_G - yarn) / SPIN_G)), SPIN_ROUNDS)
+		if rounds <= 0:
+			return {}
+		return job(score - 1.0, tag, [JobScripts.go(table.tile), {"type": "work", "recipe": "spin_yarn", "station": table.id, "count": rounds}])

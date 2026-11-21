@@ -54,7 +54,8 @@ const STOCK_SPACE := {
 	"baker": {"bread": 24},
 	"hunter": {"venison_smoked": 10000, "leather": 6},
 	"smith": {"axe": 2, "sickle": 2, "knife": 4},
-	"shop": {"shoes": 6, "pack": 2},
+	"shop": {"shoes": 6, "pack": 2, "tunic": 6, "hood": 6, "linen_strips": 10},
+	"farmer": {"flax_fibre": 10000},
 }
 ## A trade stocks up to its stock space while it has seen bids in the last DEMAND_DAYS days.
 const DEMAND_DAYS := 3
@@ -71,7 +72,11 @@ const TRIP_GOODS := ["grain", "bread", "firewood"]
 ## The recipe that makes each good for sale.
 const MADE_BY := {"firewood": "split_firewood", "plank": "saw_planks", "charcoal": "burn_charcoal",
 	"bread": "bake_bread", "venison_smoked": "smoke_venison", "axe": "forge_axe", "sickle": "forge_sickle", "arrow": "make_arrows",
-	"knife": "forge_knives", "bark": "fell_tree", "leather": "tan_hide", "shoes": "make_shoes", "pack": "make_pack"}
+	"knife": "forge_knives", "bark": "fell_tree", "leather": "tan_hide", "shoes": "make_shoes", "pack": "make_pack",
+	"flax_fibre": "scutch_flax", "tunic": "sew_tunic", "hood": "sew_hoods", "linen_strips": "cut_linen_strips"}
+## Flax fibre a bolt of linen takes (spun into yarn, then woven; D38), and what a bolt makes.
+const FIBRE_PER_BOLT_G := 1000
+const PER_BOLT := {"tunic": 1, "hood": 2, "linen_strips": 20}
 ## Bark a hide takes in the tanning pit (tan_hide), and leather a pair of shoes and a pack take.
 const BARK_PER_HIDE_G := 2000
 const READY_FOOD := ["pottage", "venison_roast", "bread", "venison_smoked", "venison_salted"]
@@ -766,11 +771,15 @@ const IN_HOUSE := {
 	"woodward": ["firewood", "plank", "charcoal", "arrow", "quarterstaff", "club", "flail"],
 	"smith": ["axe", "sickle", "knife"],
 	"hunter": ["venison_smoked", "venison_salted"],
+	"farmer": ["flax_fibre", "retted_flax"],
+	"shop": ["tunic", "hood", "linen_strips", "linen", "linen_yarn"],
 }
 const RECIPE_FOR := {"bread": "bake_bread", "dough": "knead_dough", "flour": "mill_flour", "firewood": "split_firewood",
 	"plank": "saw_planks", "charcoal": "burn_charcoal", "arrow": "make_arrows", "quarterstaff": "make_quarterstaff",
 	"club": "make_clubs", "flail": "make_flail", "axe": "forge_axe", "sickle": "forge_sickle", "knife": "forge_knives",
-	"venison_smoked": "smoke_venison", "venison_salted": "salt_venison"}
+	"venison_smoked": "smoke_venison", "venison_salted": "salt_venison", "flax_fibre": "scutch_flax",
+	"retted_flax": "ret_flax", "tunic": "sew_tunic", "hood": "sew_hoods", "linen_strips": "cut_linen_strips",
+	"linen": "weave_linen", "linen_yarn": "spin_yarn"}
 ## Never selling below cost: a trade asks at least its cost plus this much for what it makes.
 const COST_MARKUP := 1.1
 ## Sellers compete: what didn't sell yesterday is asked for this much of yesterday's ask.
@@ -1200,6 +1209,14 @@ static func _trade_inputs(world: WorldState, h: Household, plan: Dictionary) -> 
 			var shoes := maxi(int(targets.get("shoes", 0)) - trade_stock(world, h, "shoes"), 0)
 			var packs := maxi(int(targets.get("pack", 0)) - trade_stock(world, h, "pack"), 0)
 			out["leather"] = ceili(shoes / 2.0) + packs * 2 - trade_stock(world, h, "leather")
+			# Flax fibre for the bolts of linen its tunics (one a bolt), hoods (two) and strips (20)
+			# are short of, less the fibre, yarn and linen it has (D38).
+			var bolts := 0
+			for item_id: String in PER_BOLT:
+				var short := maxi(int(targets.get(item_id, 0)) - trade_stock(world, h, item_id), 0)
+				bolts += ceili(float(short) / int(PER_BOLT[item_id]))
+			out["flax_fibre"] = bolts * FIBRE_PER_BOLT_G - trade_stock(world, h, "flax_fibre") \
+				- trade_stock(world, h, "linen_yarn") - trade_stock(world, h, "linen") * FIBRE_PER_BOLT_G
 		"inn":
 			var for_sale_g := INN_MEALS_FOR_SALE * 1000 / int(GRAIN_MEALS_PER_KG) * BUYER_FOOD_DAYS
 			var food_g := ceili(float(plan["food"]["need_meals"]) / GRAIN_MEALS_PER_KG) * 1000

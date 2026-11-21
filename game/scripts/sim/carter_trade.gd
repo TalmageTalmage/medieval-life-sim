@@ -8,7 +8,7 @@ extends RefCounted
 ## it leaves. At home he unloads them to his yard and offers them on the board (see
 ## TradeJobs.Carter). Orders from others come with the player's trade panel (1b).
 
-const GOODS := ["grain", "firewood", "charcoal", "plank", "flour", "bread", "venison_smoked", "straw", "leather"]
+const GOODS := ["grain", "firewood", "charcoal", "plank", "flour", "bread", "venison_smoked", "straw", "leather", "flax_fibre"]
 const MARGIN := 0.1
 ## Coin he leaves at home for his household.
 const KEEP_COIN_F := 20

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_fxfb0"]
+
+[resource]
+script = ExtResource("1_fxfb0")
+id = "flax_fibre"
+display_name = "Flax fibre"
+description = "Scutched flax, ready to spin."
+category = 0
+measure = 1
+base_value_f = 4.0
+bulk_lot = 1000
+mood_tags = PackedStringArray()

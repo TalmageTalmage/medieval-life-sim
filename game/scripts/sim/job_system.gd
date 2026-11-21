@@ -443,13 +443,13 @@ static func _check_site(world: WorldState, p: Pawn, r: RecipeDef, site: Vector2i
 				return "not an empty field tile"
 			if p.tile != site:
 				return "not on the field tile"
-			var plant := world.content.plant("wheat")
+			var plant := world.content.plant(r.plant)
 			if not plant.sow_seasons.has(world.clock.season()):
 				return "not the season for sowing"
 			if not world.ownership.belongs_to(p, str(world.fields[site])):
 				return "not their field"
-		"ripe_wheat":
-			if not world.crops.has(site) or not world.is_ripe(world.crops[site]):
+		"ripe_crop":
+			if not world.crops.has(site) or str(world.crops[site]["plant"]) != r.plant or not world.is_ripe(world.crops[site]):
 				return "nothing ripe there"
 			if p.tile != site:
 				return "not on the field tile"
@@ -547,7 +547,7 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 		if not verdict["allowed"]:
 			owner = world.ownership.owner_of(subject)  # the goods stay the lord's: stolen
 			world.record_crime(p, verdict["crime"], subject)
-	elif r.site == "ripe_wheat":
+	elif r.site == "ripe_crop":
 		owner = str(world.crops[site]["owner"])
 		if not world.ownership.belongs_to(p, owner) and str(a.get("for", "")) != owner:
 			world.record_crime(p, "theft", "field", {"victim": owner})
@@ -555,7 +555,7 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 		_consume(world, p, a, item_id, r.inputs[item_id], cause)
 	# A crop hurt by the weather gives its harvest only with a chance equal to its yield.
 	var outputs: Dictionary = r.outputs
-	if r.site == "ripe_wheat" and world.rng.stream("harvest").randf() >= FloraSystem.crop_yield(world.crops[site]):
+	if r.site == "ripe_crop" and world.rng.stream("harvest").randf() >= FloraSystem.crop_yield(world.crops[site]):
 		outputs = {}
 	var quality := ItemStack.NO_QUALITY
 	for item_id in outputs:
@@ -623,9 +623,9 @@ static func _apply_effect(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDe
 				world.deadwood.erase(site)
 			else:
 				world.deadwood[site] = left
-		"sow_wheat":
-			world.crops[site] = {"plant": "wheat", "sown_day": day, "owner": str(world.fields[site])}
-		"harvest_wheat":
+		"sow":
+			world.crops[site] = {"plant": r.plant, "sown_day": day, "owner": str(world.fields[site])}
+		"harvest":
 			world.crops.erase(site)
 		"repair_tool":
 			var target := _repair_target(world, p, a)

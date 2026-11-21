@@ -59,7 +59,10 @@ static func tile_text(world: WorldState, tile: Vector2i) -> String:
 		out.append("Deadwood: %d bundles" % world.deadwood[tile])
 	if world.fields.has(tile):
 		var crop: Dictionary = world.crops.get(tile, {})
-		var state := "ploughed" if crop.is_empty() else ("ripe wheat" if world.is_ripe(crop) else "growing wheat")
+		var plant := str(crop.get("plant", world.field_plants.get(tile, "wheat")))
+		var state := "ploughed" if crop.is_empty() else ("ripe %s" if world.is_ripe(crop) else "growing %s") % plant
+		if crop.is_empty() and world.field_plants.has(tile):
+			state += ", for %s" % plant
 		if not crop.is_empty() and FloraSystem.crop_yield(crop) < 1.0:
 			state += " (yield %.0f%% after the dry spell)" % (FloraSystem.crop_yield(crop) * 100.0)
 		out.append("Field of %s: %s" % [world.fields[tile], state])

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_ctls0"]
+
+[resource]
+script = ExtResource("1_ctls0")
+id = "cut_linen_strips"
+display_name = "Cut linen strips"
+stations = PackedStringArray("table")
+inputs = Dictionary[String, int]({
+"linen": 1
+})
+outputs = Dictionary[String, int]({
+"linen_strips": 20
+})
+skill = "tailoring"
+work_minutes = 60.0

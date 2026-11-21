@@ -202,6 +202,8 @@ func _check_recipe(r: RecipeDef, problems: PackedStringArray) -> void:
 			problems.append("%s: needs a lit station but '%s' is never lit" % [where, station_id])
 	if not RecipeDef.SITES.has(r.site):
 		problems.append("%s: unknown site '%s'" % [where, r.site])
+	if r.site in ["field", "ripe_crop"] and not plants.has(r.plant):
+		problems.append("%s: unknown plant '%s'" % [where, r.plant])
 	if not RecipeDef.EFFECTS.has(r.effect):
 		problems.append("%s: unknown effect '%s'" % [where, r.effect])
 	if not RecipeDef.RIGHTS.has(r.required_right):

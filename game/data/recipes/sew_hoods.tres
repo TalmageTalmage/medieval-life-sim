@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_swhd0"]
+
+[resource]
+script = ExtResource("1_swhd0")
+id = "sew_hoods"
+display_name = "Sew hoods"
+stations = PackedStringArray("table")
+inputs = Dictionary[String, int]({
+"linen": 1
+})
+outputs = Dictionary[String, int]({
+"hood": 2
+})
+skill = "tailoring"
+work_minutes = 120.0

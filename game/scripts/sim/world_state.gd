@@ -49,6 +49,7 @@ var trees: Dictionary = {}  # tile -> {"stage": "mature" | "sapling", "since": d
 var deadwood: Dictionary = {}  # tile -> bundles lying there
 var crops: Dictionary = {}  # tile -> {"plant": id, "sown_day": int, "owner": String, "yield": 0-1 (if hurt)}
 var fields: Dictionary = {}  # tile -> owner key of the field strip
+var field_plants: Dictionary = {}  # field tile -> the crop it's for, where not wheat (the farms' flax plots, D38)
 ## Wild animals on the map (the lord's deer): animal id -> Animal (see FaunaSystem).
 var animals: Dictionary = {}
 ## Fire (see FireSystem): burning tiles -> {"kind", "intensity", "fuel", "full"}; tiles burned
@@ -325,7 +326,7 @@ func site_subject(site: String, tile: Vector2i) -> String:
 	match site:
 		"tree", "deadwood":
 			return "lords_forest"
-		"field", "ripe_wheat":
+		"field", "ripe_crop":
 			return "field:" + str(fields.get(tile, Ownership.NOBODY))
 	return ""
 
@@ -679,6 +680,7 @@ func get_hash_state() -> Dictionary:
 		"deadwood": deadwood,
 		"crops": crops,
 		"fields": fields,
+		"field_plants": field_plants,
 		"animals": animals_state,
 		"fires": fires,
 		"burnt": burnt,
@@ -777,13 +779,19 @@ func _load_state(s: Dictionary) -> void:
 	deadwood = s["deadwood"]
 	crops = s["crops"]
 	fields = s["fields"]
-	# A household's field tiles are a cache of the field records, in the same order.
+	field_plants = s.get("field_plants", {})
+	# A household's field tiles (its wheat) and flax tiles are a cache of the field records,
+	# in the same order.
 	var by_key := {}
 	for household_id in households:
 		by_key[(households[household_id] as Household).owner_key()] = households[household_id]
 	for tile in fields:
 		var holder: Household = by_key.get(fields[tile])
-		if holder != null:
+		if holder == null:
+			continue
+		if str(field_plants.get(tile, "wheat")) == "flax":
+			holder.flax_tiles.append(tile)
+		else:
 			holder.field_tiles.append(tile)
 	saved = s["animals"]
 	for animal_id in saved:

@@ -8,9 +8,10 @@ id = "sow_wheat"
 display_name = "Sow wheat"
 stations = PackedStringArray()
 site = "field"
+plant = "wheat"
 inputs = Dictionary[String, int]({
 "grain": 250
 })
 skill = "farming"
 work_minutes = 5.0
-effect = "sow_wheat"
+effect = "sow"

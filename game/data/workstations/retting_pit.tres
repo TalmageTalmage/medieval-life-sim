@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_rtpt0"]
+
+[resource]
+script = ExtResource("1_rtpt0")
+id = "retting_pit"
+display_name = "Retting pit"
+description = "A farm's pit by the stream: flax lies in the water for days."
+batch_loads = 30
