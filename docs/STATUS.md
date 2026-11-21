@@ -3,16 +3,16 @@
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
 ## Now (2026-11-21)
-- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 12 the new chains (12a tanning and leatherwork, 12b0's fixes and 12b flax and linen done; then 12c pottery; brewing after the balance pass, D37), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test without the player. Then 1b. See PLAN.md.
+- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 12 the new chains (12a tanning and leatherwork, 12b0's fixes, 12b flax and linen and 12c pottery done; brewing after the balance pass, D37), 13 NPC routines, 14 the balance pass (with theft and wants), 15 the burned-barn test without the player. Then 1b. See PLAN.md.
 - **Step 9** (theft and witnesses) is built; **NPC food theft is switched off** until the balance pass (D28: `WorldState.npc_theft`, the console's `theft on`, `--theft` for the sim and the survey).
 - **Step 10** is done: credit between neighbours (lenders need +10, D31); wants were built and taken out again (D32).
 - **Step 11** is done: the labour board (D33, kept on by D34): farm hands, the woodward's hands, haulers.
-- **Step 12a** is done: tanning and leatherwork (D35). **12b0** (D36 a) fixed the two known causes of collapse. **12b** is done: flax and linen (D38 a), the farms growing and scutching flax, the shop spinning, weaving and sewing. **Next: 12c, pottery, starting with D39.**
-- **Tests**: 331 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with loans; and 40 days on seed 4 with thefts.
-- **Balance** (60 days, seeds 1–16, the survey, theft off): 427 of 576 alive with the labour board (12b0: 419; 12a: 385; 11b: 453), 486 without (12b0: 455; 12a: 427; 11b: 507). Single seeds still swing by 20 or more between near-identical builds; seed 16 is a famine seed in every build (0–15 alive).
+- **Step 12a** is done: tanning and leatherwork (D35). **12b0** (D36 a) fixed the two known causes of collapse. **12b** is done: flax and linen (D38 a). **12c** is built: cooking pots made by the smith (D39 a). Survival fell with it: **D40 asks what to do about pots' cost** (recommended: switch the need off until the balance pass, like theft).
+- **Tests**: 339 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with loans; and 40 days on seed 4 with thefts.
+- **Balance** (60 days, seeds 1–16, the survey, theft off): 358 of 576 alive with the labour board (12b: 427; 12b0: 419; 11b: 453), 293 without (12b: 486; 12b0: 455; 11b: 507). With pottage needing no pot: 446 and 368. Single seeds still swing by 20 or more between near-identical builds; seed 16 is a famine seed in every build (0–15 alive).
 - **Left for the balance pass** (step 14): the food supply (regional grain shortages before the harvest, when neither board has grain and the bakers, the town farms, the smiths and sometimes the inn starve; the hamlet bakers' last flour, less than a baking, counted as food but never baked; 2,000–2,700 sheaves a survey spoiling before they're threshed, up to 580 on a bad seed); the inn's household still starving on a few seeds when the only food left sits behind a shut counter; town winter fuel (D22); the producers whose trades don't pay, who end at their 8d credit limit, overdue, while coin pools at the inn, the shop, the hunter and the carter; the woodward's household nearly broke with firewood at its floor price; the labour board's lean (D34); wants (D32); the leather and linen chains' tuning (fibre piling up at the farms, few clothes bought, since replacing them is a comfort).
-- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans, hires (by task), the leather and linen chains' output and coin in one report; `--theft` turns NPC theft on, `--credit-opinion=N` tries another lending threshold, `--no-labour` turns hiring off. Run it before and after any change that touches food, prices or work.
-- **Open**: D27 (reports; can wait for the balance pass) and D39 (pottery).
+- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans, hires (by task), the leather and linen chains' output, pots fired and broken, and coin in one report; `--theft` turns NPC theft on, `--credit-opinion=N` tries another lending threshold, `--no-labour` turns hiring off. Run it before and after any change that touches food, prices or work.
+- **Open**: D27 (reports; can wait for the balance pass) and D40 (what pots cost).
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
@@ -24,6 +24,35 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 12c: pottery (D39)
+- **Built**:
+  - **Content**: clay, wet and dried pots, the cooking pot (a tool: 1.5 kg, 3f, 60 uses; `ItemDef.breaks`: worn out, it's thrown away and never mended). A clay pit on the town's pasture; a potter's wheel, a drying shelf (20 at once, 2 days) and a kiln (20 at once, a bundle of firewood for two, 12 hours) in the smith's yard. Recipes: dig clay (10 kg, 30 minutes), throw a pot (2 kg, 30 minutes), dry pots, fire pots. Cook pottage takes a pot.
+  - **The pot at home**: a tool kept at home is used where it is when the work is at home (`JobSystem._work_tool`), so nobody carries off the household's pot; each batch of pottage wears it by 1, and at 0 it breaks (destroyed, "broken").
+  - **Households**: each starts with a pot, 25–100% worn (its own RNG stream); the smith has 4 new ones for sale (and keeps one). The cook and the innkeeper cook pottage only with a pot (`AIContext.has_pot`); without one the plan buys a day's bread. A worn pot is replaced at the counter like a worn tool, and no worn tool is replaced while the household has a good one of the kind besides (`"spare"`; repairs are unchanged).
+  - **Tools it can't do without** (`HouseholdPlanner.KIT`: a pot for all; a farm's sickle and flail; the woodward's axe): one a household has none of (not one at the smith's for repair) is shopped for first, its price kept aside before the food bids, borrowed for (Credit) and, for a farm, paid in grain from its food grain if need be.
+  - **The smith** (`TradeJobs.Potter`, kind "pottery"): fired pots home, dried pots into the kiln, wet pots onto the shelf, pots thrown toward the target (6), clay dug for them; all at most 55, below his repairs (56) and finished tools going home (57). He bids for the kiln's firewood.
+- **Found**:
+  - **The chain runs**: 12–32 pots fired a seed and 15–30 broken (754 and 655 over 32 runs in one build). The inn goes through a pot every 5–6 days; bakers and the carter barely wear theirs.
+  - **A broke household can't replace its pot**: seed 11: the rent took the Akermans' coin, their pot broke on day 16 and they starved by day 21 with grain they couldn't cook. Hence a missing pot first, borrowed for or paid in grain.
+  - **A household with none of a tool never replaced it** (an old gap): seed 3 without labour: a fire burned the hamlet farm's cottage on day 4 with its only flail (and its pot); its 274 sheaves spoiled on the floor and it ate its seed. Hence the kit rule.
+  - **Pottery outscored the smith's repairs** (throwing boosted to 62): his household made pots while the farms' sickles waited at the forge. Capped at 55.
+  - **Survival fell, and only part of it is the pot** (alive with the labour board / without): 12b 427 / 486; 12c first build 366 / 363; with pottage needing no pot 446 / 368; with the score cap and a pot first only when there's none 338 / 340; with the kit rule (final) 358 / 293. Farmers lead the first deaths (53–66, against 16 in 12b), and sheaves spoiled rose to 2,837 / 4,367 (12b: 2,701 / 1,989). With the board on, needing a pot costs about 80–90. Without it, every 12c build sits 120–190 below 12b whether pots are needed or not, which I couldn't pin on one change (seed 3: 36 alive in 12b, 2–12 in every 12c build). D40 asks how to go on.
+- **Survey** (final build; 60 days, seeds 1–16, theft off; alive with the labour board / without):
+
+| seed | with | without | seed | with | without |
+|---|---|---|---|---|---|
+| 1 | 13 | 16 | 9 | 31 | 33 |
+| 2 | 22 | 33 | 10 | 36 | 0 |
+| 3 | 15 | 2 | 11 | 6 | 9 |
+| 4 | 29 | 33 | 12 | 20 | 23 |
+| 5 | 29 | 8 | 13 | 30 | 27 |
+| 6 | 32 | 22 | 14 | 33 | 5 |
+| 7 | 31 | 29 | 15 | 1 | 20 |
+| 8 | 19 | 27 | 16 | 11 | 6 |
+| 1–8 | 190 | 170 | 9–16 | 168 | 123 |
+
+- **Tests** (`test_pottery.gd`, 8): the chain in the content; everyone starts with a pot, the smith with 4 to sell; cooking wears the pot by the hearth (not carried) and a worn-out one breaks and is never mended; without a pot, bread and a pot at the smith's; a worn pot replaced before it breaks, not with a new one at hand; the smith digs, throws, dries and fires pots and brings them home; a broke farm borrows and offers grain for a pot; a lost flail is bought again, sickles at the smith's for repair aren't missing. `test_spoilage.gd`'s cook gets a pot; `test_content.gd` counts the new content.
 
 ### 12b: flax and linen (D38)
 - **Built**:
