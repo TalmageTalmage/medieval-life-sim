@@ -329,9 +329,9 @@ static func plan_shopping(world: WorldState, h: Household) -> void:
 		elif not bool(tool.get("spare", false)):
 			var unit := world.price_of(str(tool["item"]), h.settlement) * Shops.RETAIL_MARKUP * 1.2
 			shopping.append({"item": tool["item"], "qty": 1, "max": unit, "urgency": 0.0})
-	if not bool(plan.get("pot", true)):
-		# No pot to cook pottage in (D39): one at the smith's counter, before anything else.
-		shopping.append({"item": "pot", "qty": 1, "max": pot_budget(world, h), "urgency": TRIP_URGENCY})
+	for item_id: String in plan.get("missing", []):
+		# A tool it can't do without and has none of: a pot to cook in (D39), the farm's flail.
+		shopping.append({"item": item_id, "qty": 1, "max": kit_budget(world, h, item_id), "urgency": TRIP_URGENCY})
 	for o in plan["orders"]["buy"]:
 		var item_id := str(o["item"])
 		var u := float(plan["fuel"]["urgency"]) if item_id == "firewood" else float(plan["food"]["urgency"])
@@ -506,6 +506,10 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 		tool["spare"] = float(best[tool["item"]]) >= TOOL_REPLACE_BELOW
 	plan["tools"] = tools
 	plan["pot"] = best.has("pot")
+	var kit_had := best.duplicate()
+	for order: Dictionary in world.services.orders_of(key):
+		kit_had[str(order["item"])] = 1.0  # at the smith's for repair: still the household's
+	plan["missing"] = missing_kit(h, kit_had)
 
 	# Coin: dues, savings, spare. Coin lent to it and waiting at the lender's counts (Credit).
 	var coin := Credit.to_collect_f(world, h)
@@ -558,6 +562,21 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	return plan
 
 
+## The tools a household can't do without: a cooking pot (D39), and its trade's (a farm's
+## sickle and flail, the woodward's axe). One it has none of (burned, broken, lost) is bought
+## first: kept aside for, borrowed for, and for a farm paid in grain (_orders). Seed 3: a fire took
+## the hamlet farm's only flail on day 4, and its whole harvest spoiled unthreshed.
+const KIT := {"": ["pot"], "farmer": ["sickle", "flail"], "woodward": ["axe"]}
+
+
+static func missing_kit(h: Household, have: Dictionary) -> Array:
+	var out := []
+	for item_id: String in (KIT[""] as Array) + (KIT.get(h.role, []) as Array):
+		if not have.has(item_id):
+			out.append(item_id)
+	return out
+
+
 ## Whether the household wants a pot (D39): it has none, or its pot is worn below
 ## TOOL_REPLACE_BELOW with no good one besides.
 static func pot_wanted(plan: Dictionary) -> bool:
@@ -569,9 +588,13 @@ static func pot_wanted(plan: Dictionary) -> bool:
 	return false
 
 
-## What a household will pay for a pot at the counter (the shopping's most).
+## What a household will pay at a counter for a tool it can't do without (the shopping's most).
+static func kit_budget(world: WorldState, h: Household, item_id: String) -> float:
+	return world.price_of(item_id, h.settlement) * Shops.RETAIL_MARKUP * 1.5
+
+
 static func pot_budget(world: WorldState, h: Household) -> float:
-	return world.price_of("pot", h.settlement) * Shops.RETAIL_MARKUP * 1.5
+	return kit_budget(world, h, "pot")
 
 
 ## The smith's pots made and in the making (D39): its pots, wet and dried pots, and those drying
@@ -1070,15 +1093,18 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 	var purse := float(world.market.free_coin(world, key) + Credit.to_collect_f(world, h))
 	# Coin short of what it needs (urgent food and fuel, its trade's inputs): what it would borrow.
 	var short := 0.0
-	# A pot first when it has none (D39): without one its grain can't be cooked. Its price is kept
-	# aside; what the household can't pay is borrowed (Credit), and a farm offers grain for it too
-	# (below). A worn pot is replaced at the counter when there's coin, like a worn tool.
+	# Tools it can't do without and has none of come first (KIT): a pot, else its grain can't be
+	# cooked (D39); a farm's flail, else its harvest can't be threshed. Their price is kept aside;
+	# what it can't pay is borrowed (Credit), and a farm offers grain for it too (below). A worn
+	# tool is replaced at the counter when there's coin.
 	var pot_short := 0.0
-	if not bool(plan.get("pot", true)):
-		var pot_cost := pot_budget(world, h)
-		pot_short = maxf(pot_cost - purse, 0.0)
+	var kit_cost := 0.0
+	for item_id: String in plan.get("missing", []):
+		kit_cost += kit_budget(world, h, item_id)
+	if kit_cost > 0.0:
+		pot_short = maxf(kit_cost - purse, 0.0)
 		short += pot_short
-		purse = maxf(purse - pot_cost, 0.0)
+		purse = maxf(purse - kit_cost, 0.0)
 	var food: Dictionary = plan["food"]
 	var fuel: Dictionary = plan["fuel"]
 	var can_cook := (not bool(fuel["ration"]) and bool(plan.get("pot", true))) or h.role == "baker"
@@ -1136,7 +1162,7 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 		grain += h.stores.count("grain", key)
 		var keep := seed_g + ceili(need_meals * FOOD_MARGIN * SURPLUS_MARGIN / GRAIN_MEALS_PER_KG * 1000.0)
 		if pot_short > 0.0:
-			# Grain for the pot it can't pay for, out of its food grain if need be (not its seed).
+			# Grain for the tools it can't pay for, out of its food grain if need be (not its seed).
 			var lot := world.content.item("grain").bulk_lot
 			var for_pot := ceili(pot_short / maxf(world.price_of("grain", h.settlement), 0.0001) / lot) * lot
 			keep = mini(keep, maxi(grain - for_pot, seed_g))

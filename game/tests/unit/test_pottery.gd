@@ -211,3 +211,38 @@ func test_a_broke_farm_borrows_and_sells_grain_for_a_pot() -> void:
 			grain += int(o["qty"])
 	check(grain * w.price_of("grain", farm.settlement) >= HouseholdPlanner.pot_budget(w, farm) * 0.99,
 		"and offers grain enough to pay for one: %d g" % grain)
+
+
+## A tool it can't do without and has none of is bought first (seed 3: a fire took the hamlet
+## farm's only flail and its harvest spoiled unthreshed); one at the smith's for repair isn't missing.
+func test_a_lost_flail_is_bought_again() -> void:
+	_village()
+	var farm: Household = h["h_farmer"]
+	var key := farm.owner_key()
+	for inv in HouseholdPlanner._household_inventories(w, farm):
+		for stack: ItemStack in inv.stacks.duplicate():
+			if stack.item_id == "flail" and stack.owner == key:
+				w.destroy_items(inv, stack, 1, "test")
+	farm.plan = HouseholdPlanner.plan_household(w, farm)
+	assert_eq(farm.plan["missing"], ["flail"])
+	HouseholdPlanner.plan_shopping(w, farm)
+	var wanted := []
+	for entry: Dictionary in farm.plan["shopping"]:
+		wanted.append(entry["item"])
+	check(wanted.has("flail"), "a flail to buy: %s" % [wanted])
+	var town: Household = h["t_farm_a"]
+	var sickles: Array[ItemStack] = []
+	for inv in HouseholdPlanner._household_inventories(w, town):
+		for stack: ItemStack in inv.stacks:
+			if stack.item_id == "sickle" and stack.owner == town.owner_key():
+				sickles.append(stack)
+	var holder: Pawn = people["t_farm_a"][0]
+	holder.tile = JobScripts.household_station(w, h["smith"].id, "forge").tile + Vector2i(0, 1)
+	for stack in sickles:
+		for inv in HouseholdPlanner._household_inventories(w, town):
+			if inv.find(stack.id) != null:
+				inv.remove_stack(stack)
+		holder.inventory.add(stack)
+		assert_eq(w.services.drop_off(w, holder, stack.id, h["smith"]), "")
+	town.plan = HouseholdPlanner.plan_household(w, town)
+	assert_false((town.plan["missing"] as Array).has("sickle"), "its sickles are at the smith's, not lost")
