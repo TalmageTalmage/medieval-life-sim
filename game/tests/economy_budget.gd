@@ -92,6 +92,8 @@ var observe_note := ""
 var grain_short := {}
 var fibre_sold := {}
 var bark_used_kg := 0.0
+## Venison meals GDD §32 counts on that the buyers' ready food has no room for.
+var venison_unsold := 0.0
 
 
 func _initialize() -> void:
@@ -326,23 +328,27 @@ func _farming() -> void:
 # --- Food: who eats what (the planner's rules, GDD §33) ---------------------------
 
 ## Farm households cook their own grain as pottage; the bakers eat their own bread; the hunter
-## eats half his meals as fresh venison. Everyone else buys venison (GDD §32), and for the rest
-## buys bread for half its meals (HouseholdPlanner.BREAD_SHARE) and grain to cook the other half.
+## eats half his meals as fresh venison (GDD §23, §33). Everyone else (the buyers) buys ready food
+## for half its meals (HouseholdPlanner.BREAD_SHARE) and grain to cook the other half. Their ready
+## food is the hunter's venison as far as GDD §32's meals go (about 64 in the hamlet, 40 in town,
+## shared by the people of the buyers' households, but no more than a household's ready half),
+## and bread for the rest.
 func _food() -> void:
 	var pottage: RecipeDef = db.recipe("cook_pottage")
 	var per_batch: float = pottage.outputs["pottage"]
+	venison_unsold = 0.0
 	for settlement in ["hamlet", "town"]:
-		var eaters := 0.0
+		var buyers_people := 0.0
 		for h in _in(settlement):
-			if h["role"] != "hunter":
-				eaters += h["people"]
+			if not h["role"] in ["farmer", "baker", "hunter"]:
+				buyers_people += h["people"]
+		var venison_left: float = VENISON_MEALS_BOUGHT[settlement]
 		for h in _in(settlement):
 			var meals: float = h["people"] * MEALS_PER_PERSON
+			var other := meals
 			if h["role"] == "hunter":
 				h["venison_meals"] = HUNTER_OWN_MEALS
-			else:
-				h["venison_meals"] = VENISON_MEALS_BOUGHT[settlement] * h["people"] / eaters
-			var other: float = meals - h["venison_meals"]
+				other -= HUNTER_OWN_MEALS
 			if h["role"] == "reeve":
 				other -= REEVE_POTTAGE_MEALS
 				h["batches"] += REEVE_POTTAGE_MEALS / per_batch
@@ -354,10 +360,17 @@ func _food() -> void:
 			elif h["role"] == "baker":
 				h["own_loaves"] = other
 			else:
-				h["bread_meals"] = other * HouseholdPlanner.BREAD_SHARE
-				h["pottage_meals"] = other - h["bread_meals"]
+				var ready: float = other * HouseholdPlanner.BREAD_SHARE
+				if h["role"] != "hunter":
+					var venison := minf(VENISON_MEALS_BOUGHT[settlement] * h["people"] / buyers_people, ready)
+					h["venison_meals"] = venison
+					venison_left -= venison
+					ready -= venison
+				h["bread_meals"] = ready
+				h["pottage_meals"] = other * (1.0 - HouseholdPlanner.BREAD_SHARE)
 				h["batches"] += h["pottage_meals"] / per_batch
 				_work(h, "Cook pottage", h["pottage_meals"] / per_batch * pottage.work_minutes / 60.0)
+		venison_unsold += maxf(venison_left, 0.0)
 
 
 ## Grain from the board for a buyer: the local farms' surplus first, then the other settlement's
@@ -419,8 +432,8 @@ func _venison() -> void:
 	_sell(by_id["woodward"], hunter, "bark", hides * tan.inputs["bark"], false)
 	hunter["leather"] = hides * tan.outputs["leather"]
 	_work(hunter, "Tan hides", hides * _recipe_hours("tan_hide"))
-	facts.append("Venison: %d deer give %.0f kg; the hunter eats %.0f kg fresh and sells %.0f kg smoked and %.0f kg salted, and tans %.0f hides." % [
-		DEER_PER_YEAR, raw_kg, own_kg, smoked_kg, salted_kg, hides])
+	facts.append("Venison: %d deer give %.0f kg; the hunter eats %.0f kg fresh and sells %.0f kg smoked and %.0f kg salted (%.0f meals of it find no buyer: farms and bakers eat their own), and tans %.0f hides." % [
+		DEER_PER_YEAR, raw_kg, own_kg, smoked_kg, salted_kg, venison_unsold, hides])
 
 
 # --- Bread ---------------------------------------------------------------------
@@ -898,7 +911,7 @@ func _report(base: Dictionary, today: Dictionary) -> String:
 	out.append("")
 	out.append("## Assumptions")
 	out.append("")
-	out.append("- Everyone eats 2 meals a day (%d a year). Venison: about 80 meals in the hamlet including the hunter, 40 in town (GDD §32). Farm households cook their own grain as pottage, the bakers eat their own bread, the reeve eats his 5 kg of grain pay, and everyone else buys bread for half its other meals and grain to cook the rest as pottage (the planner's BREAD_SHARE)." % int(MEALS_PER_PERSON))
+	out.append("- Everyone eats 2 meals a day (%d a year). Farm households cook their own grain as pottage, the bakers eat their own bread, the hunter eats 16 meals of venison fresh, the reeve eats his 5 kg of grain pay, and everyone else buys ready food for half its other meals (the planner's BREAD_SHARE) and grain to cook the rest as pottage. Their ready food is venison as far as GDD §32's meals go (about 64 in the hamlet, 40 in town, no more than a household's ready half) and bread for the rest." % int(MEALS_PER_PERSON))
 	out.append("- The manor's lord's share is milled by the town baker for a 1/16 toll and baked by its servants in the lord's oven for 1f a batch; it covers the manor's bread first.")
 	out.append("- The hamlet baker sells a third of the town's counter bread from a stall on each market day, riding the cart and paying the freight and stall fee.")
 	out.append("- Grain, firewood, charcoal, planks, bark, leather and flax fibre are bought in bulk at the seller's board price; bread, venison, tools, pots, salt and arrows at the counter (1.25x). Goods crossing between the settlements pay the carter 1f per 20 kg.")

@@ -7,12 +7,12 @@ Where the build stands and what each finished part found. The newest is at the t
 - **Step 9** (theft and witnesses) is built; **NPC food theft is switched off** until the balance pass (D28: `WorldState.npc_theft`, the console's `theft on`, `--theft` for the sim and the survey).
 - **Step 10** is done: credit between neighbours (lenders need +10, D31); wants were built and taken out again (D32).
 - **Step 11** is done: the labour board (D33, kept on by D34): farm hands, the woodward's hands, haulers.
-- **Step 12a** is done: tanning and leatherwork (D35). **12b0** (D36 a) fixed the two known causes of collapse. **12b** is done: flax and linen (D38 a). **12c** is done: cooking pots made by the smith (D39 a), the need switched off until the balance pass (D40 a). **Step 14, the balance pass** (D42 a): 14a, the budget, is done. **Next: 14b, food, starting with D43.**
+- **Step 12a** is done: tanning and leatherwork (D35). **12b0** (D36 a) fixed the two known causes of collapse. **12b** is done: flax and linen (D38 a). **12c** is done: cooking pots made by the smith (D39 a), the need switched off until the balance pass (D40 a). **Step 14, the balance pass** (D42 a): 14a, the budget, and 14b, a grain margin (D43 b), are done. **Next: 14c, the trades that pay, starting with D44.**
 - **Tests**: 341 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with loans; and 40 days on seed 4 with thefts.
-- **Balance** (60 days, seeds 1–16, the survey, theft and pots off): 450 of 576 alive with the labour board (12b: 427; 12b0: 419; 11b: 453), 469 without (12b: 486; 12b0: 455; 11b: 507). With pots needed (`--pots`): 358 and 293. Single seeds still swing by 20 or more between near-identical builds; seed 16 is a famine seed in every build (0–15 alive).
+- **Balance** (60 days, seeds 1–16, the survey, theft and pots off): 519 of 576 alive with the labour board (before 14b: 450; 11b: 453), 523 without (before 14b: 469; 11b: 507). Grain stays within 0.30–1.20f a kg on 13–14 seeds of 16. Single seeds still swing by 20 or more between near-identical builds; seed 16 is a famine seed in every build (0–15 alive).
 - **Left for the balance pass** (step 14): the food supply (regional grain shortages before the harvest, when neither board has grain and the bakers, the town farms, the smiths and sometimes the inn starve; the hamlet bakers' last flour, less than a baking, counted as food but never baked; 2,000–2,700 sheaves a survey spoiling before they're threshed, up to 580 on a bad seed); the inn's household still starving on a few seeds when the only food left sits behind a shut counter; town winter fuel (D22); the producers whose trades don't pay, who end at their 8d credit limit, overdue, while coin pools at the inn, the shop, the hunter and the carter; the woodward's household nearly broke with firewood at its floor price; the labour board's lean (D34); wants (D32); the leather and linen chains' tuning (fibre piling up at the farms, few clothes bought, since replacing them is a comfort); pots (D40: switched on again once the trades pay and the smith keeps up).
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans, hires (by task), the leather and linen chains' output, pots fired and broken, and coin in one report; `--theft` turns NPC theft on, `--pots` makes pottage need a pot, `--credit-opinion=N` tries another lending threshold, `--no-labour` turns hiring off. Run it before and after any change that touches food, prices or work.
-- **Open**: D27 (reports; for the balance pass) and D43 (food: grain that lasts to the harvest).
+- **Open**: D27 (reports; for the balance pass) and D44 (trades that pay).
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
@@ -24,6 +24,29 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 14b: a grain margin (D43)
+- **Built**: threshing gives 1.15 kg of grain a sheaf (about 4.6:1; `thresh.tres`), and sheaves keep 16 days (`wheat_sheaf.tres`; stooks dry in the field). The farmer takes the recipe's grain off the threshing floor, and the labour board values a hand's day by it (both assumed 1 kg). `test_content.gd` checks the yield. The budget's buyers now take the hunter's venison as part of their ready food: farms and bakers eat their own (it had charged the hamlet farmer 37f a year for venison).
+- **Found**:
+  - **The famines before the harvest are mostly gone**: grain stays within 0.30–1.20f a kg on 13–14 seeds of 16 (it reached its 4.80 cap on most collapsed seeds before). Seed 15 with the labour board (13 alive) and seed 3 without (10) still collapse.
+  - **Sheaves still spoil**: 2,641 and 2,329 a survey even keeping twice as long, so threshing (one floor a settlement, one thresher a household at a time) is the limit, not the keeping.
+  - **On paper the region now has 73 kg of grain to spare a year**, but grain still sells at 0.30x base, and the farms, the bakers and the woodward still lose coin (D44).
+  - **First deaths listed**: farmers 16 and 18, bakers 12 and 4, smiths 5 and 7.
+- **Survey** (60 days, seeds 1–16, theft and pots off; alive with the labour board / without): 519 / 523 (before: 450 / 469).
+
+| seed | with | without | seed | with | without |
+|---|---|---|---|---|---|
+| 1 | 36 | 36 | 9 | 34 | 30 |
+| 2 | 36 | 34 | 10 | 30 | 36 |
+| 3 | 36 | 10 | 11 | 28 | 36 |
+| 4 | 36 | 36 | 12 | 36 | 30 |
+| 5 | 30 | 33 | 13 | 36 | 36 |
+| 6 | 34 | 30 | 14 | 36 | 36 |
+| 7 | 36 | 36 | 15 | 13 | 35 |
+| 8 | 33 | 33 | 16 | 29 | 36 |
+| 1–8 | 277 | 248 | 9–16 | 242 | 275 |
+
+- **The budget after 14b** (today's prices, net coin a year before / after comforts): hamlet farmer -47 / -15, hamlet baker -60 / -60, woodward -26 / -12, hunter +33 / +4, reeve +19 / 0, manor +214 / 0, smith -11 / +82, shop -46 / +78, inn -75 / +1, town baker -11 / -11, carter +121 / 0, town farms -25 to -60 / -21 to -24. Grain 0.35–0.36f a kg (0.30x), bread 0.51 (hamlet) and 0.68 (town), firewood 0.12 and 0.58.
 
 ### 14a: the budget (D42)
 - **Built**: `game/tests/economy_budget.gd` (`tools\budget.cmd`) rewritten for today's economy: the planner's diet (buyers eat bread for half their meals and cook bought grain for the rest; the inn's meals are pottage), hearths banked at night (50 bundles a year), the hunter's tanning with the woodward's bark, the farms' flax fibre and the shop's linen and shoes (made in the mix people wear clothes out, from fibre and leather as far as they go), pots worn by every batch of pottage and bought at the smith's. It runs the year twice, at base prices and at today's (each board's median reference price over 32 days on seeds 1–4, labour on, theft and pots off), and lists the trades that can't pay. Report: `docs/economy-budget.md`.
