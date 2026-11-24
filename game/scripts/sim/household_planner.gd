@@ -832,7 +832,8 @@ static func profitable(world: WorldState, r: RecipeDef, settlement: String = "",
 ## Prices follow sales (GDD §34): a trade that has sold none of a good it sells on the boards for
 ## UNSOLD_DAYS days, has some for sale and had no ask for it standing on its board, marks it
 ## down: the board's reference price drops as an unsold ask's would (a quarter a day for goods
-## that spoil, a tenth otherwise), never below the trade's cost or 0.25x base. Its counter
+## that spoil, a tenth otherwise), never below the trade's cost or the board's floor (0.25x
+## base; grain 0.6x, the lord's assize, D44). Its counter
 ## price, 1.25x the reference, follows. A household with nobody left alive marks nothing down.
 const UNSOLD_DAYS := 2
 
@@ -853,7 +854,7 @@ static func mark_down_unsold(world: WorldState, h: Household) -> void:
 			continue  # its ask was on the board: the ask's own markdown does it
 		var mult := UNSOLD_PERISHABLE_ASK_MULT if d.spoil_hours > 0.0 else UNSOLD_ASK_MULT
 		var ref: Dictionary = world.market.boards[h.settlement]["reference"]
-		var lowest := maxf(cost_floor(world, h, item_id), d.base_price_per_unit() * Market.MIN_MULT)
+		var lowest := maxf(cost_floor(world, h, item_id), world.market.price_floor(item_id))
 		var now := world.price_of(item_id, h.settlement)
 		if now > lowest:
 			ref[item_id] = maxf(now * mult, lowest)
@@ -1354,7 +1355,7 @@ static func _short(world: WorldState, h: Household, item_id: String, qty: int, b
 		return 0.0
 	if reference <= 0.0:
 		reference = world.price_of(item_id, h.settlement)
-	var cost := ceili(float(qty) / d.bulk_lot) * d.bulk_lot * reference * bid_mult
+	var cost := ceili(float(qty) / d.bulk_lot) * d.bulk_lot * maxf(reference * bid_mult, world.market.price_floor(item_id))
 	return maxf(cost - maxf(purse, 0.0), 0.0)
 
 
@@ -1367,12 +1368,13 @@ static func _bid(world: WorldState, h: Household, buy: Array, item_id: String, q
 		return purse
 	if reference <= 0.0:
 		reference = world.price_of(item_id, h.settlement)
-	var price := reference * bid_mult
+	var least := world.market.price_floor(item_id)  # nothing sells below it (the assize, D44)
+	var price := maxf(reference * bid_mult, least)
 	var lots := mini(ceili(float(qty) / d.bulk_lot), floori(purse / (price * d.bulk_lot) + 0.000001))
 	if lots <= 0:
 		# Not enough for a lot at that price: offer all it has for one, if that's not too low.
 		price = minf(price, purse / d.bulk_lot)
-		if price < reference * MIN_BID:
+		if price < maxf(reference * MIN_BID, least):
 			return purse
 		lots = 1
 	buy.append({"item": item_id, "qty": lots * d.bulk_lot, "bid_mult": bid_mult, "price": price})
@@ -1395,7 +1397,7 @@ static func _ask(world: WorldState, h: Household, sell: Array, item_id: String, 
 	var unsold := world.market.unsold_ask(h.settlement, h.owner_key(), item_id)
 	if unsold > 0.0:
 		price = minf(price, unsold * (UNSOLD_PERISHABLE_ASK_MULT if d.spoil_hours > 0.0 else UNSOLD_ASK_MULT))
-	price = maxf(price, world.content.item(item_id).base_price_per_unit() * Market.MIN_MULT)
+	price = maxf(price, world.market.price_floor(item_id))
 	price = maxf(price, cost_floor(world, h, item_id))  # never below cost
 	var left := lots * d.bulk_lot
 	var keep_home := own_use(h.plan, item_id) if h.plan.has("fuel") else 0

@@ -298,6 +298,9 @@ Utility AI decides what to do *right now*. The planner gives each household fore
     - otherwise, on a **one-sided board**, the best bid if it is above the reference (only buyers, as in a famine) or the best ask if it is below (only sellers, as in a glut)
     - with nothing posted at all, the price holds
   - **Limits**: at most ±25% per day, within 0.25×–4× base.
+- **The lord's assize** (D44): grain never sells below 0.6× base (0.72f a kg) on either board, a stand-in for Phase 4's price laws.
+  - No ask for it is posted below that, no deal is struck below it (not even at a friend's discount), and its reference price stays above it.
+  - A bid below it isn't filled, so households bid at least the assize, and one that can't pay that for a lot buys none.
 - **Urgency**:
   - It is computed as `u = clamp(1 − days_until_shortfall / 4, 0, 1)`.
   - The bid is `reference × (1 + 1.5u)`, up to 2.5× and limited by the coin on hand.
@@ -526,7 +529,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 |---|---|---|---|
 | Lord's share | farming households | 10% of the harvest | in kind, into the lord's barn, at threshing |
 | Rent | every household except the reeve and the manor | 4d per year (farmers 6d; inn 8d) | coin, end of autumn, to the reeve or steward |
-| Oven & mill lease | each baker | 6d per year | coin |
+| Oven & mill lease | each baker | 2d per year (D44; was 6d) | coin |
 | Cutting licence | woodward | 4d per year | coin |
 | Hunting licence | hunter | 3d per year | coin |
 | Milling fee | anyone milling | 1/16 of the grain | in kind, kept by the baker |
@@ -817,6 +820,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | **Balance** | **about 110 kg surplus** | **about 105 kg surplus** |
 
 - **The food-margin pass** made the fields about 15% bigger (from 260 and 520 tiles), so that a normal year leaves some room for spoilage (about 60 kg a year) and part of a dry spell. A third bigger left grain at its floor price all year and the farmers broke.
+- **D44 (14c)** set a floor under grain (0.6× base, the lord's assize) and cut the bakers' lease from 6d to 2d: after D43 grain still sold at 0.30× base, and on paper the farms, the bakers and the woodward lost coin every year.
 - **D43 (14b)** raised the yield 15% (1.15 kg a sheaf) and let sheaves keep 16 days: the budget (14a) found the region 19–70 kg short a year once buyers cook half their meals from bought grain and the inn's meals are pottage, and 1,800–2,300 sheaves a survey spoiled before they were threshed.
 
 **Tuning target**:
@@ -881,13 +885,13 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - Each dawn every household posts its plan's bids and asks on its own settlement's board, replacing yesterday's.
   - All of them are matched together, then any trips are planned.
   - Orders stand until the next dawn.
-- **Bulk trading**: whole lots, at one clearing price at dawn (§11). Reference prices move at most ±25% a day, within 0.25×–4× base.
+- **Bulk trading**: whole lots, at one clearing price at dawn (§11). Reference prices move at most ±25% a day, within 0.25×–4× base (grain 0.6×, the lord's assize, D44).
 - **Matching**: the best bid against the best ask first; at equal prices, the earlier order first. A household never trades with itself.
 - **Bids and asks**:
   - **Bids**: up to 2.5× reference at full urgency, within the coin the household has free. Coin promised in unpaid deals isn't free.
   - **Asks**: normally 1.05× reference, 0.9× with a large surplus (4 lots or more), +15% if Greedy, ±5% for opinion.
-  - **Sellers compete**: goods that didn't sell yesterday are asked for 10% less than yesterday's ask (25% less for goods that spoil), down to 0.25× base.
-  - **Prices follow sales**: a trade with some of a board good for sale that has sold none of it for 2 days, and had no ask for it on the board (less than a lot to offer), marks it down the same way: the board's reference price drops 10% a day (25% for goods that spoil), never below its cost or 0.25× base, and its counter price (1.25× the reference) follows. A household with nobody left alive marks nothing down.
+  - **Sellers compete**: goods that didn't sell yesterday are asked for 10% less than yesterday's ask (25% less for goods that spoil), down to 0.25× base (grain 0.6×).
+  - **Prices follow sales**: a trade with some of a board good for sale that has sold none of it for 2 days, and had no ask for it on the board (less than a lot to offer), marks it down the same way: the board's reference price drops 10% a day (25% for goods that spoil), never below its cost or 0.25× base (grain 0.6×), and its counter price (1.25× the reference) follows. A household with nobody left alive marks nothing down.
   - **Never below cost**: a trade never asks (at the board or the counter) less than what its inputs cost at its board's prices plus 10%, through the steps it does itself (a baker's flour and dough). Its check that making something pays looks through the same chain, so bread follows grain and fuel.
   - **Asks by place**: each ask names where the goods are (the seller's stores, a station's pile or the barn).
 - **Deals**:
@@ -1102,9 +1106,10 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Lord's share | 10% of harvest |
 | Rent | 4d per year (farmers 6d, inn 8d) |
 | Licences | cutting 4d, hunting 3d per year |
+| Oven & mill lease | 2d per year (D44) |
 | Milling / oven fee | 1/16 of grain / 1 loaf in 8 |
 | Retail markup | 1.25× reference |
-| Price limits | ±25% per day; 0.25×–4× base |
+| Price limits | ±25% per day; 0.25×–4× base; grain never below 0.6× (the assize, D44) |
 | Max bid | 2.5× reference |
 | Cart | 2 runs a day; ride 1f; freight 1f per 20 kg |
 | Stall fee | 1f per market day (every 2 days) |

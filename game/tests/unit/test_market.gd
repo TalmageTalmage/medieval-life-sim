@@ -127,6 +127,35 @@ func test_reference_prices_follow_trades_bids_and_asks() -> void:
 	assert_near(m.ref_price("hamlet", "grain"), 0.0012, 0.000001, "untraded goods stay at base")
 
 
+
+## The lord's assize (D44): grain never sells below 0.6x base (0.72f a kg), not even to a friend.
+func test_the_assize_keeps_grain_above_its_floor() -> void:
+	var w := _world()
+	var m := w.market
+	var tiller := Ownership.household(1)
+	var wood := Ownership.household(2)
+	assert_near(m.price_floor("grain") * KG, 0.72, 0.0001, "0.6x base")
+	assert_near(m.price_floor("firewood"), 0.25 * 0.25, 0.0001, "others 0.25x base")
+	OpinionSystem.change(w, w.people[5], w.people[1], 60)  # a friend's discount
+	m.post(w, "hamlet", "ask", wood, "grain", 20 * KG, 0.0003, "home:2")
+	assert_near(float(m.orders("hamlet")[0]["price"]) * KG, 0.72, 0.0001, "the ask is raised to the floor")
+	m.post(w, "hamlet", "bid", tiller, "grain", 10 * KG, 0.0005)
+	assert_eq(m.match_board(w, "hamlet"), 0, "a bid below the floor isn't filled")
+	m.cancel("hamlet", tiller)
+	m.post(w, "hamlet", "bid", tiller, "grain", 10 * KG, 0.00072)
+	assert_eq(m.match_board(w, "hamlet"), 1, "at the floor it is, friend or not")
+	assert_eq(int(m.deals_for(tiller)[0]["total_f"]), roundi(10 * 0.72))
+	# Asks at the floor and bids far below: the midpoint pulls the reference down to the floor, no further.
+	for i in 20:
+		m.post(w, "hamlet", "ask", wood, "grain", 10 * KG, 0.0001, "home:2")
+		m.post(w, "hamlet", "bid", tiller, "grain", 10 * KG, 0.0001)
+		m.post(w, "hamlet", "ask", wood, "firewood", 10, 0.01, "home:2")
+		m.post(w, "hamlet", "bid", tiller, "firewood", 10, 0.01)
+		_next_dawn(w)
+	assert_near(m.ref_price("hamlet", "grain") * KG, 0.72, 0.0001, "the reference stays at the floor")
+	assert_near(m.ref_price("hamlet", "firewood"), 0.25 * 0.25, 0.0001, "firewood's floor is 0.25x base")
+
+
 func test_unpaid_deals_lapse_and_the_goods_go_back() -> void:
 	var w := _world()
 	var m := w.market
@@ -235,6 +264,8 @@ func test_a_household_short_of_coin_bids_what_it_has() -> void:
 	buy.clear()
 	HouseholdPlanner._bid(w, reeve, buy, "grain", 10 * KG, 2.5, 5.0)
 	assert_eq(buy.size(), 0, "0.5f a kilo is too low to offer")
+	HouseholdPlanner._bid(w, reeve, buy, "grain", 10 * KG, 0.5, 100.0)
+	assert_near(float(buy[0]["price"]) * KG, 0.72, 0.0001, "never bids below the assize (D44): it wouldn't be filled")
 
 
 func test_sale_targets_follow_demand() -> void:

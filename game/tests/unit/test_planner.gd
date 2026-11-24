@@ -28,6 +28,12 @@ func test_the_farmers_first_plan() -> void:
 	var dues: Array = plan["coin"]["dues"]
 	assert_eq(dues.size(), 1)
 	assert_eq(int(dues[0]["amount_f"]), 24, "farmers' rent is 6d")
+	var baker: Household = built[1]["h_baker"]
+	var lease := 0
+	for due: Dictionary in baker.dues:
+		if str(due["what"]).contains("lease"):
+			lease = int(due["amount_f"])
+	assert_eq(lease, 8, "the bakers' oven and mill lease is 2d (D44)")
 	assert_eq(int(dues[0]["in_days"]), 11, "due at the end of autumn")
 	var sell: Array = plan["orders"]["sell"]
 	assert_eq(sell.size(), 1)

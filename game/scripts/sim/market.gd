@@ -21,6 +21,10 @@ extends RefCounted
 ## the best bid if it is above the reference or the best ask if it is below; else the
 ## price holds. They move at most 25% a day and stay within 0.25x-4x base.
 ## Orders last until the next dawn, when households post new ones.
+##
+## The lord's assize (D44): grain never sells below 0.6x base on either board (a stand-in
+## for Phase 4's price laws). No ask is posted below an item's floor (price_floor), no deal
+## is struck below it, and its reference price stays above it; a bid below it isn't filled.
 
 const ASK_MULT := 1.05
 ## Asking price when holding a large surplus (4 lots or more).
@@ -30,6 +34,8 @@ const KEEP_WEIGHT := 0.7
 const MAX_DAILY_MOVE := 0.25
 const MIN_MULT := 0.25
 const MAX_MULT := 4.0
+## Items with a floor above MIN_MULT: item -> x base (the lord's assize, D44).
+const ASSIZE := {"grain": 0.6}
 const DEAL_DAYS := 4
 const HISTORY_DAYS := 8
 
@@ -77,6 +83,12 @@ func board_tile(world: WorldState, settlement: String) -> Vector2i:
 		return Vector2i(-1, -1)
 	var s: Station = world.stations.get(int(boards[settlement]["station"]))
 	return s.tile if s != null else Vector2i(-1, -1)
+
+
+## The least an item sells for on a board, per base unit: MIN_MULT x base, or the assize's share.
+func price_floor(item_id: String) -> float:
+	var d := db.item(item_id)
+	return d.base_price_per_unit() * float(ASSIZE.get(item_id, MIN_MULT)) if d != null else 0.0
 
 
 ## Today's reference price of one base unit, in farthings (base price if there's no board).
@@ -148,6 +160,8 @@ func post(world: WorldState, settlement: String, side: String, owner: String, it
 		price: float, place: String = "") -> int:
 	if not boards.has(settlement) or qty <= 0 or price <= 0.0:
 		return 0
+	if side == "ask":
+		price = maxf(price, price_floor(item_id))
 	var board: Dictionary = boards[settlement]
 	var order_id := world.ids.next("order")
 	(board["orders"] as Array).append({"id": order_id, "side": side, "owner": owner, "item": item_id, "qty": qty,
@@ -245,6 +259,7 @@ func match_item(world: WorldState, settlement: String, item_id: String, incoming
 	asks.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a["price"] < b["price"] or (a["price"] == b["price"] and a["id"] < b["id"]))
 	var lot := maxi(db.item(item_id).bulk_lot, 1)
+	var least := price_floor(item_id)
 	# Who trades with whom, and how much.
 	var left := {}
 	for order in bids + asks:
@@ -272,6 +287,7 @@ func match_item(world: WorldState, settlement: String, item_id: String, incoming
 				if not OpinionSystem.will_trade(world, seller_head, buyer_head):
 					continue
 				asking *= OpinionSystem.price_factor(world, seller_head, buyer_head)
+			asking = maxf(asking, least)  # not even for a friend below the assize
 			if float(bid["price"]) < asking:
 				continue
 			var key := "%s|%s" % [ask["owner"], ask["place"]]
@@ -592,7 +608,7 @@ func dawn(world: WorldState) -> void:
 			var base := db.item(item_id).base_price_per_unit()
 			var moved := KEEP_WEIGHT * old + (1.0 - KEEP_WEIGHT) * target
 			moved = clampf(moved, old * (1.0 - MAX_DAILY_MOVE), old * (1.0 + MAX_DAILY_MOVE))
-			ref[item_id] = clampf(moved, base * MIN_MULT, base * MAX_MULT)
+			ref[item_id] = clampf(moved, price_floor(item_id), base * MAX_MULT)
 		# Sellers left with goods unsold remember what they asked, to ask less next time.
 		var unsold := {}
 		for order in board["orders"]:

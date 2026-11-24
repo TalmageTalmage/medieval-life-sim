@@ -213,7 +213,7 @@ func _model(mode: String) -> Dictionary:
 func _define_households() -> void:
 	# id, name, settlement, people, dues {label: f}, starting coin in f, role, extra
 	_hh("h_farmer", "Hamlet farmer", "hamlet", 3, {"Rent": 24}, 120, "farmer", {"fields": 300})
-	_hh("h_baker", "Hamlet baker", "hamlet", 2, {"Rent": 16, "Oven & mill lease": 24}, 120, "baker")
+	_hh("h_baker", "Hamlet baker", "hamlet", 2, {"Rent": 16, "Oven & mill lease": 8}, 120, "baker")
 	_hh("woodward", "Woodward", "hamlet", 2, {"Rent": 16, "Cutting licence": 16}, 100, "woodward")
 	_hh("hunter", "Hunter", "hamlet", 1, {"Rent": 16, "Hunting licence": 12}, 60, "hunter")
 	_hh("reeve", "Reeve", "hamlet", 1, {}, 80, "reeve")
@@ -221,7 +221,7 @@ func _define_households() -> void:
 	_hh("smith", "Smith", "town", 3, {"Rent": 16}, 160, "smith")
 	_hh("shop", "General shop", "town", 2, {"Rent": 16}, 240, "shop")
 	_hh("inn", "Inn", "town", 3, {"Rent": 32}, 160, "inn")
-	_hh("t_baker", "Town baker", "town", 2, {"Rent": 16, "Oven & mill lease": 24}, 120, "baker")
+	_hh("t_baker", "Town baker", "town", 2, {"Rent": 16, "Oven & mill lease": 8}, 120, "baker")
 	_hh("carter", "Carter", "town", 2, {"Rent": 16}, 80, "carter")
 	_hh("t_farm_a", "Town farmers A", "town", 4, {"Rent": 24}, 80, "farmer", {"fields": 200})
 	_hh("t_farm_b", "Town farmers B", "town", 3, {"Rent": 24}, 80, "farmer", {"fields": 200})
