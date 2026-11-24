@@ -43,6 +43,7 @@ static func depart(world: WorldState, cart: Cart, to: String, hour: float) -> vo
 	cart.last_departure_hour = hour
 	if path.size() < 2:
 		return
+	Woodpiles.load_cart(world, cart, to)  # the woodward's firewood, or his takings (D45)
 	cart.path = path
 	cart.path_index = 1
 	cart.heading = to
@@ -93,6 +94,7 @@ static func _advance(world: WorldState, cart: Cart) -> void:
 		cart.heading = ""
 		cart.path = []
 		cart.path_index = 0
+		Woodpiles.unload_cart(world, cart)
 
 
 static func _feed_mule(world: WorldState, cart: Cart) -> void:

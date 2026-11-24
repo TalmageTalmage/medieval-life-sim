@@ -414,6 +414,9 @@ static func post_orders(world: WorldState, h: Household) -> void:
 		market.post(world, h.settlement, "bid", key, o["item"], int(o["qty"]), float(o["price"]))
 	for o in h.plan["orders"]["sell"]:
 		market.post(world, h.settlement, "ask", key, o["item"], int(o["qty"]), float(o["price"]), str(o["place"]))
+	for o in h.plan["orders"].get("sell_away", []):  # from its woodpile on the other board (D45)
+		market.cancel(str(o["settlement"]), key, str(o["item"]), "ask")
+		market.post(world, str(o["settlement"]), "ask", key, o["item"], int(o["qty"]), float(o["price"]), str(o["place"]))
 
 
 ## After the morning's matching: food or fuel still wanted urgently is sought at the
@@ -559,6 +562,7 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 		_hunt_agenda(world, h, plan, agenda)
 	plan["agenda"] = agenda
 
+	plan["ship"] = Woodpiles.to_ship(world, h, plan)  # firewood for the town's woodpile (D45)
 	plan["orders"] = _orders(world, h, plan, seed_g, need)
 	plan["credit"] = Credit.plan(world, h, plan)
 	plan["alms"] = alms_wanted(world, h, plan)
@@ -1181,11 +1185,14 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 			keep = mini(keep, maxi(grain - for_pot, seed_g))
 		_ask(world, h, sell, "grain", grain - keep)
 	for item_id in plan["targets"]:
-		_ask(world, h, sell, item_id, trade_stock(world, h, item_id) - own_use(plan, item_id))
+		var offered := trade_stock(world, h, item_id) - own_use(plan, item_id)
+		if item_id == Woodpiles.ITEM:  # not what's at its woodpiles or bound for them (D45)
+			offered -= Woodpiles.under_way(world, h) - Woodpiles._on_cart(world, h) + int(plan.get("ship", 0))
+		_ask(world, h, sell, item_id, offered)
 	if h.role == "carter":
 		for item_id in CarterTrade.GOODS:
 			_ask(world, h, sell, item_id, CarterTrade.for_sale(world, h, item_id, plan))
-	return {"buy": buy, "sell": sell, "short_f": short, "left_f": purse}
+	return {"buy": buy, "sell": sell, "sell_away": Woodpiles.asks_away(world, h), "short_f": short, "left_f": purse}
 
 
 ## Ready food (the share of meals not cooked from grain) is bought as bread or as smoked
@@ -1381,6 +1388,22 @@ static func _bid(world: WorldState, h: Household, buy: Array, item_id: String, q
 	return purse - lots * d.bulk_lot * price
 
 
+## The asking price for lots of a good on a board: its reference price x 1.05, or x 0.9 for a
+## large surplus, +15% if the head is Greedy. Goods that didn't sell yesterday are offered for 10%
+## less than was asked then (a quarter less if they spoil). Never below the board's floor, nor the
+## seller's cost (`cost`).
+static func ask_price(world: WorldState, h: Household, item_id: String, lots: int, settlement: String,
+		cost: float) -> float:
+	var d := world.content.item(item_id)
+	var mult := Market.SURPLUS_ASK_MULT if lots >= Market.LARGE_SURPLUS_LOTS else Market.ASK_MULT
+	var price := world.price_of(item_id, settlement) * mult * _head_multiplier(world, h, "ask_price_mult")
+	var unsold := world.market.unsold_ask(settlement, h.owner_key(), item_id)
+	if unsold > 0.0:
+		price = minf(price, unsold * (UNSOLD_PERISHABLE_ASK_MULT if d.spoil_hours > 0.0 else UNSOLD_ASK_MULT))
+	price = maxf(price, world.market.price_floor(item_id))
+	return maxf(price, cost)
+
+
 ## Adds asks for the whole lots of a surplus, one per place the goods are kept, largest
 ## first. What the household keeps for its own use stays at home and isn't offered.
 static func _ask(world: WorldState, h: Household, sell: Array, item_id: String, surplus: int) -> void:
@@ -1390,15 +1413,7 @@ static func _ask(world: WorldState, h: Household, sell: Array, item_id: String, 
 	var lots := surplus / d.bulk_lot
 	if lots <= 0:
 		return
-	var mult := Market.SURPLUS_ASK_MULT if lots >= Market.LARGE_SURPLUS_LOTS else Market.ASK_MULT
-	var price := world.price_of(item_id, h.settlement) * mult * _head_multiplier(world, h, "ask_price_mult")
-	# Goods that didn't sell yesterday are offered for 10% less than was asked then (a
-	# quarter less if they spoil).
-	var unsold := world.market.unsold_ask(h.settlement, h.owner_key(), item_id)
-	if unsold > 0.0:
-		price = minf(price, unsold * (UNSOLD_PERISHABLE_ASK_MULT if d.spoil_hours > 0.0 else UNSOLD_ASK_MULT))
-	price = maxf(price, world.market.price_floor(item_id))
-	price = maxf(price, cost_floor(world, h, item_id))  # never below cost
+	var price := ask_price(world, h, item_id, lots, h.settlement, cost_floor(world, h, item_id))
 	var left := lots * d.bulk_lot
 	var keep_home := own_use(h.plan, item_id) if h.plan.has("fuel") else 0
 	for place in stock_places(world, h, item_id):
@@ -1424,8 +1439,8 @@ static func stock_places(world: WorldState, h: Household, item_id: String) -> Ar
 	station_ids.sort()
 	for station_id in station_ids:
 		var s: Station = world.stations[station_id]
-		if s.household_id != h.id and s.def_id != "barn":
-			continue
+		if (s.household_id != h.id and s.def_id != "barn") or s.def_id == Woodpiles.STATION:
+			continue  # what's at its woodpiles is offered from there (D45)
 		var n := s.pile.count(item_id, key)
 		if n > 0:
 			out.append(["station:%d" % s.id, n])

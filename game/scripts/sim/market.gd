@@ -369,7 +369,7 @@ func _make_deal(world: WorldState, settlement: String, item_id: String, qty: int
 	var deal_id := world.ids.next("deal")
 	deals[deal_id] = {"id": deal_id, "settlement": settlement, "day": world.clock.day_index(), "item": item_id,
 		"qty": qty, "total_f": maxi(roundi(qty * price), 1), "seller": seller, "buyer": buyer,
-		"place": ask["place"], "pay_place": pay_place(world, seller, settlement), "paid": false, "collected": 0}
+		"place": ask["place"], "pay_place": pay_place(world, seller, settlement, str(ask["place"])), "paid": false, "collected": 0}
 	var seller_household: Household = world.households.get(Ownership.id_of(seller).to_int()) \
 		if Ownership.kind_of(seller) == "household" else null
 	if seller_household != null:
@@ -382,10 +382,15 @@ func _make_deal(world: WorldState, settlement: String, item_id: String, qty: int
 		OpinionSystem.record_fair_trade(world, seller_head, buyer_head)
 
 
-## Where a seller is paid: their household's home, or for the lord, his officer's home in that settlement.
-static func pay_place(world: WorldState, owner: String, settlement: String) -> String:
+## Where a seller is paid: their household's home (or, for goods sold on another settlement's
+## board, where the goods are: the woodward's woodpile, D45), or for the lord, his officer's home
+## in that settlement.
+static func pay_place(world: WorldState, owner: String, settlement: String, place: String = "") -> String:
 	match Ownership.kind_of(owner):
 		"household":
+			var h: Household = world.households.get(Ownership.id_of(owner).to_int())
+			if h != null and h.settlement != settlement and place != "":
+				return place
 			return "home:" + Ownership.id_of(owner)
 		"faction":
 			var ids := world.households.keys()

@@ -530,7 +530,9 @@ func settlement_of_inventory(inventory: Inventory) -> String:
 		for station_id in stations:
 			var s: Station = stations[station_id]
 			var owner: Household = households.get(s.household_id)
-			_inventory_places[s.pile.get_instance_id()] = owner.settlement if owner != null else settlement_at(s.tile)
+			var stores_here := content.workstation(s.def_id).is_storage  # a barn or woodpile: where it stands
+			_inventory_places[s.pile.get_instance_id()] = owner.settlement if owner != null and not stores_here \
+				else settlement_at(s.tile)
 		for tile: Vector2i in ground:
 			_inventory_places[(ground[tile] as Inventory).get_instance_id()] = settlement_at(tile)
 		# The cart and animals move: they're looked up where they are each time.

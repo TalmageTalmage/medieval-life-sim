@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_wpile"]
+
+[resource]
+script = ExtResource("1_wpile")
+id = "woodpile"
+display_name = "Woodpile"
+description = "The woodward's stack by a cart stop (D45): firewood waiting for the cart in the hamlet, and for buyers in Hale Market."
+is_storage = true

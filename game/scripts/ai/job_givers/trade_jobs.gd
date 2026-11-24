@@ -63,6 +63,21 @@ class Woodward extends JobGiver:
 			var n := mini(block_firewood, floori(ctx.room_kg() / 5.0))
 			if n > 0:
 				return job(57.0, "ww:%d:firewood_home" % hid, haul_home(ctx, block, "firewood", n))
+		# The woodpiles (D45): the takings home, and firewood to the hamlet's woodpile for the cart.
+		var stack := Woodpiles.pile_in(ctx.world, ctx.household, ctx.household.settlement)
+		if stack != null:
+			var takings := stack.pile.count("coin", key)
+			if takings > 0 and ctx.is_free("ww:%d:takings" % hid):
+				return job(57.0, "ww:%d:takings" % hid, haul_home(ctx, stack, "coin", takings))
+			if ctx.is_free("ww:%d:ship" % hid):
+				var spare := ctx.home_count("firewood") - HouseholdPlanner.own_use(ctx.plan(), "firewood") \
+					if ctx.plan().has("fuel") else 0
+				var n := mini(mini(Woodpiles.to_ship(ctx.world, ctx.household, ctx.plan()), spare),
+					floori(ctx.room_kg() / ctx.db.item("firewood").weight_kg(1)))
+				if n > 0:
+					return job(ctx.boosted(55.0, "make", "firewood"), "ww:%d:ship" % hid, [JobScripts.go(ctx.household.home_tile),
+						JobScripts.take(home_ref(ctx), "firewood", n, key), JobScripts.go(stack.tile),
+						JobScripts.drop("station:%d" % stack.id, "firewood", n)])
 		# Fell a tree when the block runs low on logs.
 		if logs < LOGS_LOW and axe != null and ctx.is_free("ww:%d:fell" % hid):
 			var tree := _nearest_free_tree(ctx, block.tile)

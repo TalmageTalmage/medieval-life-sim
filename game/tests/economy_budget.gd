@@ -275,11 +275,14 @@ func _kg(item_id: String, qty: float) -> float:
 ## Buyer pays seller for qty base units (grams or pieces), at the seller's board price (x1.25 at
 ## a counter). Goods crossing between the settlements pay the carter's freight (the buyer, unless
 ## the seller carries them).
-func _sell(seller: Dictionary, buyer: Dictionary, item_id: String, qty: float, retail: bool, seller_pays_freight := false) -> void:
+## `at_buyers_board`: sold on the buyer's board at its price (the woodward's woodpile in town, D45).
+func _sell(seller: Dictionary, buyer: Dictionary, item_id: String, qty: float, retail: bool, seller_pays_freight := false,
+		at_buyers_board := false) -> void:
 	if qty <= 0.0:
 		return
 	var name := db.item(item_id).display_name
-	_pay(buyer, seller, _price(item_id, seller["settlement"]) * qty * (RETAIL if retail else 1.0), name, name)
+	var board: String = buyer["settlement"] if at_buyers_board else seller["settlement"]
+	_pay(buyer, seller, _price(item_id, board) * qty * (RETAIL if retail else 1.0), name, name)
 	if seller["settlement"] != buyer["settlement"]:
 		var freight := _kg(item_id, qty) / 20.0 * FREIGHT_F_PER_20KG
 		_pay(seller if seller_pays_freight else buyer, by_id["carter"], freight, "Freight", "Freight")
@@ -535,8 +538,10 @@ func _firewood(hearth_fuel: float) -> void:
 		total += need + h["deadwood"]
 		wood_out["firewood"] += need
 		if h["role"] != "woodward":  # the woodward burns his own
-			_sell(by_id["woodward"], h, "firewood", need, false)
-	facts.append("Firewood: each hearth burns %.0f bundles a year (%.0ff at base). All households burn %.0f; deadwood covers %.0f and the woodward cuts the rest." % [
+			# Town households buy it at his woodpile there, at the town's price; he pays the freight (D45).
+			var away: bool = h["settlement"] != by_id["woodward"]["settlement"]
+			_sell(by_id["woodward"], h, "firewood", need, false, away, away)
+	facts.append("Firewood: each hearth burns %.0f bundles a year (%.0ff at base). All households burn %.0f; deadwood covers %.0f and the woodward cuts the rest, selling the town's from his woodpile there and paying the freight (D45)." % [
 		hearth_fuel, hearth_fuel * db.item("firewood").base_value_f, total, deadwood])
 
 

@@ -468,7 +468,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 |---|---|---|---|---|---|
 | Farmer | 3 (couple + teen) | serfs | grows the hamlet's wheat, threshes; grows, rets and scutches a flax plot (D38); cooks its own grain as pottage | grain (bulk), straw, flax fibre | firewood, venison, tools |
 | Baker | 2 (baker + apprentice) | free | runs the lord's hamlet oven and mill as tenant | bread (shop, and a stall on Hale Market's market days), flour; milling and oven use as services | grain, firewood, salt |
-| Woodward | 2 (couple) | free | holds the lord's **cutting licence**: fells (stripping the bark), splits, saws, burns charcoal, makes arrows, staves, clubs and flails | firewood, planks, charcoal, arrows, staves, bark (yard shop); rents a bed | grain, bread, venison, tools |
+| Woodward | 2 (couple) | free | holds the lord's **cutting licence**: fells (stripping the bark), splits, saws, burns charcoal, makes arrows, staves, clubs and flails | firewood (also in Hale Market, from his woodpile by the cart stop, D45), planks, charcoal, arrows, staves, bark (yard shop); rents a bed | grain, bread, venison, tools |
 | Hunter | 1 | free | holds the lord's **hunting licence**: hunts, butchers, smokes, salts, tans his hides | venison (smokehouse shop), leather | grain, bread, arrows, salt, firewood, bark |
 | Reeve | 1 (elderly) | free | the lord's officer: collects rents and the lord's share, keeps the barn reserve, takes reports of crimes | the lord's surplus grain | food |
 | **Player** | 1 | free | **lodger** at the woodward's (§40) | — | — |
@@ -514,6 +514,13 @@ Utility AI decides what to do *right now*. The planner gives each household fore
   - **Fetching it**: he buys what pays best per kilogram first. He drives the cart to each seller's door (or the barn), pays, and loads it there (6 minutes per 100 kg), most valuable load first, as much as there's time for. He drives back to the stop if there's time; otherwise the cart leaves from where it stands. In town he unloads to his yard and offers the goods on the board, never below what they cost him (the hamlet's price plus freight, plus 10%).
   - **Coin**: he takes the household's coin along, leaving 5d at home.
   - **Not yet**: town-to-hamlet trading, and orders from others (with the player's trade panel, 1b).
+- **The woodward's woodpiles** (D45): the woodward keeps a woodpile by each stop and sends firewood to Hale Market on the cart.
+  - **How much**: each dawn (and again as he works), when the town's firewood price, as he last heard it, beats the hamlet's by more than the freight (0.25f a bundle): enough for 2 days of the town's bids, less what's already on either woodpile or on the cart, at most a cartload (60 bundles). It comes out of what he has beyond his own 4 days of fuel and a lot (10 bundles) kept for the hamlet's board, and isn't offered on the hamlet's board.
+  - **The hamlet's woodpile**: his household carries it there from home.
+  - **The cart**: as the cart leaves the hamlet for town, the carter loads what's waiting (as much as there's room for after his own goods) and keeps a tab of the freight (1f per 20 kg). He sets it down on the town's woodpile when he gets there. He loads nothing more for someone who owes him more than 20f.
+  - **Selling**: the woodward offers what's on the town's woodpile on Hale Market's board, priced like anyone's ask there (1.05× the reference, 10% less each day it doesn't sell), never below his own cost plus the freight, plus 10%. Buyers pay and collect at the woodpile.
+  - **The takings**: as the cart leaves town, the carter takes them off the town's woodpile, keeps what he's owed, and sets the rest down on the hamlet's woodpile when he gets there, with the news of the town's board. The woodward's household brings them home.
+  - Loading and unloading at the stops take no time (a simplification).
 - **The driver**:
   - **Required**: the cart leaves only with its driver aboard, so it's late if the driver is.
   - **Away from home**: the carter stays with the cart, trading or waiting.
@@ -676,6 +683,7 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 | Threshing floor | each settlement's commons | threshing |
 | Lord's barn | hamlet (reeve) and manor (steward) | grain storage, separate stacks per owner |
 | Sawpit, workbench, chopping block, charcoal clamp | woodward's yard | planks, small wooden goods, firewood, charcoal |
+| Woodpiles | the woodward's, by each cart stop (D45) | firewood waiting for the cart in the hamlet, and for buyers in Hale Market |
 | Smokehouse, butchering block | hunter | venison; the smokehouse takes up to 4 loads at once (a deer's worth) |
 | Tanning pit | hunter's yard | leather; up to 4 hides at once |
 | Workbench | general shop | shoes and packs (what's made goes straight to the counter) |

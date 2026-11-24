@@ -81,6 +81,10 @@ static func build(world: WorldState) -> Dictionary:
 	# The carter's mule cart, standing in the square for the night (GDD §24.1).
 	world.add_cart((h["carter"] as Household).id,
 		{HAMLET: cross.tile + Vector2i(0, 1), TOWN: square.tile + Vector2i(0, 1)}, TOWN)
+	# The woodward's woodpiles by each stop (D45): firewood waits for the cart in the hamlet, and
+	# for buyers in town.
+	_station(world, "woodpile", cross.tile + Vector2i(-2, 1), woodward.owner_key(), woodward.id)
+	_station(world, "woodpile", square.tile + Vector2i(2, 1), woodward.owner_key(), woodward.id)
 	# Everyone starts out knowing both boards' prices, as they stood at the start.
 	for key in h:
 		for settlement in [HAMLET, TOWN]:
