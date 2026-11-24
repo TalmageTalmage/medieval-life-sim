@@ -180,8 +180,8 @@ game/tests/            GUT tests + headless_sim.gd
 10. **Credit and wants** (Phase 2's §C3, D25): credit between neighbours (done). Wants in place of the comforts were built and taken out again (D32): they cost lives while the producers' trades don't pay, and come back with the balance pass.
 11. **Hired labour and wages** (D33, D34, done): a labour market on the boards. 11a the board and the farms' hands; 11b the woodward's hands and haulers making trips to the other board.
 12. **New production chains** that use what the map already has, a part each: 12a tanning and leatherwork from the deer's hides (done, D35; then 12b0, D36: fixes for the two known causes of collapse), 12b flax and linen (done, D38), 12c pottery (done, D39; the need for a pot off until the balance pass, D40). Brewing from the grain waits until after the balance pass (D37), since grain already runs short before the harvest.
-13. **NPC routines**: what the daily round still lacks, to be settled as a question when the step starts (the GDD has no spec yet).
-14. **The balance pass**, with NPC food theft switched back on and §C3's wants tried again in place of the comforts (D30, D32): the hamlet runs a small grain surplus, the town a small deficit, and they trade. With it: the town's winter fuel (D22), the broke producers who die first, town firewood at its cap, and the stability checks of GDD §42.
+13. **NPC routines**: what the daily round still lacks, to be settled as a question when the step starts (the GDD has no spec yet). *After the balance pass (D41).*
+14. **The balance pass** (before step 13, D41; its target and order are D42), with NPC food theft switched back on and §C3's wants tried again in place of the comforts (D30, D32): the hamlet runs a small grain surplus, the town a small deficit, and they trade. With it: the town's winter fuel (D22), the broke producers who die first, town firewood at its cap, and the stability checks of GDD §42.
 15. **The success test, without the player**: burning the hamlet's barn spikes local prices. Households with coin buy from Hale Market and those without ration, eat their seed and steal, and the town's price rises too, with no scripting. With it, the scripted consequence tests.
 - **Done when**: the burned-barn test passes and the §42 checks that don't need the player pass.
 - Phase 4's trade network waits for the bigger world.
@@ -280,4 +280,4 @@ game/tests/            GUT tests + headless_sim.gd
 No early cut: the first release comes after all phases (1–9) are done. Each phase ends with a playable internal build that passes its checks.
 
 ## Next action
-D41: step 13 (NPC routines) or the balance pass (step 14) first (see docs/DECISIONS.md and docs/STATUS.md).
+Step 14, the balance pass, starting with D42: its target and its order (see docs/DECISIONS.md and docs/STATUS.md). Step 13 (NPC routines) follows it (D41).
