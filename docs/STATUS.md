@@ -7,12 +7,12 @@ Where the build stands and what each finished part found. The newest is at the t
 - **Step 9** (theft and witnesses) is built; **NPC food theft is switched off** until the balance pass (D28: `WorldState.npc_theft`, the console's `theft on`, `--theft` for the sim and the survey).
 - **Step 10** is done: credit between neighbours (lenders need +10, D31); wants were built and taken out again (D32).
 - **Step 11** is done: the labour board (D33, kept on by D34): farm hands, the woodward's hands, haulers.
-- **Step 12a** is done: tanning and leatherwork (D35). **12b0** (D36 a) fixed the two known causes of collapse. **12b** is done: flax and linen (D38 a). **12c** is done: cooking pots made by the smith (D39 a), the need switched off until the balance pass (D40 a). **Step 14, the balance pass** (D42 a): 14a, the budget, and 14b, a grain margin (D43 b), are done. **Next: 14c, the trades that pay, starting with D44.**
-- **Tests**: 341 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with loans; and 40 days on seed 4 with thefts.
-- **Balance** (60 days, seeds 1–16, the survey, theft and pots off): 519 of 576 alive with the labour board (before 14b: 450; 11b: 453), 523 without (before 14b: 469; 11b: 507). Grain stays within 0.30–1.20f a kg on 13–14 seeds of 16. Single seeds still swing by 20 or more between near-identical builds; seed 16 is a famine seed in every build (0–15 alive).
+- **Step 12a** is done: tanning and leatherwork (D35). **12b0** (D36 a) fixed the two known causes of collapse. **12b** is done: flax and linen (D38 a). **12c** is done: cooking pots made by the smith (D39 a), the need switched off until the balance pass (D40 a). **Step 14, the balance pass** (D42 a): 14a, the budget, 14b, a grain margin (D43 b), and 14c, the trades that pay (D44 a: the lord's assize under grain, the bakers' lease at 2d; and the woodward's flail), are done. **Next: 14d, fuel, starting with D45.**
+- **Tests**: 343 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with loans; and 40 days on seed 4 with thefts.
+- **Balance** (60 days, seeds 1–16, the survey, theft and pots off): 570 of 576 alive with the labour board (before 14c: 519; before 14b: 450), 576 without (before 14c: 523; before 14b: 469). Grain sits at its floor (0.72f a kg) nearly all the time, at most 1.20 on 15 seeds of 16. Single seeds still swing by 20 or more between near-identical builds; seed 16 is a famine seed in every build (0–15 alive).
 - **Left for the balance pass** (step 14): the food supply (regional grain shortages before the harvest, when neither board has grain and the bakers, the town farms, the smiths and sometimes the inn starve; the hamlet bakers' last flour, less than a baking, counted as food but never baked; 2,000–2,700 sheaves a survey spoiling before they're threshed, up to 580 on a bad seed); the inn's household still starving on a few seeds when the only food left sits behind a shut counter; town winter fuel (D22); the producers whose trades don't pay, who end at their 8d credit limit, overdue, while coin pools at the inn, the shop, the hunter and the carter; the woodward's household nearly broke with firewood at its floor price; the labour board's lean (D34); wants (D32); the leather and linen chains' tuning (fibre piling up at the farms, few clothes bought, since replacing them is a comfort); pots (D40: switched on again once the trades pay and the smith keeps up).
 - **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans, hires (by task), the leather and linen chains' output, pots fired and broken, and coin in one report; `--theft` turns NPC theft on, `--pots` makes pottage need a pot, `--credit-opinion=N` tries another lending threshold, `--no-labour` turns hiring off. Run it before and after any change that touches food, prices or work.
-- **Open**: D27 (reports; for the balance pass) and D44 (trades that pay).
+- **Open**: D27 (reports; for the balance pass) and D45 (fuel).
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
@@ -24,6 +24,35 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### 14c: the trades that pay (D44)
+- **Built**:
+  - **The lord's assize** (D44 a; `Market.ASSIZE`, `Market.price_floor`): grain never sells below 0.6x base (0.72f a kg) on either board. No ask for it is posted below that, no deal is struck below it (not even at a friend's discount), its reference price stays above it, and the planner bids at least that (`_bid`, `_short`), its asks and markdowns stop there (`_ask`, `mark_down_unsold`).
+  - **The bakers' oven and mill lease** falls from 6d to 2d a year (`StartingVillage._set_dues`).
+  - **The woodward keeps a flail on its shelf** (found by tracing; `STOCK_SPACE`, `MADE_BY`, `TradeJobs.Woodward._at_bench`): it starts with one for sale and makes another at the workbench from a plank when that sells.
+  - Tests: the assize (`test_market.gd`), the lease (`test_planner.gd`), the woodward's flail (`test_pottery.gd`).
+- **Found**:
+  - **Fires burned the farms' only flails, and nobody made flails.** The woodward sold flails but never stocked any, so the KIT rule (12c) had nothing to buy: on seed 3 a house fire burned a town farm's flail on day 17, its next harvest (143 sheaves) rotted on the threshing floor, and its household starved. With the woodward's flail the farm buys it the next day. This was most of the farms' deaths in every survey since 12c, and most of the spoiled sheaves.
+  - **The assize alone** (before the flail fix) gave 511 alive with the labour board against 519 before it: within the swing between near-identical builds. The gain is the flail's.
+  - **Grain sits at the floor**: 0.72–0.74f a kg nearly all the time on both boards, at most 1.20 except seed 15 (2.59 in town, 4.66 in the hamlet without the board). On paper the region has 131 kg of grain to spare a year, so the farm last in line sells little.
+  - **Remaining deaths**: seed 4, the town smith (day 53); seed 11, the Akerman farm (4, days 58–60) and a Wheeler (day 54); all starvation, with the labour board. None without it.
+  - **Spoilage**: 515 sheaves with the board and 13 without (before: 2,641 and 2,329); grain 747 and 540 kg; bread 4,052 and 4,142 loaves.
+  - **Winter fuel**: in for 64% of household-winters with the board and 59% without; town firewood at its 4x cap (1.00f a bundle) on 15–16 seeds, the hamlet's at 0.11. Nobody dies of cold (only hunger and fire kill), but grain can't be cooked without fuel.
+- **Survey** (60 days, seeds 1–16, theft and pots off; alive with the labour board / without): 570 / 576 (before: 519 / 523).
+
+| seed | with | without | seed | with | without |
+|---|---|---|---|---|---|
+| 1 | 36 | 36 | 9 | 36 | 36 |
+| 2 | 36 | 36 | 10 | 36 | 36 |
+| 3 | 36 | 36 | 11 | 31 | 36 |
+| 4 | 35 | 36 | 12 | 36 | 36 |
+| 5 | 36 | 36 | 13 | 36 | 36 |
+| 6 | 36 | 36 | 14 | 36 | 36 |
+| 7 | 36 | 36 | 15 | 36 | 36 |
+| 8 | 36 | 36 | 16 | 36 | 36 |
+| 1–8 | 287 | 288 | 9–16 | 283 | 288 |
+
+- **The budget after 14c** (today's prices, net coin a year before / after comforts): hamlet farmer -17 / -4 (before: -47 / -15), town farms A +12 / 0, B +8 / 0, C -59 / 0 (last in line to sell), town baker +12 / 0 (before: -11 / -11), hamlet baker -53 / -53 (bread 48f against grain 47f, rent and lease 24f, its town stall 24f: too few buyers in the hamlet), woodward -37 / -29 (firewood 0.11 in the hamlet), hunter +33 / +2, smith -35 / +43, shop -62 / +40, inn -103 / +1 (dearer grain), carter +105 / 0, manor +180 / 0. Grain 0.73 (hamlet) and 0.74 (town), bread 0.74 and 1.02, firewood 0.11 and 0.54.
 
 ### 14b: a grain margin (D43)
 - **Built**: threshing gives 1.15 kg of grain a sheaf (about 4.6:1; `thresh.tres`), and sheaves keep 16 days (`wheat_sheaf.tres`; stooks dry in the field). The farmer takes the recipe's grain off the threshing floor, and the labour board values a hand's day by it (both assumed 1 kg). `test_content.gd` checks the yield. The budget's buyers now take the hunter's venison as part of their ready food: farms and bakers eat their own (it had charged the hamlet farmer 37f a year for venison).

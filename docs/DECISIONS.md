@@ -12,6 +12,11 @@ Each open question lists its options with the recommended one first. Values mark
   - **b**: a, and a bad name costs alms: the officers refuse alms to anyone Hostile (−40) or worse with the Barony. Harsher on repeat thieves' households.
   - **c**: a, and a report reaches the whole settlement (a stand-in for Phase 2's rumours): everyone in the thief's settlement thinks 15 worse of them.
   - **d**: the robbed learn only what they saw; who did it reaches them with Phase 2's rumours. Milder.
+- **D45. Fuel: the town's winter firewood** (asked 2026-11-24, for 14d; D22 left it for the balance pass). After 14c: town firewood sits at its 4x cap (1.00f a bundle) on 15–16 seeds of 16, the hamlet's at 0.11 (0.45x); households have their winter fuel in at 64% of winters with the labour board, 59% without. The woodward loses 37f a year on paper (29f after comforts), selling most of his firewood in the hamlet; the carter makes 105f carrying it to town (his cart holds 300 kg, 60 bundles, twice a day, among the other goods). Nobody dies of cold, but grain can't be cooked without fuel. Options:
+  - **a (recommended)**: the woodward's town woodpile: he keeps a stack at Hale Market's cart stop, sends firewood there on the cart (paying freight, 1f per 20 kg) whenever the town's price beats the hamlet's by more than the freight, and sells it on the town board from the stack. More fuel in town, a lower town price, and a woodward who pays his way.
+  - **b**: town households gather more deadwood: the town stand of 100 trees drops deadwood like the forest, and townsfolk look for it as far as the hamlet's do. Cheaper fuel for the poor, but the woodward sells less.
+  - **c**: the steward's winter woodpile: the lord buys firewood in the hamlet in autumn, has it carted to town and sells it in winter at no more than 2x base (like the grain reserve).
+  - **d**: leave it: cold hurts no one yet; the cap holds town firewood at 1f a bundle.
 
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).
