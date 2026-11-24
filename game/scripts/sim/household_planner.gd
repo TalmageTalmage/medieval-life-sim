@@ -50,7 +50,7 @@ const RAW_MEAT_MEALS_PER_KG := 2.0
 ## Most of each good a trade keeps for sale (its stock space), in base units. Half of
 ## it is the guess at demand before the boards have any history.
 const STOCK_SPACE := {
-	"woodward": {"firewood": 400, "plank": 20, "charcoal": 30, "arrow": 16, "bark": 20000},
+	"woodward": {"firewood": 400, "plank": 20, "charcoal": 30, "arrow": 16, "bark": 20000, "flail": 1},
 	"baker": {"bread": 24},
 	"hunter": {"venison_smoked": 10000, "leather": 6},
 	"smith": {"axe": 2, "sickle": 2, "knife": 4, "pot": 6},
@@ -74,7 +74,7 @@ const MADE_BY := {"firewood": "split_firewood", "plank": "saw_planks", "charcoal
 	"bread": "bake_bread", "venison_smoked": "smoke_venison", "axe": "forge_axe", "sickle": "forge_sickle", "arrow": "make_arrows",
 	"knife": "forge_knives", "bark": "fell_tree", "leather": "tan_hide", "shoes": "make_shoes", "pack": "make_pack",
 	"flax_fibre": "scutch_flax", "tunic": "sew_tunic", "hood": "sew_hoods", "linen_strips": "cut_linen_strips",
-	"pot": "fire_pots"}
+	"pot": "fire_pots", "flail": "make_flail"}
 ## Flax fibre a bolt of linen takes (spun into yarn, then woven; D38), and what a bolt makes.
 const FIBRE_PER_BOLT_G := 1000
 const PER_BOLT := {"tunic": 1, "hood": 2, "linen_strips": 20}

@@ -66,8 +66,9 @@ func test_a_specialists_first_plan() -> void:
 			check(float(o["bid_mult"]) > 1.0 and float(o["bid_mult"]) <= 2.5, "bid rises with urgency")
 	assert_true(buys_firewood)
 	var woodward: Household = built[1]["woodward"]
-	# Before the boards have history: its own 4 days of fuel plus half its stock space.
-	assert_eq(woodward.plan["targets"], {"firewood": 10 + 200, "plank": 10, "charcoal": 15, "arrow": 8, "bark": 10000})
+	# Before the boards have history: its own 4 days of fuel plus half its stock space; a flail, sold
+	# only at the counter, keeps the shelf full.
+	assert_eq(woodward.plan["targets"], {"firewood": 10 + 200, "plank": 10, "charcoal": 15, "arrow": 8, "bark": 10000, "flail": 1})
 	assert_eq(float(woodward.plan["fuel"]["urgency"]), 0.0, "the woodward has wood")
 
 

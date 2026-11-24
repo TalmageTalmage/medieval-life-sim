@@ -558,7 +558,7 @@ Last year's harvest is in store, and the fields are ploughed but not yet sown.
 |---|---|---|---|---|---|
 | Hamlet farmer | 90 kg | 75 kg | — | 20 firewood | 30d |
 | Hamlet baker | 25 kg | — | 10 kg flour, 8 loaves | 12 | 30d |
-| Woodward | 25 kg | — | — | 40 firewood, 6 logs, 8 planks, 10 charcoal | 25d |
+| Woodward | 25 kg | — | — | 40 firewood, 6 logs, 8 planks, 10 charcoal, a flail for sale | 25d |
 | Hunter | 10 kg | — | 12 kg smoked venison | 12 | 15d |
 | Reeve (own / lord's) | 10 kg / 20 kg | — | — | 10 | 20d / 40d (lord's working fund) |
 | Town farmers (3 households) | 200 kg | 150 kg | — | 45 | 60d |
@@ -856,7 +856,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Agenda priority**: `shortfall × urgency`, adding up to +50% to job scores, but never above the chores (water, grain from the barn, fuel, cooking) or meals. Pressing work orders a household's trade; it never makes people go hungry for it.
   - **Only with the makings** (D38): making a good from what the household buys or grows (fibre from retted flax; the shop's tunics, hoods and strips from fibre, yarn or linen; its shoes and packs from leather) is on its agenda only while some of that is at hand. Otherwise a farm with no flax to beat would count as busy all year and never hire out its people.
 - **Producing for sale**: a specialist keeps working its trade while the expected profit (known price × output − input cost) is positive and there are buyers or stock space.
-  - **Stock space**: the woodward keeps up to 400 firewood (so he cuts ahead for winter), 20 planks, 30 charcoal and 16 arrows for sale, the smith 2 axes, 2 sickles, 4 knives and 6 pots, the bakers 24 loaves, the hunter 10 kg of smoked venison and 6 leather, the farms 10 kg of flax fibre, the general shop 6 pairs of shoes, 2 packs, 6 tunics, 6 hoods and 10 linen strips (on top of their own use).
+  - **Stock space**: the woodward keeps up to 400 firewood (so he cuts ahead for winter), 20 planks, 30 charcoal, 16 arrows and a flail for sale (a farm that loses its only flail buys it), the smith 2 axes, 2 sickles, 4 knives and 6 pots, the bakers 24 loaves, the hunter 10 kg of smoked venison and 6 leather, the farms 10 kg of flax fibre, the general shop 6 pairs of shoes, 2 packs, 6 tunics, 6 hoods and 10 linen strips (on top of their own use).
   - **Goods that spoil**: with no history yet, a single lot; after that, the stock space less what spoiled on the household in the last 3 days (never below a lot).
   - **Goods that keep only a few days** (bread): made to sales instead. The stock for sale is 1.5 days of what the household sold over the last 3 days (on the boards, at its counter and at its stall), at least a lot (8 loaves) and at most the stock space (24). With no days behind it yet, a lot.
   - **Buyers**: it fills that space while it has seen bids for the good on a board it knows in the last 3 days, and otherwise keeps a single lot.

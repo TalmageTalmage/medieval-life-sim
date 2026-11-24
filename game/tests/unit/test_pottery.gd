@@ -5,6 +5,7 @@ extends TestCase
 const KG := 1000
 const TradeJobs := preload("res://scripts/ai/job_givers/trade_jobs.gd")
 const HouseholdJobs := preload("res://scripts/ai/job_givers/household_jobs.gd")
+const MarketJobs := preload("res://scripts/ai/job_givers/market_jobs.gd")
 
 var w: WorldState
 var h: Dictionary
@@ -247,6 +248,42 @@ func test_a_lost_flail_is_bought_again() -> void:
 		assert_eq(w.services.drop_off(w, holder, stack.id, h["smith"]), "")
 	town.plan = HouseholdPlanner.plan_household(w, town)
 	assert_false((town.plan["missing"] as Array).has("sickle"), "its sickles are at the smith's, not lost")
+
+
+
+## The woodward keeps a flail on its shelf, so a farm that loses its only one can buy another
+## (seed 3 in 14c: a fire burned a town farm's flail and no one made flails; it starved).
+func test_the_woodward_keeps_a_flail_for_sale() -> void:
+	_village()
+	var ww: Household = h["woodward"]
+	var key := ww.owner_key()
+	assert_eq(HouseholdPlanner.trade_stock(w, ww, "flail"), 1, "one on the shelf from the start")
+	for stack: ItemStack in ww.stores.stacks.duplicate():
+		if stack.item_id == "flail":
+			w.destroy_items(ww.stores, stack, 1, "test")  # sold
+	ww.plan = HouseholdPlanner.plan_household(w, ww)
+	assert_eq(int(ww.plan["targets"].get("flail", 0)), 1, "one on the shelf")
+	var tasks := []
+	for entry: Dictionary in ww.plan["agenda"]:
+		tasks.append("%s %s" % [entry["task"], entry.get("item", "")])
+	check(tasks.has("make flail"), "another to make: %s" % [tasks])
+	if ww.stores.count("plank", key) < 1:
+		w.create_items(ww.stores, "plank", 1, key, "test")
+	var wright: Pawn = people["woodward"][0]
+	var bench := JobScripts.household_station(w, ww.id, "workbench")
+	var actions := TradeJobs.Woodward._at_bench(_ctx(wright), bench, "make_flail")
+	assert_false(actions.is_empty(), "a knife to hand")
+	assert_eq(_run(wright, actions), "")
+	assert_eq(HouseholdPlanner.trade_stock(w, ww, "flail"), 1, "made")
+	assert_eq(_run(wright, TradeJobs.Woodward.haul_home(_ctx(wright), bench, "flail", 1)), "")
+	assert_eq(ww.stores.count("flail", key), 1, "on the shelf at home")
+	var farm: Household = h["t_farm_b"]
+	var buyer: Pawn = people["t_farm_b"][0]
+	w.clock.tick = w.clock.day_index() * SimClock.TICKS_PER_DAY + 9 * SimClock.TICKS_PER_HOUR
+	var found := MarketJobs.Shopping._find_shop(_ctx(buyer), "flail")
+	assert_eq(found, [ww, "hamlet"], "the town farm finds it in the hamlet")
+	assert_eq(farm.settlement, "hale_market")
+	assert_eq(w.ledger_problems.size(), 0)
 
 
 ## Off until the balance pass (D40): pots are made, sold and worn, but a household without one

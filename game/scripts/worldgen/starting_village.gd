@@ -309,7 +309,7 @@ static func _stock_everyone(world: WorldState, h: Dictionary, hamlet_barn: Stati
 		{"grain": 25 * KG, "flour": 10 * KG, "bread": 8, "firewood": 12, "coin": 30 * 4})
 	var woodward: Household = h["woodward"]
 	_stock(world, woodward.stores, woodward.owner_key(),
-		{"grain": 25 * KG, "firewood": 40, "plank": 8, "charcoal": 10, "coin": 25 * 4})
+		{"grain": 25 * KG, "firewood": 40, "plank": 8, "charcoal": 10, "flail": 1, "coin": 25 * 4})
 	_stock(world, block.pile, woodward.owner_key(), {"log": 6})
 	_stock(world, (h["hunter"] as Household).stores, (h["hunter"] as Household).owner_key(),
 		{"grain": 10 * KG, "venison_smoked": 12 * KG, "firewood": 12, "coin": 15 * 4})

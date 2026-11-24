@@ -57,6 +57,8 @@ class Woodward extends JobGiver:
 		var workbench := ctx.home_station("workbench")
 		if workbench != null and workbench.pile.count("arrow", key) > 0 and ctx.is_free("ww:%d:arrows_home" % hid):
 			return job(57.0, "ww:%d:arrows_home" % hid, haul_home(ctx, workbench, "arrow", workbench.pile.count("arrow", key)))
+		if workbench != null and workbench.pile.count("flail", key) > 0 and ctx.is_free("ww:%d:flails_home" % hid):
+			return job(57.0, "ww:%d:flails_home" % hid, haul_home(ctx, workbench, "flail", workbench.pile.count("flail", key)))
 		if block_firewood > 0 and ctx.is_free("ww:%d:firewood_home" % hid):
 			var n := mini(block_firewood, floori(ctx.room_kg() / 5.0))
 			if n > 0:
@@ -92,21 +94,18 @@ class Woodward extends JobGiver:
 			return job(ctx.boosted(52.0, "make", "plank"), "ww:%d:saw" % hid, [JobScripts.go(block.tile),
 				JobScripts.take("station:%d" % block.id, "log", 1),
 				JobScripts.go(sawpit.tile), {"type": "work", "recipe": "saw_planks", "station": sawpit.id}])
-		var arrows := HouseholdPlanner.trade_stock(ctx.world, ctx.household, "arrow")
 		var bench := ctx.home_station("workbench")
+		# A flail on the shelf: a farm that loses its only one (a fire) can't thresh without it.
+		var flails := HouseholdPlanner.trade_stock(ctx.world, ctx.household, "flail")
+		if bench != null and flails < ctx.target("flail", 0) and ctx.home_count("plank") >= 1 and ctx.is_free("ww:%d:flail" % hid):
+			var made := _at_bench(ctx, bench, "make_flail")
+			if not made.is_empty():
+				return job(ctx.boosted(51.0, "make", "flail"), "ww:%d:flail" % hid, made)
+		var arrows := HouseholdPlanner.trade_stock(ctx.world, ctx.household, "arrow")
 		if bench != null and arrows < ctx.target("arrow", 0) and ctx.home_count("plank") >= 1 and ctx.is_free("ww:%d:arrows" % hid):
-			var knife: Variant = ctx.fetch_tool("knife")
-			if knife != null:
-				var actions: Array = []
-				actions.append_array(knife)
-				actions.append(JobScripts.go(ctx.household.home_tile))
-				actions.append(JobScripts.take(home_ref(ctx), "plank", 1, key))
-				actions.append(JobScripts.go(bench.tile))
-				actions.append({"type": "work", "recipe": "make_arrows", "station": bench.id})
-				if not (knife as Array).is_empty():  # put the knife back: hands free for logs
-					actions.append(JobScripts.go(ctx.household.home_tile))
-					actions.append(JobScripts.drop(home_ref(ctx), "knife"))
-				return job(ctx.boosted(51.0, "make", "arrow"), "ww:%d:arrows" % hid, actions)
+			var made := _at_bench(ctx, bench, "make_arrows")
+			if not made.is_empty():
+				return job(ctx.boosted(51.0, "make", "arrow"), "ww:%d:arrows" % hid, made)
 		var charcoal := HouseholdPlanner.trade_stock(ctx.world, ctx.household, "charcoal")
 		if clamp != null and clamp.batch.is_empty() and logs >= 4 and charcoal < ctx.target("charcoal", CHARCOAL_TARGET) \
 				and ctx.is_free("ww:%d:charcoal" % hid):
@@ -119,6 +118,23 @@ class Woodward extends JobGiver:
 			actions.append({"type": "work", "recipe": "burn_charcoal", "station": clamp.id})
 			return job(ctx.boosted(50.0, "make", "charcoal"), "ww:%d:charcoal" % hid, actions)
 		return {}
+
+	## One batch of a recipe at the workbench from a plank at home, with a knife (put back
+	## after: hands free for logs). [] without a knife.
+	static func _at_bench(ctx: AIContext, bench: Station, recipe_id: String) -> Array:
+		var knife: Variant = ctx.fetch_tool("knife")
+		if knife == null:
+			return []
+		var actions: Array = []
+		actions.append_array(knife)
+		actions.append(JobScripts.go(ctx.household.home_tile))
+		actions.append(JobScripts.take(home_ref(ctx), "plank", 1, ctx.household.owner_key()))
+		actions.append(JobScripts.go(bench.tile))
+		actions.append({"type": "work", "recipe": recipe_id, "station": bench.id})
+		if not (knife as Array).is_empty():
+			actions.append(JobScripts.go(ctx.household.home_tile))
+			actions.append(JobScripts.drop(home_ref(ctx), "knife"))
+		return actions
 
 	static func _nearest_free_tree(ctx: AIContext, from: Vector2i) -> Vector2i:
 		var best := Vector2i(-1, -1)
