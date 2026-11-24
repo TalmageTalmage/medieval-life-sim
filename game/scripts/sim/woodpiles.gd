@@ -10,9 +10,10 @@ extends RefCounted
 ## someone who owes him more than MAX_TAB_F. The household brings the takings home.
 ##
 ## How much to send (to_ship): when the town's price, as the woodward last heard it, beats the
-## hamlet's by more than the freight, enough for SHIP_DAYS days of the town's bids, less what's
-## already at either woodpile or on the cart, at most a cartload, out of what he has beyond his
-## own use and HOME_LOTS lots for the hamlet's board.
+## hamlet's by more than the freight, and while firewood in the hamlet is no dearer than its base
+## price (the hamlet's buyers come first), enough for SHIP_DAYS days of the town's bids, less
+## what's already at either woodpile or on the cart, at most a cartload, out of what he has beyond
+## his own use and HOME_LOTS lots for the hamlet's board. In whole lots, as the board sells them.
 
 const ITEM := "firewood"
 const STATION := "woodpile"
@@ -69,17 +70,20 @@ static func to_ship(world: WorldState, h: Household, plan: Dictionary) -> int:
 	var town := away(world, h)
 	if town == "" or not plan.has("fuel"):
 		return 0
+	var here := world.price_of(ITEM, h.settlement)
+	if here > world.content.item(ITEM).base_price_per_unit() + 0.000001:
+		return 0  # short at home: the hamlet's buyers first
 	var there := world.market.known_price(h, town, ITEM)
-	if there <= 0.0 or there - freight_per_unit(world) <= world.price_of(ITEM, h.settlement):
+	if there <= 0.0 or there - freight_per_unit(world) <= here:
 		return 0
 	var seen: Dictionary = h.known_boards.get(town, {})
 	var demand := maxf(world.market.demand_per_day(town, ITEM, 2, int(seen.get("day", 0))), 0.0)
 	var going := under_way(world, h)
-	var want := mini(ceili(demand * SHIP_DAYS), CARTLOAD) - going
 	var lot := maxi(world.content.item(ITEM).bulk_lot, 1)
 	var spare := HouseholdPlanner.trade_stock(world, h, ITEM) - going + _on_cart(world, h) \
 		- HouseholdPlanner.own_use(plan, ITEM) - HOME_LOTS * lot
-	return maxi(mini(want, spare), 0)
+	var total := mini(mini(ceili(demand * SHIP_DAYS), CARTLOAD), going + maxi(spare, 0)) / lot * lot
+	return maxi(total - going, 0)
 
 
 static func _on_cart(world: WorldState, h: Household) -> int:
@@ -120,8 +124,9 @@ static func load_cart(world: WorldState, cart: Cart, to: String) -> void:
 			if tab > MAX_TAB_F:
 				continue
 			var unit_kg := db.item(ITEM).weight_kg(1)
+			var lot := maxi(db.item(ITEM).bulk_lot, 1)
 			var room := floori((Cart.CAPACITY_KG - cart.inventory.weight_kg(db)) / unit_kg + 0.000001)
-			var n := world.move_items(pile, cart.inventory, ITEM, mini(pile.count(ITEM, key), room), key)
+			var n := world.move_items(pile, cart.inventory, ITEM, mini(pile.count(ITEM, key), room) / lot * lot, key)
 			if n > 0:
 				cart.freight_owed[key] = tab + Cart.freight_fee(n * unit_kg)
 		elif to == h.settlement:

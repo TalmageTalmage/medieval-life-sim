@@ -88,6 +88,11 @@ func test_firewood_is_sent_when_the_town_pays() -> void:
 	_town_price(w.price_of("firewood", "hamlet") + 0.5)
 	ww.plan = HouseholdPlanner.plan_household(w, ww)
 	assert_eq(int(ww.plan["ship"]), 40, "2 days of the town's bids")
+	(w.market.boards["hamlet"]["reference"] as Dictionary)["firewood"] = 0.3
+	_town_price(0.9)
+	ww.plan = HouseholdPlanner.plan_household(w, ww)
+	assert_eq(int(ww.plan["ship"]), 0, "firewood dear in the hamlet: its buyers first")
+	(w.market.boards["hamlet"]["reference"] as Dictionary)["firewood"] = 0.25
 	_demand(TOWN, 200)
 	ww.plan = HouseholdPlanner.plan_household(w, ww)
 	check(int(ww.plan["ship"]) <= Woodpiles.CARTLOAD, "at most a cartload: %d" % ww.plan["ship"])
@@ -119,10 +124,11 @@ func test_the_woodward_stacks_it_by_the_stop() -> void:
 func test_the_cart_carries_it_on_a_tab() -> void:
 	_village()
 	var key := ww.owner_key()
-	w.create_items(_pile("hamlet"), "firewood", 20, key, "test")
+	w.create_items(_pile("hamlet"), "firewood", 24, key, "test")
 	_cart_at("hamlet")
 	CartSystem.depart(w, cart, TOWN, 10.0)
-	assert_eq(cart.inventory.count("firewood", key), 20, "aboard")
+	assert_eq(cart.inventory.count("firewood", key), 20, "aboard, in whole lots")
+	assert_eq(_pile("hamlet").count("firewood", key), 4, "the odd bundles wait")
 	assert_eq(int(cart.freight_owed[key]), 5, "100 kg: 5f on the tab")
 	_cart_at(TOWN)
 	Woodpiles.unload_cart(w, cart)
