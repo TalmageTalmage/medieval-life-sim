@@ -117,6 +117,11 @@ func has_pot() -> bool:
 	return home_count("pot") > 0 or pawn.inventory.count("pot", household.owner_key()) > 0
 
 
+## Whether pottage can be cooked: with a pot, or without one while pots aren't needed (D40).
+func can_cook_pottage() -> bool:
+	return not world.pots_needed or has_pot()
+
+
 func ready_meals() -> float:
 	var total := 0.0
 	for item_id in FOOD_PREFERENCE:

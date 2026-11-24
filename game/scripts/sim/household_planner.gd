@@ -332,6 +332,9 @@ static func plan_shopping(world: WorldState, h: Household) -> void:
 	for item_id: String in plan.get("missing", []):
 		# A tool it can't do without and has none of: a pot to cook in (D39), the farm's flail.
 		shopping.append({"item": item_id, "qty": 1, "max": kit_budget(world, h, item_id), "urgency": TRIP_URGENCY})
+	if not world.pots_needed and not _has_item(world, h, "pot"):
+		# Pots not needed (D40): one is still bought when there's coin, like a worn tool.
+		shopping.append({"item": "pot", "qty": 1, "max": kit_budget(world, h, "pot") / 1.25, "urgency": 0.0})
 	for o in plan["orders"]["buy"]:
 		var item_id := str(o["item"])
 		var u := float(plan["fuel"]["urgency"]) if item_id == "firewood" else float(plan["food"]["urgency"])
@@ -505,11 +508,11 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 		tool["replace"] = float(tool["left"]) < TOOL_REPLACE_BELOW
 		tool["spare"] = float(best[tool["item"]]) >= TOOL_REPLACE_BELOW
 	plan["tools"] = tools
-	plan["pot"] = best.has("pot")
+	plan["pot"] = best.has("pot") or not world.pots_needed  # it can cook pottage (D40)
 	var kit_had := best.duplicate()
 	for order: Dictionary in world.services.orders_of(key):
 		kit_had[str(order["item"])] = 1.0  # at the smith's for repair: still the household's
-	plan["missing"] = missing_kit(h, kit_had)
+	plan["missing"] = missing_kit(world, h, kit_had)
 
 	# Coin: dues, savings, spare. Coin lent to it and waiting at the lender's counts (Credit).
 	var coin := Credit.to_collect_f(world, h)
@@ -569,9 +572,11 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 const KIT := {"": ["pot"], "farmer": ["sickle", "flail"], "woodward": ["axe"]}
 
 
-static func missing_kit(h: Household, have: Dictionary) -> Array:
+static func missing_kit(world: WorldState, h: Household, have: Dictionary) -> Array:
 	var out := []
 	for item_id: String in (KIT[""] as Array) + (KIT.get(h.role, []) as Array):
+		if item_id == "pot" and not world.pots_needed:
+			continue  # pots aren't needed until the balance pass (D40)
 		if not have.has(item_id):
 			out.append(item_id)
 	return out
@@ -584,6 +589,13 @@ static func pot_wanted(plan: Dictionary) -> bool:
 		return true
 	for tool: Dictionary in plan.get("tools", []):
 		if tool["item"] == "pot" and bool(tool["replace"]) and not bool(tool.get("spare", false)):
+			return true
+	return false
+
+
+static func _has_item(world: WorldState, h: Household, item_id: String) -> bool:
+	for inv in _household_inventories(world, h):
+		if inv.count(item_id, h.owner_key()) > 0:
 			return true
 	return false
 

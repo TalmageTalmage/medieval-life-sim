@@ -251,3 +251,14 @@ func test_theft_switch() -> void:
 	assert_true(_run(world, "theft off")["ok"])
 	assert_false(world.npc_theft)
 	assert_false(_run(world, "theft maybe")["ok"])
+
+
+func test_pots_switch() -> void:
+	var world := _village(1)
+	assert_false(world.pots_needed, "off until the balance pass (D40)")
+	assert_true(str(_run(world, "pots")["text"]).contains("off"))
+	assert_true(_run(world, "pots on")["ok"])
+	assert_true(world.pots_needed)
+	assert_true(_run(world, "pots off")["ok"])
+	assert_false(world.pots_needed)
+	assert_false(_run(world, "pots maybe")["ok"])

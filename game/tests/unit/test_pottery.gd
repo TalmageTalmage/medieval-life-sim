@@ -16,6 +16,7 @@ func _village() -> void:
 	h = StartingVillage.build(w)
 	people = StartingPeople.populate(w, h)
 	w.clock.tick = 8 * SimClock.TICKS_PER_HOUR
+	w.pots_needed = true  # the rules as designed (D39); off by default until the balance pass (D40)
 	for pawn_id in w.people_ids():
 		var p: Pawn = w.people[pawn_id]
 		p.ai_enabled = false
@@ -246,3 +247,39 @@ func test_a_lost_flail_is_bought_again() -> void:
 		assert_eq(w.services.drop_off(w, holder, stack.id, h["smith"]), "")
 	town.plan = HouseholdPlanner.plan_household(w, town)
 	assert_false((town.plan["missing"] as Array).has("sickle"), "its sickles are at the smith's, not lost")
+
+
+## Off until the balance pass (D40): pots are made, sold and worn, but a household without one
+## still cooks its pottage, and buys a pot only as it would a worn tool.
+func test_pots_not_needed_until_the_balance_pass() -> void:
+	assert_false(WorldState.new(2).pots_needed, "off in a new world")
+	_village()
+	w.pots_needed = false
+	var farm: Household = h["t_farm_a"]
+	var key := farm.owner_key()
+	var hearth := JobScripts.household_station(w, farm.id, "hearth")
+	hearth.fuel_hours = 8.0
+	w.create_items(farm.stores, "water", 4, key, "test")
+	w.create_items(farm.stores, "grain", 4 * KG, key, "test")
+	var pot := _pots(farm)[0]
+	var before := pot.durability
+	var robert: Pawn = people["t_farm_a"][0]
+	assert_eq(_run(robert, [JobScripts.go(hearth.tile), {"type": "work", "recipe": "cook_pottage", "station": hearth.id, "count": 1}]), "")
+	assert_eq(pot.durability, before - 1, "the pot there is still wears")
+	for stack in _pots(farm):
+		w.destroy_items(farm.stores, stack, 1, "test")
+	assert_eq(_run(robert, [JobScripts.go(hearth.tile), {"type": "work", "recipe": "cook_pottage", "station": hearth.id, "count": 1}]), "")
+	assert_eq(farm.stores.count("pottage", key), 4, "and without one it still cooks")
+	HouseholdPlanner.plan_all(w)
+	assert_true(bool(farm.plan["pot"]), "it can cook")
+	assert_false((farm.plan["missing"] as Array).has("pot"), "a pot isn't a tool it can't do without")
+	var entry: Dictionary = {}
+	for e: Dictionary in farm.plan["shopping"]:
+		if e["item"] == "pot":
+			entry = e
+	assert_false(entry.is_empty(), "it still buys one")
+	assert_near(float(entry["urgency"]), 0.0, 0.001, "as it would a worn tool")
+	var loaded := WorldState.from_save_state(w.get_save_state())
+	assert_false(loaded.pots_needed)
+	w.pots_needed = true
+	assert_true(WorldState.from_save_state(w.get_save_state()).pots_needed, "kept in the save")

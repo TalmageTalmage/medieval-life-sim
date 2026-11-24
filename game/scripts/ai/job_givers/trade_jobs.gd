@@ -421,7 +421,7 @@ class Innkeeper extends JobGiver:
 		if hearth == null:
 			return {}
 		var batches := mini(ceili((wanted - meals) / 2.0), mini(ctx.home_count("grain") / 1000, ctx.home_count("water")))
-		if batches <= 0 or not ctx.has_pot():
+		if batches <= 0 or not ctx.can_cook_pottage():
 			return {}
 		return job(ctx.boosted(56.0, "make", "pottage"), "inn:%d:cook" % ctx.household.id, [JobScripts.go(hearth.tile),
 			{"type": "work", "recipe": "cook_pottage", "station": hearth.id, "count": batches}])

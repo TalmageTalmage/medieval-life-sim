@@ -42,6 +42,7 @@ const HELP := {
 	"dashboard": "dashboard [hamlet|town]: open or close the economy dashboard (F6), or open it on a settlement",
 	"hash": "hash: the world's state hash now",
 	"theft": "theft [on|off]: whether NPCs steal food when starving (GDD §17; off until the balance pass, D28)",
+	"pots": "pots [on|off]: whether pottage needs a pot (D39; off until the balance pass, D40)",
 }
 
 
@@ -105,6 +106,13 @@ static func run(world: WorldState, line: String, context: Dictionary = {}) -> Di
 				return _usage("theft")
 			world.npc_theft = args[0].to_lower() == "on"
 			return _ok("NPC food theft %s." % ("on" if world.npc_theft else "off"))
+		"pots":
+			if args.is_empty():
+				return _ok("Pots needed: %s." % ("on" if world.pots_needed else "off"))
+			if args.size() != 1 or not args[0].to_lower() in ["on", "off"]:
+				return _usage("pots")
+			world.pots_needed = args[0].to_lower() == "on"
+			return _ok("Pots needed: %s." % ("on" if world.pots_needed else "off"))
 		"hash":
 			return _ok("State hash %s at %s %s" % [StateHash.short(world.compute_hash()), world.clock.date_string(), world.clock.time_string()])
 	return _fail("No command '%s'. Type help for the list." % command)

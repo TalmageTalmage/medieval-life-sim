@@ -407,7 +407,7 @@ static func check_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef) 
 			return problem
 	elif not r.stations.is_empty():
 		return "%s needs a station" % r.display_name
-	if r.tool != "" and _work_tool(world, p, r.tool) == null:
+	if r.tool != "" and _work_tool(world, p, r.tool) == null and tool_needed(world, r):
 		return "needs a working %s" % world.content.item(r.tool).display_name.to_lower()
 	for item_id in r.inputs:
 		if available(world, p, a, item_id) < r.inputs[item_id]:
@@ -518,6 +518,12 @@ static func _tool(p: Pawn, tool_id: String) -> ItemStack:
 	return null
 
 
+## Whether a recipe's tool is needed to do it: always, but a pot only while WorldState.pots_needed
+## is on (D40); without it, pottage is cooked in the pot if there is one (and wears it), or without.
+static func tool_needed(world: WorldState, r: RecipeDef) -> bool:
+	return r.tool != "pot" or world.pots_needed
+
+
 ## The tool for a piece of work: one the worker carries, or, at home, one of the household's
 ## kept there (the pot by the hearth, D39), so nobody carries off the household's only pot.
 static func _work_tool(world: WorldState, p: Pawn, tool_id: String) -> ItemStack:
@@ -581,12 +587,13 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 			quality = WorkRules.quality_tier(value)
 			break
 	if r.tool != "":
-		var used := _work_tool(world, p, r.tool)
-		used.durability -= 1
-		if used.durability <= 0 and world.content.item(used.item_id).breaks:
-			# Worn out, a pot breaks (D39): thrown away, wherever it was.
-			var inv := p.inventory if p.inventory.find(used.id) != null else (world.households[p.household_id] as Household).stores
-			world.destroy_items(inv, used, 1, "broken")
+		var used := _work_tool(world, p, r.tool)  # none: a pot not needed (D40), cooked without one
+		if used != null:
+			used.durability -= 1
+			if used.durability <= 0 and world.content.item(used.item_id).breaks:
+				# Worn out, a pot breaks (D39): thrown away, wherever it was.
+				var inv := p.inventory if p.inventory.find(used.id) != null else (world.households[p.household_id] as Household).stores
+				world.destroy_items(inv, used, 1, "broken")
 	if r.skill != "":
 		p.gain_skill_xp(world.content.skill(r.skill), WorkRules.xp_for(r), r.difficulty, day,
 			p.trait_multiplier(world.content, "xp_mult"))
