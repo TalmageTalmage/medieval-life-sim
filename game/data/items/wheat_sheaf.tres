@@ -10,5 +10,5 @@ description = "Cut wheat, ready for threshing."
 category = 0
 piece_mass_kg = 3.0
 base_value_f = 1.0
-spoil_hours = 192.0
+spoil_hours = 384.0
 mood_tags = PackedStringArray()

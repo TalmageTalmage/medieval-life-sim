@@ -121,10 +121,10 @@ static func _farm_request(world: WorldState, h: Household) -> Dictionary:
 	if minutes <= own:
 		return {}
 	var per_hand := DAY_HOURS * 60.0
-	# A hand's day, worth what the grain it brings in fetches: a kilo a tile reaped or a sheaf
-	# threshed (sowing: the harvest the seed will give).
+	# A hand's day, worth what the grain it brings in fetches: a sheaf's grain a tile reaped or a
+	# sheaf threshed (sowing: the harvest the seed will give).
 	return {"task": "farm", "hands": mini(ceili((minutes - own) / per_hand), MAX_HANDS),
-		"value_f": per_hand / HARVEST_MINUTES * world.price_of("grain", h.settlement) * 1000.0}
+		"value_f": per_hand / HARVEST_MINUTES * world.price_of("grain", h.settlement) * float(world.content.recipe("thresh").outputs["grain"])}
 
 
 ## The woodward short of firewood (below half its target) with an axe to spare for a hand: one

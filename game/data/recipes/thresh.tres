@@ -11,7 +11,7 @@ inputs = Dictionary[String, int]({
 "wheat_sheaf": 1
 })
 outputs = Dictionary[String, int]({
-"grain": 1000,
+"grain": 1150,
 "straw": 1
 })
 tool = "flail"

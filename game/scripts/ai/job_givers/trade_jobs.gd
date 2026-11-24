@@ -219,7 +219,7 @@ class Farmer extends JobGiver:
 				actions.append_array(flail)
 				actions.append(JobScripts.go(floor_station.tile))
 				actions.append({"type": "work", "recipe": "thresh", "station": floor_station.id, "count": n})
-				actions.append(JobScripts.take("station:%d" % floor_station.id, "grain", n * 1000))
+				actions.append(JobScripts.take("station:%d" % floor_station.id, "grain", n * int(ctx.db.recipe("thresh").outputs["grain"])))
 				actions.append(JobScripts.go(barn.tile))
 				var into_barn := JobScripts.drop("station:%d" % barn.id, "grain")
 				into_barn["share"] = true  # the lord's tenth becomes his as it goes in (GDD §25)

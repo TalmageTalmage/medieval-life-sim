@@ -601,7 +601,7 @@ Values are in farthings (4f = 1d) and are base reference prices. Retail is about
 | Charcoal | 2 | 2f | 10 | — | charcoal clamp | forge |
 | Plank | 6 | 2f | 5 | — | sawpit | arrows, staves, clubs, flails, tool handles |
 | Torch | 1 | — | — | burns 2 in-game h | lit hearth | light (radius 5), fire starting |
-| Wheat sheaf | 3 | 1f | — | 8 days | harvest | threshing |
+| Wheat sheaf | 3 | 1f | — | 16 days (stooks dry in the field; D43) | harvest | threshing |
 | Grain (1 kg) | 1 | 1.2f | 10 | 32 days | threshing | seed, pottage, milling |
 | Straw (bundle) | 2 | 0.25f | 10 | — | threshing | bedding, thatch repair, mule fodder |
 | Flour (1 kg) | 1 | 1.4f | 10 | 16 days | quern | dough |
@@ -705,7 +705,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Repair tool | forge | 1 charcoal | — | Smithing | 30 min | +50% durability; the tool's maximum durability drops 20% |
 | Sow wheat | field tile | 0.25 kg grain | — | Farming | 5 min/tile | sown tile |
 | Harvest wheat | ripe tile | — | sickle | Farming | 6 min/tile | 1 sheaf |
-| Thresh | threshing floor | 1 sheaf | flail | Farming | 4 min | 1 kg grain + 1 straw |
+| Thresh | threshing floor | 1 sheaf | flail | Farming | 4 min | 1.15 kg grain + 1 straw |
 | Sow flax | flax plot tile | 20 g flax seed | — | Farming | 5 min/tile | sown tile |
 | Pull flax | ripe flax tile | — | — | Farming | 4 min/tile | 1 kg flax straw + 40 g seed |
 | Ret flax | retting pit | 1 kg flax straw, up to 30 at once | — | Farming | 2 min a kg, then 6 days (unattended) | 1 kg retted flax |
@@ -760,7 +760,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 
 **Wheat**
 - **Growth**: sown in spring, matures in 7 days.
-- **Yield**: about 4:1 (0.25 kg of seed per tile gives 1 kg of grain).
+- **Yield**: about 4.6:1 (0.25 kg of seed per tile gives 1.15 kg of grain): 15% over 4:1, a margin so a normal year feeds the region to the next harvest (D43; at 4:1 the region was 19–70 kg short a year on paper).
 - **Weather**:
   - **Frost** (any hour below 0 °C) kills every field still unharvested, ripe or not. In practice that's the first night of winter.
   - **Summer dry spells**: each summer day of a dry spell takes 7.5% off the yield of every field still standing, down to 70%, so a whole summer of dry spell costs the full 30%.
@@ -811,12 +811,13 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Meals needed | ~320 | ~864 |
 | From venison | ~80 | ~40 |
 | Grain needed for food | ~126 kg | ~434 kg |
-| Field / harvest | 300 tiles → ~300 kg | 600 tiles → ~600 kg |
+| Field / harvest | 300 tiles → ~345 kg | 600 tiles → ~690 kg |
 | Seed kept | 75 kg | 150 kg |
-| Lord's share | 30 kg (reeve keeps 20, sells the rest) | 60 kg (eaten by the manor, counted in its food) |
-| **Balance** | **about 70 kg surplus** | **about 15 kg surplus** |
+| Lord's share | 35 kg (reeve keeps 20, sells the rest) | 69 kg (eaten by the manor, counted in its food) |
+| **Balance** | **about 110 kg surplus** | **about 105 kg surplus** |
 
 - **The food-margin pass** made the fields about 15% bigger (from 260 and 520 tiles), so that a normal year leaves some room for spoilage (about 60 kg a year) and part of a dry spell. A third bigger left grain at its floor price all year and the farmers broke.
+- **D43 (14b)** raised the yield 15% (1.15 kg a sheaf) and let sheaves keep 16 days: the budget (14a) found the region 19–70 kg short a year once buyers cook half their meals from bought grain and the inn's meals are pottage, and 1,800–2,300 sheaves a survey spoiled before they were threshed.
 
 **Tuning target**:
 - **The hamlet sells grain to the town**, and the carter carries it.
@@ -928,7 +929,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 
 - **Hired labour** (D33, D34, steps 11a and 11b): a day's work is posted and taken on each settlement's board at dawn, after the households plan, like a good, at one wage for the day.
   - **Employers**: a household with pressing work asks for hands, bidding up to what a hand's day of it is worth, within the coin it can spare beyond its savings target, the dues it owes, its own bids and its trip:
-    - **A farm** whose sowing, reaping and threshing today is more than its own adults can do in an 11-hour day: up to 2 hands. A hand's day is reckoned at 6 minutes a tile sown, 9 a tile reaped and 5 a sheaf threshed, walking and carrying included, and is worth the grain it brings in (a kilo a tile reaped, at its board's price).
+    - **A farm** whose sowing, reaping and threshing today is more than its own adults can do in an 11-hour day: up to 2 hands. A hand's day is reckoned at 6 minutes a tile sown, 9 a tile reaped and 5 a sheaf threshed, walking and carrying included, and is worth the grain it brings in (a sheaf's grain, 1.15 kg, a tile reaped, at its board's price).
     - **The woodward**, with its firewood below half its target and an axe to spare: one hand, worth the firewood a day of felling and splitting makes (a bundle every 20 minutes).
     - **A household that planned a trip to the other board** (§33): one hand makes the trip for it, so none of its own loses the day; worth what buying there saves on its own bid. The hand takes the household's coin, buys on the other board, and brings home what fits; the rest waits there for the household to fetch, as on any trip.
   - **Workers**: adults of households short of coin (below their savings target) or with nothing pressing of their own (no agenda task at 0.3 or more), all but one of the household's adults (a household of one sends its one); not the lord's household, the reeve, the carter or the inn, nor a household wanting hands itself. They ask at least a day's food: two meals at what their household pays for them.
