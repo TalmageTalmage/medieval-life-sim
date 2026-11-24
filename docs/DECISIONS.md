@@ -12,6 +12,11 @@ Each open question lists its options with the recommended one first. Values mark
   - **b**: a, and a bad name costs alms: the officers refuse alms to anyone Hostile (−40) or worse with the Barony. Harsher on repeat thieves' households.
   - **c**: a, and a report reaches the whole settlement (a stand-in for Phase 2's rumours): everyone in the thief's settlement thinks 15 worse of them.
   - **d**: the robbed learn only what they saw; who did it reaches them with Phase 2's rumours. Milder.
+- **D46. Winter fuel in by the start of winter** (asked 2026-11-24, after 14d; GDD §42 wants every household's in). After the woodpiles (D45) it's in for 62–63% of household-winters, as before. The region makes about 65 bundles a day (the woodward's two fell and split 10–13 hours between them, plus deadwood), about a fifth over the year's average burn, but households buy their winter stock (20 bundles each, 40 for the manor) only over the 4 days of autumn, about 70 bundles a day on top of the usual 54; the town's bids go unfilled (50–180 a day) while in summer the woodward's stock builds up unsold (100–170 at home). Nobody dies of cold; fuel matters for cooking. Options:
+  - **a (recommended)**: lay in winter fuel over summer and autumn: households start buying their winter stock at the start of summer, a share each day over the 8 days, so summer's spare firewood goes into it.
+  - **b**: longer days for the woodward: while his firewood is below his stock space and dearer than its base price in either settlement, his household works to 19:00 (2 hours more), from summer to the end of autumn.
+  - **c**: the town gathers deadwood: the town's stand of 100 trees drops deadwood like the forest, and townsfolk gather it as hamlet folk do (D45 b).
+  - **d**: leave it at 62% for now and go on to 14e (pots, wants and theft); revisit with step 13's routines.
 
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).

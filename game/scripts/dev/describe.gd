@@ -114,6 +114,14 @@ static func cart_lines(world: WorldState, cart: Cart) -> PackedStringArray:
 		riders.append(p.given_name + (" (driving)" if pawn_id == cart.driver_id else ""))
 	out.append("  Aboard: %s   Load %.0f/%.0f kg: %s" % [", ".join(riders) if not riders.is_empty() else "nobody",
 		cart.inventory.weight_kg(world.content), Cart.CAPACITY_KG, stacks(world, cart.inventory) if not cart.inventory.stacks.is_empty() else "empty"])
+	if not cart.freight_owed.is_empty():  # the woodward's freight tab (D45)
+		var tabs := PackedStringArray()
+		var keys := cart.freight_owed.keys()
+		keys.sort()
+		for key: String in keys:
+			var h: Household = world.households.get(Ownership.id_of(key).to_int())
+			tabs.append("%s %df" % [h.name if h != null else key, int(cart.freight_owed[key])])
+		out.append("  Freight owed: %s" % ", ".join(tabs))
 	return out
 
 
