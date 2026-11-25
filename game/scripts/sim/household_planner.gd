@@ -1009,6 +1009,22 @@ static func _next_day_of_year(day: int, day_of_year: int) -> int:
 	return due if due >= day else due + SimClock.DAYS_PER_YEAR
 
 
+## Winter's fuel (GDD §33, D46), laid in over summer and autumn so it's all in stock by winter's
+## start: on the nth of those WINTER_STOCK_DAYS days, n of them in shares of what winter's hearths
+## burn (twice the daily need, every winter day). 0 in winter and spring. Spread over the 8 days,
+## summer's spare firewood goes into it, and autumn's buying isn't all at once.
+const WINTER_STOCK_DAYS := 2 * SimClock.DAYS_PER_SEASON
+
+
+static func winter_stock(world: WorldState, daily: float) -> float:
+	var season := world.clock.season()
+	if season != SimClock.Season.SUMMER and season != SimClock.Season.AUTUMN:
+		return 0.0
+	var n := world.clock.day_of_season() + (SimClock.DAYS_PER_SEASON if season == SimClock.Season.AUTUMN else 0)
+	var winter_burn := daily * 2.0 * SimClock.DAYS_PER_SEASON
+	return winter_burn * float(n) / WINTER_STOCK_DAYS
+
+
 ## The planner's check (GDD §42): has each household kept its seed and got its winter's fuel in
 ## stock? Meant for the start of winter. One row per household with anyone alive, in id order:
 ## {"name", "role", "settlement", "seed_g" (grain it owns), "seed_need_g", "fuel" (firewood in its
@@ -1157,10 +1173,7 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 			short += _short(world, h, "bread", ceili(day_meals - ready), MAX_BID * 0.8, purse)
 			purse = _bid(world, h, buy, "bread", ceili(day_meals - ready), MAX_BID * 0.8, purse)
 	if float(fuel["daily"]) > 0.0:
-		var want := float(fuel["daily"]) * FUEL_BUY_DAYS
-		if world.clock.season() == SimClock.Season.AUTUMN:
-			# Winter's fuel in stock by its start (GDD §33), bought up over the autumn days.
-			want += float(fuel["daily"]) * 2.0 * world.clock.day_of_season()
+		var want := float(fuel["daily"]) * FUEL_BUY_DAYS + winter_stock(world, float(fuel["daily"]))
 		want -= float(fuel["have"])
 		if want > 0.0:
 			var fuel_bid := minf(1.0 + 1.5 * float(fuel["urgency"]), MAX_BID)

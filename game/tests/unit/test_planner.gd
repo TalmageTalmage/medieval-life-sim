@@ -394,3 +394,32 @@ func _hearth_units(w: WorldState, h: Household) -> float:
 		if s.household_id == h.id:
 			units += s.fuel_hours / w.content.workstation("hearth").fuel_hours_per_unit
 	return units
+
+
+## Winter's fuel is laid in over summer and autumn (D46): on the nth of those 8 days, n eighths of
+## what winter's hearths burn (twice the daily need, 4 days), all of it by winter's start.
+func test_winter_fuel_is_laid_in_over_summer_and_autumn() -> void:
+	var built := _village()
+	var w: WorldState = built[0]
+	var day := SimClock.TICKS_PER_DAY
+	var season := SimClock.DAYS_PER_SEASON * day
+	w.clock.tick = 8 * SimClock.TICKS_PER_HOUR  # spring
+	assert_near(HouseholdPlanner.winter_stock(w, 2.5), 0.0, 0.0001, "not in spring")
+	w.clock.tick = season + 8 * SimClock.TICKS_PER_HOUR  # the first day of summer
+	assert_near(HouseholdPlanner.winter_stock(w, 2.5), 20.0 / 8.0, 0.0001, "an eighth on summer's first day")
+	w.clock.tick = 2 * season + 3 * day + 8 * SimClock.TICKS_PER_HOUR  # autumn's last day
+	assert_near(HouseholdPlanner.winter_stock(w, 2.5), 20.0, 0.0001, "all of winter's 20 bundles by its start")
+	w.clock.tick = 3 * season + 8 * SimClock.TICKS_PER_HOUR
+	assert_near(HouseholdPlanner.winter_stock(w, 2.5), 0.0, 0.0001, "none to buy in winter")
+	var smith: Household = built[1]["smith"]
+	var bid_in := func(at: int) -> int:
+		w.clock.tick = at
+		smith.plan = HouseholdPlanner.plan_household(w, smith)
+		var qty := 0
+		for o: Dictionary in smith.plan["orders"]["buy"]:
+			if o["item"] == "firewood":
+				qty += int(o["qty"])
+		return qty
+	var spring: int = bid_in.call(3 * day + 8 * SimClock.TICKS_PER_HOUR)
+	var summer: int = bid_in.call(season + 3 * day + 8 * SimClock.TICKS_PER_HOUR)
+	check(summer > spring, "buys toward winter in summer: %d bundles bid, %d in spring" % [summer, spring])
