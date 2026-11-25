@@ -563,6 +563,7 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	plan["agenda"] = agenda
 
 	plan["ship"] = Woodpiles.to_ship(world, h, plan)  # firewood for the town's woodpile (D45)
+	plan["long_days"] = long_days(world, h)  # the woodward's (D47)
 	plan["orders"] = _orders(world, h, plan, seed_g, need)
 	plan["credit"] = Credit.plan(world, h, plan)
 	plan["alms"] = alms_wanted(world, h, plan)
@@ -1007,6 +1008,27 @@ static func _next_day_of_year(day: int, day_of_year: int) -> int:
 	var year_start := (day / SimClock.DAYS_PER_YEAR) * SimClock.DAYS_PER_YEAR
 	var due := year_start + day_of_year - 1
 	return due if due >= day else due + SimClock.DAYS_PER_YEAR
+
+
+## The woodward's long days (D47): from summer to the end of autumn, while firewood is dearer than
+## its base price on either board (as his household knows them) and his stock (with what's at his
+## woodpiles) is below his stock space, his household works LONG_DAY_HOURS longer (to 19:00).
+const LONG_DAY_HOURS := 2.0
+
+
+static func long_days(world: WorldState, h: Household) -> bool:
+	if h.role != "woodward":
+		return false
+	var season := world.clock.season()
+	if season != SimClock.Season.SUMMER and season != SimClock.Season.AUTUMN:
+		return false
+	if trade_stock(world, h, "firewood") >= int(STOCK_SPACE["woodward"]["firewood"]):
+		return false
+	var base := world.content.item("firewood").base_price_per_unit()
+	for settlement in world.market.settlements():
+		if world.market.known_price(h, str(settlement), "firewood") > base + 0.000001:
+			return true
+	return false
 
 
 ## Winter's fuel (GDD §33, D46), laid in over summer and autumn so it's all in stock by winter's

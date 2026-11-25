@@ -423,3 +423,27 @@ func test_winter_fuel_is_laid_in_over_summer_and_autumn() -> void:
 	var spring: int = bid_in.call(3 * day + 8 * SimClock.TICKS_PER_HOUR)
 	var summer: int = bid_in.call(season + 3 * day + 8 * SimClock.TICKS_PER_HOUR)
 	check(summer > spring, "buys toward winter in summer: %d bundles bid, %d in spring" % [summer, spring])
+
+
+## The woodward's long days (D47): from summer to the end of autumn, while firewood is dear on a
+## board and his stock is below his stock space, his household works 2 hours longer.
+func test_the_woodward_works_long_days_while_firewood_is_dear() -> void:
+	var built := _village()
+	var w: WorldState = built[0]
+	var ww: Household = built[1]["woodward"]
+	var cutter: Pawn = built[2]["woodward"][0]
+	(w.market.boards["hamlet"]["reference"] as Dictionary)["firewood"] = 0.4
+	w.clock.tick = 8 * SimClock.TICKS_PER_HOUR
+	assert_false(HouseholdPlanner.long_days(w, ww), "not in spring")
+	w.clock.tick = SimClock.DAYS_PER_SEASON * SimClock.TICKS_PER_DAY + 8 * SimClock.TICKS_PER_HOUR
+	assert_true(HouseholdPlanner.long_days(w, ww), "summer, firewood dear, his stock low")
+	assert_false(HouseholdPlanner.long_days(w, built[1]["smith"]), "only the woodward's household")
+	ww.plan = HouseholdPlanner.plan_household(w, ww)
+	assert_true(bool(ww.plan["long_days"]))
+	var normal := AIContext.WORK_START + AIContext.WORK_HOURS * cutter.trait_multiplier(w.content, "work_day_mult")
+	assert_near(AIContext.new(w, cutter, w.clock.tick, {}, {}).work_end(), normal + 2.0, 0.0001, "two hours longer")
+	(w.market.boards["hamlet"]["reference"] as Dictionary)["firewood"] = 0.25
+	assert_false(HouseholdPlanner.long_days(w, ww), "at its base price on both boards")
+	(w.market.boards["hamlet"]["reference"] as Dictionary)["firewood"] = 0.4
+	w.create_items(ww.stores, "firewood", 400, ww.owner_key(), "test")
+	assert_false(HouseholdPlanner.long_days(w, ww), "his stock space full")

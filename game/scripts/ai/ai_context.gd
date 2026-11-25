@@ -52,9 +52,10 @@ func is_work_time() -> bool:
 	return is_adult() and hour >= WORK_START and hour < work_end()
 
 
-## The hour this person's work day ends.
+## The hour this person's work day ends: 2 hours later on the woodward's long days (D47).
 func work_end() -> float:
-	return WORK_START + WORK_HOURS * pawn.trait_multiplier(db, "work_day_mult")
+	var longer := HouseholdPlanner.LONG_DAY_HOURS if household != null and bool(household.plan.get("long_days", false)) else 0.0
+	return WORK_START + WORK_HOURS * pawn.trait_multiplier(db, "work_day_mult") + longer
 
 
 func is_night() -> bool:
