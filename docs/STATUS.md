@@ -32,6 +32,7 @@ Where the build stands and what each finished part found. The newest is at the t
   - **The town's comfort trades die instead**: the shop's household on seeds 6 and 10 (days 47–52), the smith's on seed 10 (day 55) with the labour board and on seed 15 without (days 40–41). On paper both lose 37–65f a year before comforts and live on what others spend on clothes and tools; the shop died with 1–5 of 20 winter bundles. Coin pools at the inn (up to 622f) and the woodward (up to 471f). For 14e's wants.
   - **A farm without seed**: the Bond farm on seed 10 kept 8 of 50 kg of seed in year 2 and starved in year 3 (days 49–50).
   - **Winter fuel** is in for 77% of household-winters with the labour board, 76% without.
+  - **Pots needed** (`--pots`, with the labour board): 564 alive (with pots off: 567; in 12c with pots needed: 358). Deaths: two town farms on three seeds and the smith's household on one; 20–36 pots fired a seed, 19–28 broken. D50.
 - **Survey** (60 days, seeds 1–16, theft and pots off; alive with the labour board / without): 567 / 573 (after D47: 571 / 572). With the board: seed 6 at 34, seed 10 at 29; without: seed 15 at 33; every other seed 36.
 - **The budget** (today's prices, net coin a year before / after comforts): hamlet baker -39 / -39 (before: -51), woodward +32 / +1, town baker -9 / -9, hamlet farmer -18 / -7, town farms A +6 / 0, B +2 / 0, C -65 / -13, smith -37 / +35, shop -65 / +31, inn -104 / 0, carter +102 / 0. Grain 0.72 and 0.74, bread 0.72 and 0.91, firewood 0.17 and 0.47.
 

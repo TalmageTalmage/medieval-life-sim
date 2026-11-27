@@ -12,6 +12,10 @@ Each open question lists its options with the recommended one first. Values mark
   - **b**: a, and a bad name costs alms: the officers refuse alms to anyone Hostile (−40) or worse with the Barony. Harsher on repeat thieves' households.
   - **c**: a, and a report reaches the whole settlement (a stand-in for Phase 2's rumours): everyone in the thief's settlement thinks 15 worse of them.
   - **d**: the robbed learn only what they saw; who did it reaches them with Phase 2's rumours. Milder.
+- **D50. 14e: what to switch on first** (asked 2026-11-27; D42 a: pots, wants and theft one at a time, retuning after each). A survey with pots needed (`--pots`) after D49: 564 of 576 alive in 60 days with the labour board, against 567 with pots off (12c with pots needed: 358); deaths: two town farms on three seeds (one that lost its seed) and the smith's household on one; 20–36 pots fired a seed and 19–28 broken, with the smith keeping up. Options:
+  - **a (recommended)**: pots now (switched on by default, `WorldState.pots_needed`), then wants (§C3's savings target and tool rules in place of the comforts, D30), then theft last, as it reacts to who goes hungry once the coin flows are settled. A survey and a check-in after each.
+  - **b**: pots now, then theft, then wants.
+  - **c**: wants first: they change who has coin, which the shop and the smith now live or die by; then pots, then theft.
 
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).
