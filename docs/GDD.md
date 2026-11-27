@@ -535,7 +535,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 | What | Who pays | Amount | When / how |
 |---|---|---|---|
 | Lord's share | farming households | 10% of the harvest | in kind, into the lord's barn, at threshing |
-| Rent | every household except the reeve and the manor | 4d per year (farmers 6d; inn 8d) | coin, end of autumn, to the reeve or steward |
+| Rent | every household except the reeve, the manor and the hamlet baker (its cottage by the lord's bakehouse goes with its lease, D49) | 4d per year (farmers 6d; inn 8d) | coin, end of autumn, to the reeve or steward |
 | Oven & mill lease | each baker | 2d per year (D44; was 6d) | coin |
 | Cutting licence | woodward | 4d per year | coin |
 | Hunting licence | hunter | 3d per year | coin |
@@ -1113,7 +1113,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 | Tree maturity | 32 days |
 | Deer start / capacity / growth | 16 / 24 / +25% per year |
 | Lord's share | 10% of harvest |
-| Rent | 4d per year (farmers 6d, inn 8d) |
+| Rent | 4d per year (farmers 6d, inn 8d; none for the hamlet baker, D49) |
 | Licences | cutting 4d, hunting 3d per year |
 | Oven & mill lease | 2d per year (D44) |
 | Milling / oven fee | 1/16 of grain / 1 loaf in 8 |

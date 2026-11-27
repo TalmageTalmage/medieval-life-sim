@@ -149,7 +149,8 @@ static func build(world: WorldState) -> Dictionary:
 
 
 ## Yearly dues (GDD §25), all due at the end of autumn (day 12 of the year): rent
-## (4d; farmers 6d; the inn 8d; not the reeve or the manor), the bakers' oven and
+## (4d; farmers 6d; the inn 8d; not the reeve, the manor or the hamlet baker, whose cottage by the
+## lord's bakehouse goes with its lease, D49), the bakers' oven and
 ## mill lease (2d, D44), the woodward's cutting licence (4d), the hunter's hunting licence (3d).
 ## Hamlet households pay the reeve; town households the steward.
 const DUES_DAY := 12
@@ -160,7 +161,8 @@ static func _set_dues(h: Dictionary) -> void:
 		var household: Household = h[key]
 		var to := "reeve" if household.settlement == HAMLET else "steward"
 		var dues: Array = []
-		if household.role != "reeve" and household.role != "manor":
+		var lease_home := household.role == "baker" and household.settlement == HAMLET  # D49
+		if household.role != "reeve" and household.role != "manor" and not lease_home:
 			var rent := 24 if household.role == "farmer" else (32 if household.role == "inn" else 16)
 			dues.append({"what": "Rent", "amount_f": rent, "due_day_of_year": DUES_DAY, "to": to})
 		if household.role == "baker":

@@ -34,6 +34,13 @@ func test_the_farmers_first_plan() -> void:
 		if str(due["what"]).contains("lease"):
 			lease = int(due["amount_f"])
 	assert_eq(lease, 8, "the bakers' oven and mill lease is 2d (D44)")
+	var rents := {}
+	for key in ["h_baker", "t_baker"]:
+		for due: Dictionary in (built[1][key] as Household).dues:
+			if str(due["what"]) == "Rent":
+				rents[key] = int(due["amount_f"])
+	assert_false(rents.has("h_baker"), "the hamlet baker pays no rent: its cottage goes with the lease (D49)")
+	assert_eq(int(rents.get("t_baker", 0)), 16, "the town baker still pays 4d")
 	assert_eq(int(dues[0]["in_days"]), 11, "due at the end of autumn")
 	var sell: Array = plan["orders"]["sell"]
 	assert_eq(sell.size(), 1)
