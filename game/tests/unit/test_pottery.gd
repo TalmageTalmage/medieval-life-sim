@@ -17,7 +17,7 @@ func _village() -> void:
 	h = StartingVillage.build(w)
 	people = StartingPeople.populate(w, h)
 	w.clock.tick = 8 * SimClock.TICKS_PER_HOUR
-	w.pots_needed = true  # the rules as designed (D39); off by default until the balance pass (D40)
+	w.pots_needed = true  # the rules as designed (D39); on by default since 14e (D50)
 	for pawn_id in w.people_ids():
 		var p: Pawn = w.people[pawn_id]
 		p.ai_enabled = false
@@ -286,10 +286,10 @@ func test_the_woodward_keeps_a_flail_for_sale() -> void:
 	assert_eq(w.ledger_problems.size(), 0)
 
 
-## Off until the balance pass (D40): pots are made, sold and worn, but a household without one
+## Switched off (as it was from D40 to D50): pots are made, sold and worn, but a household without one
 ## still cooks its pottage, and buys a pot only as it would a worn tool.
-func test_pots_not_needed_until_the_balance_pass() -> void:
-	assert_false(WorldState.new(2).pots_needed, "off in a new world")
+func test_pots_can_be_switched_off() -> void:
+	assert_true(WorldState.new(2).pots_needed, "on in a new world (D50)")
 	_village()
 	w.pots_needed = false
 	var farm: Household = h["t_farm_a"]

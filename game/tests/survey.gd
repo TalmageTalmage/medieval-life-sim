@@ -10,7 +10,7 @@ extends SceneTree
 ##   --no-dry-loss     summer dry spells cost the wheat nothing (for comparing with and without)
 ##   --deaths          list every death (default: the first 6 of each seed)
 ##   --theft           NPCs steal food when starving (off by default until the balance pass, D28)
-##   --pots            pottage needs a pot (off by default until the balance pass, D40)
+##   --no-pots         pottage needs no pot (it does by default since 14e, D50)
 ##   --credit-opinion=N  the opinion a lender needs of a borrower (default 10, D31)
 ##   --no-labour       nobody hires (to compare with and without the labour board)
 ## Exit code 1 if any seed's ledger finds unexplained changes.
@@ -19,7 +19,7 @@ const STAPLES := ["grain", "bread", "firewood"]
 const DEATHS_SHOWN := 6
 
 var _theft := false
-var _pots := false
+var _pots := true
 
 
 func _initialize() -> void:
@@ -29,7 +29,7 @@ func _initialize() -> void:
 	var every := maxi(1, str(args.get("every", "10")).to_int())
 	var all_deaths := args.has("deaths")
 	_theft = args.has("theft")
-	_pots = args.has("pots")
+	_pots = not args.has("no-pots")
 	Labour.enabled = not args.has("no-labour")
 	if args.has("credit-opinion"):
 		Credit.min_opinion = str(args["credit-opinion"]).to_int()
@@ -39,7 +39,7 @@ func _initialize() -> void:
 
 	print("Survey: seeds %s, %d days each%s%s%s, credit at opinion %d+" % [", ".join(seeds.map(func(s): return str(s))), days,
 		", no dry-spell losses" if args.has("no-dry-loss") else "", ", NPCs steal food" if _theft else "",
-		", pottage needs a pot" if _pots else "", Credit.min_opinion])
+		", pottage needs no pot" if not _pots else "", Credit.min_opinion])
 	var started := Time.get_ticks_usec()
 	var results: Array[Dictionary] = []
 	for seed_value in seeds:

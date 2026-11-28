@@ -11,7 +11,7 @@ extends SceneTree
 ##   --empty      skip the starting village (households, stations, trees, stores)
 ##   --csv=path   write one row of stats per day
 ##   --theft      NPCs steal food when starving (off by default until the balance pass, D28)
-##   --pots       pottage needs a pot (off by default until the balance pass, D40)
+##   --no-pots    pottage needs no pot (it does by default since 14e, D50)
 ##   --credit-opinion=N  the opinion a lender needs of a borrower (default 10, D31)
 ##   --no-labour  nobody hires (to compare with and without the labour board)
 ##   --reload     save the world to a file and load it back halfway through every day, then go on
@@ -25,7 +25,7 @@ const TileChurnSystem := preload("res://tests/support/tile_churn_system.gd")
 ## by side don't load each other's worlds.
 var _reload_path := ""
 var _theft := false
-var _pots := false
+var _pots := true
 
 
 func _initialize() -> void:
@@ -38,7 +38,7 @@ func _initialize() -> void:
 	var csv_path := str(args.get("csv", ""))
 	var reload := args.has("reload")
 	_theft = args.has("theft")
-	_pots = args.has("pots")
+	_pots = not args.has("no-pots")
 	Labour.enabled = not args.has("no-labour")
 	if args.has("credit-opinion"):
 		Credit.min_opinion = str(args["credit-opinion"]).to_int()

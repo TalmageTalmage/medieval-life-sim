@@ -42,7 +42,7 @@ const HELP := {
 	"dashboard": "dashboard [hamlet|town]: open or close the economy dashboard (F6), or open it on a settlement",
 	"hash": "hash: the world's state hash now",
 	"theft": "theft [on|off]: whether NPCs steal food when starving (GDD §17; off until the balance pass, D28)",
-	"pots": "pots [on|off]: whether pottage needs a pot (D39; off until the balance pass, D40)",
+	"pots": "pots [on|off]: whether pottage needs a pot (D39; on since the balance pass, D50)",
 }
 
 

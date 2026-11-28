@@ -70,9 +70,10 @@ var hires: Dictionary = {}
 ## Whether NPCs steal food by the rule of GDD §17 (Theft). Off until the balance pass (D28): the
 ## economy is built and balanced without it first. The console's `theft on` turns it on.
 var npc_theft := false
-## Whether pottage needs a pot (D39). Off until the balance pass (D40), like theft: pots are made,
-## sold and worn, but a household without one still cooks. The console's `pots on` turns it on.
-var pots_needed := false
+## Whether pottage needs a pot (D39). On since the balance pass's 14e (D50; it was off from D40):
+## with it off, pots are still made, sold and worn, but a household without one still cooks.
+## The console's `pots off` turns it off.
+var pots_needed := true
 ## Every crime (Law.record): crime id -> {"id", "crime", "pawn", "tile", "tick", "subject", "victim",
 ## "witnesses", "reporters" (the witnesses who'd tell), "reported": {} or {"tick", "by", "to"},
 ## and any details}. Kept for good: reports, and later the chronicle, need them.
@@ -810,7 +811,7 @@ func _load_state(s: Dictionary) -> void:
 	events.assign(s["events"])
 	crimes = s.get("crimes", {})  # not in saves before 9b
 	npc_theft = bool(s.get("npc_theft", false))
-	pots_needed = bool(s.get("pots_needed", false))
+	pots_needed = bool(s.get("pots_needed", true))  # saves before 12c: on, as in a new world
 	loans = s.get("loans", {})  # not in saves before 10a
 	hires = s.get("hires", {})  # not in saves before 11a
 	unreported.clear()
