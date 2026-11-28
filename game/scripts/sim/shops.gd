@@ -190,7 +190,10 @@ static func will_serve(world: WorldState, h: Household, buyer: Pawn) -> bool:
 
 ## The buyer, at the counter, buys up to qty if each unit costs no more than max_unit.
 ## Paid from the coin they carry; they take what they can carry. "" or why not.
-static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: int, max_unit: float) -> String:
+## `grain_ok`: a tool the buyer's household can't do without (HouseholdPlanner.KIT) may be paid
+## in grain when its coin falls short (D51; see _pay_in_grain).
+static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: int, max_unit: float,
+		grain_ok: bool = false) -> String:
 	# At the household's stall, if the buyer stands by its keeper; otherwise at its home.
 	var keeper: Pawn = null
 	for settlement in world.stalls:
@@ -217,11 +220,26 @@ static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: 
 	var n := mini(qty, have)
 	if d.weight_kg(1) > 0.0:
 		n = mini(n, floori(room / d.weight_kg(1) + 0.000001))
-	n = mini(n, floori(p.inventory.count("coin", buyer) / unit + 0.000001))
+	var by_coin := mini(n, floori(p.inventory.count("coin", buyer) / unit + 0.000001))
+	var grain_g := 0
+	var settlement := h.settlement if keeper == null else world.settlement_at(keeper.tile)
+	if by_coin <= 0 and n > 0 and grain_ok:
+		var short_f := maxi(roundi(unit), 1) - p.inventory.count("coin", buyer)
+		grain_g = ceili(short_f / maxf(world.price_of("grain", settlement), 0.0001))
+		if grain_g > grain_to_pay(world, p, settlement):
+			return "can't pay, in coin or grain"
+		by_coin = 1
+	n = by_coin
 	if n <= 0:
 		return "nothing they could buy"
 	var total := maxi(roundi(n * unit), 1)
-	_hand_over(world, p.inventory, stock_inv, "coin", total, buyer, h.owner_key())
+	if grain_g > 0:
+		var coin := p.inventory.count("coin", buyer)
+		if coin > 0:
+			_hand_over(world, p.inventory, stock_inv, "coin", coin, buyer, h.owner_key())
+		_pay_in_grain(world, p, h, stock_inv, settlement, grain_g)
+	else:
+		_hand_over(world, p.inventory, stock_inv, "coin", total, buyer, h.owner_key())
 	_hand_over(world, stock_inv, p.inventory, item_id, n, h.owner_key(), buyer)
 	var day := world.clock.day_index()
 	h.note_sold(item_id, n, day, day - HouseholdPlanner.SALES_DAYS)
@@ -229,6 +247,33 @@ static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: 
 	if head != null:
 		OpinionSystem.record_fair_trade(world, head, p)
 	return ""
+
+
+## Grain a buyer can pay with at a counter in a settlement (D51): what they carry and their
+## household's grain in the lord's barn there.
+static func grain_to_pay(world: WorldState, p: Pawn, settlement: String) -> int:
+	var buyer := p.owner_key()
+	var n := p.inventory.count("grain", buyer)
+	var barn := HouseholdPlanner.settlement_barn(world, settlement)
+	if barn != null:
+		n += barn.pile.count("grain", buyer)
+	return n
+
+
+## Pays a shop in grain (D51): what the buyer carries goes into the shop's stock; the rest is the
+## buyer's household's grain in the lord's barn there, which becomes the shop's where it lies (it
+## fetches it as it fetches its own). Not a ledger event: only the owner changes.
+static func _pay_in_grain(world: WorldState, p: Pawn, h: Household, to: Inventory, settlement: String, grams: int) -> void:
+	var buyer := p.owner_key()
+	var carried := mini(grams, p.inventory.count("grain", buyer))
+	if carried > 0:
+		_hand_over(world, p.inventory, to, "grain", carried, buyer, h.owner_key())
+	var left := grams - carried
+	var barn := HouseholdPlanner.settlement_barn(world, settlement)
+	if left > 0 and barn != null:
+		for s in barn.pile.take("grain", left, world.ids, buyer):
+			s.owner = h.owner_key()
+			barn.pile.add(s)
 
 
 # --- The inn ----------------------------------------------------------------------------

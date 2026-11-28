@@ -45,6 +45,8 @@ const AGENDA_BOOST := 0.5
 const WORK_CEILING := 62.0
 ## Meals per kg when planning: grain as pottage, flour as bread, raw venison roasted.
 const GRAIN_MEALS_PER_KG := 2.0
+## Grain cooked as gruel, without a pot (D51): half the meals a kilo.
+const GRUEL_MEALS_PER_KG := 1.0
 const FLOUR_MEALS_PER_KG := 2.0
 const RAW_MEAT_MEALS_PER_KG := 2.0
 ## Most of each good a trade keeps for sale (its stock space), in base units. Half of
@@ -331,7 +333,8 @@ static func plan_shopping(world: WorldState, h: Household) -> void:
 			shopping.append({"item": tool["item"], "qty": 1, "max": unit, "urgency": 0.0})
 	for item_id: String in plan.get("missing", []):
 		# A tool it can't do without and has none of: a pot to cook in (D39), the farm's flail.
-		shopping.append({"item": item_id, "qty": 1, "max": kit_budget(world, h, item_id), "urgency": TRIP_URGENCY})
+		shopping.append({"item": item_id, "qty": 1, "max": kit_budget(world, h, item_id), "urgency": TRIP_URGENCY,
+			"kit": true})  # paid in grain if its coin falls short (D51)
 	if not world.pots_needed and not _has_item(world, h, "pot"):
 		# Pots not needed (D40): one is still bought when there's coin, like a worn tool.
 		shopping.append({"item": "pot", "qty": 1, "max": kit_budget(world, h, "pot") / 1.25, "urgency": 0.0})
@@ -786,7 +789,15 @@ static func eatable_meals(world: WorldState, h: Household) -> float:
 		meals += inv.count("venison_raw", key) / 1000.0 * RAW_MEAT_MEALS_PER_KG
 	for s in world.stations_of("barn"):
 		grain += s.pile.count("grain", key)
-	return meals + grain / 1000.0 * GRAIN_MEALS_PER_KG
+	return meals + grain / 1000.0 * grain_meals_per_kg(world, h)
+
+
+## Meals a kilo of grain gives the household: as pottage, or as gruel at half that while it has
+## no pot and pots are needed (D51).
+static func grain_meals_per_kg(world: WorldState, h: Household) -> float:
+	if world.pots_needed and not _has_item(world, h, "pot"):
+		return GRUEL_MEALS_PER_KG
+	return GRAIN_MEALS_PER_KG
 
 
 ## Meals the household could make from what it owns: ready food, grain (less seed)
@@ -804,7 +815,7 @@ static func food_meals(world: WorldState, h: Household, seed_g: int) -> float:
 		meals += inv.count("venison_raw", key) / 1000.0 * RAW_MEAT_MEALS_PER_KG
 	for s in world.stations_of("barn"):
 		grain += s.pile.count("grain", key)
-	meals += maxi(grain - seed_g, 0) / 1000.0 * GRAIN_MEALS_PER_KG
+	meals += maxi(grain - seed_g, 0) / 1000.0 * grain_meals_per_kg(world, h)
 	return meals
 
 
@@ -1162,7 +1173,7 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 		purse = maxf(purse - kit_cost, 0.0)
 	var food: Dictionary = plan["food"]
 	var fuel: Dictionary = plan["fuel"]
-	var can_cook := (not bool(fuel["ration"]) and bool(plan.get("pot", true))) or h.role == "baker"
+	var can_cook := not bool(fuel["ration"]) or h.role == "baker"  # without a pot, as gruel (D51)
 	var short_meals: float = float(food["need_meals"]) - float(food["have_meals"])
 	if short_meals > 0.0:
 		var bid := minf(1.0 + 1.5 * float(food["urgency"]), MAX_BID)
@@ -1182,7 +1193,7 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 				short += _short(world, h, ready_id, qty, bid, purse, float(ready["price"]))
 			purse = _bid(world, h, buy, ready_id, qty, bid, purse, float(ready["price"]))
 		if grain_meals > 0.0:
-			var grain_g := ceili(grain_meals / GRAIN_MEALS_PER_KG) * 1000
+			var grain_g := ceili(grain_meals / grain_meals_per_kg(world, h)) * 1000
 			if urgent:
 				short += _short(world, h, "grain", grain_g, bid, purse)
 			purse = _bid(world, h, buy, "grain", grain_g, bid, purse)
@@ -1212,7 +1223,7 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 		for s in world.stations_of("barn"):
 			grain += s.pile.count("grain", key)
 		grain += h.stores.count("grain", key)
-		var keep := seed_g + ceili(need_meals * FOOD_MARGIN * SURPLUS_MARGIN / GRAIN_MEALS_PER_KG * 1000.0)
+		var keep := seed_g + ceili(need_meals * FOOD_MARGIN * SURPLUS_MARGIN / grain_meals_per_kg(world, h) * 1000.0)
 		if pot_short > 0.0:
 			# Grain for the tools it can't pay for, out of its food grain if need be (not its seed).
 			var lot := world.content.item("grain").bulk_lot

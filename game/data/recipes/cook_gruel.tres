@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_gruel"]
+
+[resource]
+script = ExtResource("1_gruel")
+id = "cook_gruel"
+display_name = "Cook gruel (no pot)"
+description = "Grain cooked on the hearth without a pot: half the meals a kilo that pottage gives (D51)."
+stations = PackedStringArray("hearth")
+needs_lit_station = true
+inputs = Dictionary[String, int]({
+"grain": 2000,
+"water": 1
+})
+outputs = Dictionary[String, int]({
+"pottage": 2
+})
+skill = "cooking"
+work_minutes = 30.0

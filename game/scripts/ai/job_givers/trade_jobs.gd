@@ -451,11 +451,12 @@ class Innkeeper extends JobGiver:
 				break
 		if hearth == null:
 			return {}
-		var batches := mini(ceili((wanted - meals) / 2.0), mini(ctx.home_count("grain") / 1000, ctx.home_count("water")))
-		if batches <= 0 or not ctx.can_cook_pottage():
+		var r := ctx.grain_recipe()  # gruel without a pot (D51)
+		var batches := mini(ceili((wanted - meals) / 2.0), mini(ctx.home_count("grain") / int(r.inputs["grain"]), ctx.home_count("water")))
+		if batches <= 0:
 			return {}
 		return job(ctx.boosted(56.0, "make", "pottage"), "inn:%d:cook" % ctx.household.id, [JobScripts.go(hearth.tile),
-			{"type": "work", "recipe": "cook_pottage", "station": hearth.id, "count": batches}])
+			{"type": "work", "recipe": r.id, "station": hearth.id, "count": batches}])
 
 
 ## The hunter (GDD §23, §30-31). With the lord's licence he hunts the deer while his plan

@@ -16,7 +16,8 @@ extends SimSystem
 ##   {"type": "pay", "deal": id}         pay for a deal at the seller's (see Market.pay)
 ##   {"type": "collect", "deal": id}     carry away a paid deal's goods (see Market.collect)
 ##   {"type": "buy", "shop": household id, "item": id, "qty": n, "max": farthings per unit}
-##                                       buy at a shop's counter (see Shops.buy)
+##                                       buy at a shop's counter (see Shops.buy); "grain": true pays
+##                                       for a tool it can't do without in grain if coin falls short (D51)
 ##   {"type": "meal", "inn": household id}   pay for and eat a meal at the inn (timed like eating)
 ##   {"type": "give", "place": ref, "item": id, "qty": n, "to": owner key}   hand over the
 ##        household's goods or coin, which become the new owner's (a fee)
@@ -148,7 +149,7 @@ func _step(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 			var shop: Household = world.households.get(int(a["shop"]))
 			if shop == null:
 				return _fail(p, "no such shop")
-			var problem := Shops.buy(world, p, shop, str(a["item"]), int(a["qty"]), float(a["max"]))
+			var problem := Shops.buy(world, p, shop, str(a["item"]), int(a["qty"]), float(a["max"]), bool(a.get("grain", false)))
 			if problem != "":
 				return _fail(p, problem)
 			var h: Household = world.households.get(p.household_id)

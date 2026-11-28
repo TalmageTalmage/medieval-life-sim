@@ -12,14 +12,6 @@ Each open question lists its options with the recommended one first. Values mark
   - **b**: a, and a bad name costs alms: the officers refuse alms to anyone Hostile (−40) or worse with the Barony. Harsher on repeat thieves' households.
   - **c**: a, and a report reaches the whole settlement (a stand-in for Phase 2's rumours): everyone in the thief's settlement thinks 15 worse of them.
   - **d**: the robbed learn only what they saw; who did it reaches them with Phase 2's rumours. Milder.
-- **D51. What pots cost now** (asked 2026-11-28, after 14e1). With pots needed, 564 of 576 alive in 60 days with the labour board (pots off: 567), but 545 without it (573). Two failures:
-  - **Farms starve beside a full barn**: a farm whose pot breaks when it has no coin and its credit used can't buy a 3f pot, because its grain doesn't sell (it sits in glut at the 0.72f floor), and it can't cook its grain without one (seed 4: 157 kg of grain in the barn, dead in 4 days).
-  - **The smith's fall takes the pots with it**: the smith sells hardly any tools (no axe, sickle or knife in 38 days on seed 6), only 3f pots; it runs out of coin and fuel, can't fire its pots, starves, and then everyone's pots break one by one.
-  Options:
-  - **a (recommended)**: grain for a pot, and gruel without one: a household short of coin pays for a pot (and the other tools it can't do without, KIT) in grain at its board's price, which the smith takes home and eats or sells; and a household with grain but no pot to be had eats its grain as gruel, at half the meals a kilo, so nobody starves beside a full barn. The smith's own trade is for wants (14e2).
-  - **b**: grain for a pot only (no gruel): a farm can always get a pot while the smith works, but a smith's death still ends pots for everyone.
-  - **c**: a buyer behind the assize: the lord's officers buy any grain offered at the floor into the lord's barns, with the lord's coin, so a farm can always turn grain into coin (and the lord holds a granary for bad years).
-  - **d**: pots off again (as D40) and go on to wants; switch them on after.
 
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).
@@ -71,6 +63,7 @@ Each open question lists its options with the recommended one first. Values mark
 - **D48. Winter fuel: the last quarter** (2026-11-27): a, go on to 14e (pots, wants and theft, one at a time) and check winter fuel again at the end of the balance pass (14f). Step 14d ends here, with winter fuel in for 74–76% of household-winters.
 - **D49. The hamlet baker** (2026-11-27): a, no rent for the hamlet baker: its cottage by the lord's bakehouse goes with its oven and mill lease (16f a year less). Its people were already offered on the labour board on days it has little to do or is short of coin (on seed 15, 29 days of 40; hired on 5): the hamlet has little hired work.
 - **D50. 14e: what to switch on first** (2026-11-28): a, pots now (needed by default: `WorldState.pots_needed`; the console's `pots off`, `--no-pots` for the sim and the survey), then wants (§C3's savings target and tool rules in place of the comforts, D30), then theft last; a survey and a check-in after each. Step 14e.
+- **D51. What pots cost now** (2026-11-28): a, grain for a pot, and gruel without one: a household short of coin pays for a tool it can't do without (a pot, a sickle, a flail, an axe) in grain at the shop's board price, its grain in the lord's barn there becoming the shop's where it lies (or carried from home, as much as one person can); and a household with no pot cooks its grain as gruel, at half the meals a kilo. The smith's own trade is for wants (14e2). Step 14e1.
 - **Phase 1 balance pass** (before 2026-11-18): one clearing price at dawn; households never sell below cost; the forest regrows; hearths are banked at night; 5 bundles of firewood a log; comforts split 40/40/20; non-farm households eat about half bread.
 - **Tried and reverted in 6b**: the carter not trading bread (it starved the town of bread); a 3x spoilage cut, and selling stale goods below cost (no less waste, no better survival).
 - **Earlier, wider decisions**: see "Decisions so far" in PLAN.md.

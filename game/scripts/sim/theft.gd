@@ -65,15 +65,16 @@ static func meals_at_hand(world: WorldState, h: Household) -> float:
 	for item_id in coming:
 		if HouseholdPlanner.READY_FOOD.has(item_id) or (cook and item_id == "grain"):
 			meals += world.content.item(str(item_id)).meals_in(int(coming[item_id])) if item_id != "grain" \
-				else int(coming[item_id]) / 1000.0 * HouseholdPlanner.GRAIN_MEALS_PER_KG
+				else int(coming[item_id]) / 1000.0 * HouseholdPlanner.grain_meals_per_kg(world, h)
 	return meals
 
 
-## Whether the household can cook: it has a pot (D39), and its hearth is lit or it has fuel for it at home.
+## Whether the household can cook its grain: its hearth is lit or it has fuel for it at home
+## (without a pot, as gruel: D51).
 static func can_cook(world: WorldState, h: Household) -> bool:
 	var hearth := JobScripts.household_station(world, h.id, "hearth")
-	if hearth == null or (world.pots_needed and h.stores.count("pot", h.owner_key()) <= 0):
-		return false  # no hearth, or no pot to cook pottage in while one is needed (D39, D40)
+	if hearth == null:
+		return false
 	if hearth.fuel_hours > 0.0:
 		return true
 	var fuel := world.content.workstation(hearth.def_id).fuel_item

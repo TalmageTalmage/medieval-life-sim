@@ -120,12 +120,30 @@ class Shopping extends JobGiver:
 			if where != ctx.household.settlement and ctx.hour >= LAST_FAR_START:
 				continue
 			var budget := mini(ceili(int(entry["qty"]) * float(entry["max"])), ctx.home_count("coin"))
-			if budget <= 0:
+			# A tool it can't do without (D51): paid in grain if its coin falls short, from its grain in
+			# the lord's barn where the shop is, or carried from home.
+			var by_grain := false
+			var fetch: Array = []
+			if bool(entry.get("kit", false)):
+				var price := Shops.unit_price(ctx.world, shop, ctx.pawn, item_id)
+				if ctx.home_count("coin") < maxi(roundi(price), 1):
+					var need := ceili((price - ctx.home_count("coin")) / maxf(ctx.world.price_of("grain", where), 0.0001))
+					var barn := HouseholdPlanner.settlement_barn(ctx.world, where)
+					var carry := maxi(need - (barn.pile.count("grain", key) if barn != null else 0), 0)
+					if carry > 0:
+						if ctx.home_count("grain") < carry or carry / 1000.0 > ctx.room_kg() - 2.0:
+							continue
+						fetch.append(JobScripts.take(home, "grain", carry, key))
+					by_grain = true
+			if budget <= 0 and not by_grain:
 				continue
-			var actions: Array = [JobScripts.go(ctx.household.home_tile), JobScripts.take(home, "coin", budget, key),
-				JobScripts.go(Shops.counter_tile(ctx.world, shop, where)),
-				{"type": "buy", "shop": shop.id, "item": item_id, "qty": entry["qty"], "max": entry["max"]},
-				JobScripts.go(ctx.household.home_tile), JobScripts.stash(home)]
+			var actions: Array = [JobScripts.go(ctx.household.home_tile)]
+			if budget > 0:
+				actions.append(JobScripts.take(home, "coin", budget, key))
+			actions.append_array(fetch)
+			actions.append_array([JobScripts.go(Shops.counter_tile(ctx.world, shop, where)),
+				{"type": "buy", "shop": shop.id, "item": item_id, "qty": entry["qty"], "max": entry["max"], "grain": by_grain},
+				JobScripts.go(ctx.household.home_tile), JobScripts.stash(home)])
 			if ctx.db.item(item_id).slot != ItemDef.Slot.NONE:
 				var put_away := JobScripts.drop(home, item_id, int(entry["qty"]))
 				put_away["owner"] = key

@@ -123,6 +123,12 @@ func can_cook_pottage() -> bool:
 	return not world.pots_needed or has_pot()
 
 
+## How the household cooks its grain: as pottage in a pot, or as gruel without one, at half the
+## meals a kilo (D51). Returns the recipe.
+func grain_recipe() -> RecipeDef:
+	return db.recipe("cook_pottage" if can_cook_pottage() else "cook_gruel")
+
+
 func ready_meals() -> float:
 	var total := 0.0
 	for item_id in FOOD_PREFERENCE:
