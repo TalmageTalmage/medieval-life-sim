@@ -12,6 +12,14 @@ Each open question lists its options with the recommended one first. Values mark
   - **b**: a, and a bad name costs alms: the officers refuse alms to anyone Hostile (−40) or worse with the Barony. Harsher on repeat thieves' households.
   - **c**: a, and a report reaches the whole settlement (a stand-in for Phase 2's rumours): everyone in the thief's settlement thinks 15 worse of them.
   - **d**: the robbed learn only what they saw; who did it reaches them with Phase 2's rumours. Milder.
+- **D51. What pots cost now** (asked 2026-11-28, after 14e1). With pots needed, 564 of 576 alive in 60 days with the labour board (pots off: 567), but 545 without it (573). Two failures:
+  - **Farms starve beside a full barn**: a farm whose pot breaks when it has no coin and its credit used can't buy a 3f pot, because its grain doesn't sell (it sits in glut at the 0.72f floor), and it can't cook its grain without one (seed 4: 157 kg of grain in the barn, dead in 4 days).
+  - **The smith's fall takes the pots with it**: the smith sells hardly any tools (no axe, sickle or knife in 38 days on seed 6), only 3f pots; it runs out of coin and fuel, can't fire its pots, starves, and then everyone's pots break one by one.
+  Options:
+  - **a (recommended)**: grain for a pot, and gruel without one: a household short of coin pays for a pot (and the other tools it can't do without, KIT) in grain at its board's price, which the smith takes home and eats or sells; and a household with grain but no pot to be had eats its grain as gruel, at half the meals a kilo, so nobody starves beside a full barn. The smith's own trade is for wants (14e2).
+  - **b**: grain for a pot only (no gruel): a farm can always get a pot while the smith works, but a smith's death still ends pots for everyone.
+  - **c**: a buyer behind the assize: the lord's officers buy any grain offered at the floor into the lord's barns, with the lord's coin, so a farm can always turn grain into coin (and the lord holds a granary for bad years).
+  - **d**: pots off again (as D40) and go on to wants; switch them on after.
 
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).
