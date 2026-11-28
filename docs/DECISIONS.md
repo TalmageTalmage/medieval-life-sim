@@ -12,6 +12,11 @@ Each open question lists its options with the recommended one first. Values mark
   - **b**: a, and a bad name costs alms: the officers refuse alms to anyone Hostile (−40) or worse with the Barony. Harsher on repeat thieves' households.
   - **c**: a, and a report reaches the whole settlement (a stand-in for Phase 2's rumours): everyone in the thief's settlement thinks 15 worse of them.
   - **d**: the robbed learn only what they saw; who did it reaches them with Phase 2's rumours. Milder.
+- **D52. A farm without its flail at harvest** (asked 2026-11-28, after D51). With D51, 561 of 576 alive with the labour board (15 seeds of 16 with all 36) and 570 without. Seed 15's famine: the Bond farm had no flail at its second harvest, no coin, its credit used (8d), and only 1–3 kg of grain, since its harvest (150 sheaves) lay unthreshed for want of the flail; a flail is about 15f at the counter, 21 kg of grain. It couldn't pay, the sheaves rotted, it had no seed for year 3, the town's grain reached its cap and four of the town's households starved. Options:
+  - **a (recommended)**: threshing by hand: without a flail a farm (or its hands) beats out its sheaves with sticks, four times as slow (20 minutes a sheaf), so a harvest is never lost for want of one; it still buys a flail first.
+  - **b**: a flail for sheaves: a farm short of coin and grain pays for a flail in sheaves at their grain's worth, which the woodward takes home and threshes when he next has a flail to spare.
+  - **c**: credit for a tool it can't do without isn't capped at 8d: a neighbour lends for a pot, a flail or a sickle beyond the usual limit.
+  - **d**: leave it: it took a fire or a worn flail, a broke farm and a harvest at once; go on to 14e2, wants.
 
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).

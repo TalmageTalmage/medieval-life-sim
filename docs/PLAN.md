@@ -280,4 +280,4 @@ game/tests/            GUT tests + headless_sim.gd
 No early cut: the first release comes after all phases (1–9) are done. Each phase ends with a playable internal build that passes its checks.
 
 ## Next action
-Step 14e: pots are needed again (14e1, D50); next D51 (see docs/DECISIONS.md, docs/STATUS.md and docs/economy-budget.md), then wants, then theft. Step 13 (NPC routines) follows the balance pass (D41).
+Step 14e: pots are needed again (14e1, D50), with grain for a pot and gruel without one (D51); next D52 (see docs/DECISIONS.md, docs/STATUS.md and docs/economy-budget.md), then wants, then theft. Step 13 (NPC routines) follows the balance pass (D41).
