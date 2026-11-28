@@ -120,20 +120,25 @@ class Shopping extends JobGiver:
 			if where != ctx.household.settlement and ctx.hour >= LAST_FAR_START:
 				continue
 			var budget := mini(ceili(int(entry["qty"]) * float(entry["max"])), ctx.home_count("coin"))
-			# A tool it can't do without (D51): paid in grain if its coin falls short, from its grain in
-			# the lord's barn where the shop is, or carried from home.
+			# A tool it can't do without (D51): paid in grain if its coin falls short, carried to the
+			# counter from home or from its grain in the lord's barn (as much as one person can carry).
 			var by_grain := false
 			var fetch: Array = []
 			if bool(entry.get("kit", false)):
 				var price := Shops.unit_price(ctx.world, shop, ctx.pawn, item_id)
 				if ctx.home_count("coin") < maxi(roundi(price), 1):
-					var need := ceili((price - ctx.home_count("coin")) / maxf(ctx.world.price_of("grain", where), 0.0001))
-					var barn := HouseholdPlanner.settlement_barn(ctx.world, where)
-					var carry := maxi(need - (barn.pile.count("grain", key) if barn != null else 0), 0)
-					if carry > 0:
-						if ctx.home_count("grain") < carry or carry / 1000.0 > ctx.room_kg() - 2.0:
-							continue
-						fetch.append(JobScripts.take(home, "grain", carry, key))
+					var short_f := maxi(roundi(price), 1) - ctx.home_count("coin")  # as the counter reckons it
+					var need := ceili(short_f / maxf(ctx.world.price_of("grain", where), 0.0001))
+					if need / 1000.0 > ctx.room_kg() - 2.0:
+						continue  # more than one can carry (an axe, a sickle)
+					var barn := ctx.barn()
+					if ctx.home_count("grain") >= need:
+						fetch.append(JobScripts.take(home, "grain", need, key))
+					elif barn != null and barn.pile.count("grain", key) >= need:
+						fetch.append(JobScripts.go(barn.tile))
+						fetch.append(JobScripts.take("station:%d" % barn.id, "grain", need, key))
+					else:
+						continue
 					by_grain = true
 			if budget <= 0 and not by_grain:
 				continue

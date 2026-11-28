@@ -249,31 +249,16 @@ static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: 
 	return ""
 
 
-## Grain a buyer can pay with at a counter in a settlement (D51): what they carry and their
-## household's grain in the lord's barn there.
-static func grain_to_pay(world: WorldState, p: Pawn, settlement: String) -> int:
-	var buyer := p.owner_key()
-	var n := p.inventory.count("grain", buyer)
-	var barn := HouseholdPlanner.settlement_barn(world, settlement)
-	if barn != null:
-		n += barn.pile.count("grain", buyer)
-	return n
+## Grain a buyer can pay with at a counter (D51): what they carry. (Grain in the lord's barn
+## won't do: only the farms and his officers may use the barns, so the shop couldn't fetch it.)
+static func grain_to_pay(_world: WorldState, p: Pawn, _settlement: String) -> int:
+	return p.inventory.count("grain", p.owner_key())
 
 
-## Pays a shop in grain (D51): what the buyer carries goes into the shop's stock; the rest is the
-## buyer's household's grain in the lord's barn there, which becomes the shop's where it lies (it
-## fetches it as it fetches its own). Not a ledger event: only the owner changes.
-static func _pay_in_grain(world: WorldState, p: Pawn, h: Household, to: Inventory, settlement: String, grams: int) -> void:
-	var buyer := p.owner_key()
-	var carried := mini(grams, p.inventory.count("grain", buyer))
-	if carried > 0:
-		_hand_over(world, p.inventory, to, "grain", carried, buyer, h.owner_key())
-	var left := grams - carried
-	var barn := HouseholdPlanner.settlement_barn(world, settlement)
-	if left > 0 and barn != null:
-		for s in barn.pile.take("grain", left, world.ids, buyer):
-			s.owner = h.owner_key()
-			barn.pile.add(s)
+## Pays a shop in grain (D51): what the buyer carries goes into the shop's stock. Not a ledger
+## event: only the owner changes.
+static func _pay_in_grain(world: WorldState, p: Pawn, h: Household, to: Inventory, _settlement: String, grams: int) -> void:
+	_hand_over(world, p.inventory, to, "grain", mini(grams, p.inventory.count("grain", p.owner_key())), p.owner_key(), h.owner_key())
 
 
 # --- The inn ----------------------------------------------------------------------------

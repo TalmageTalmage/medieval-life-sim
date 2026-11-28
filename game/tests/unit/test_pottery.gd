@@ -216,8 +216,8 @@ func test_a_broke_farm_borrows_and_sells_grain_for_a_pot() -> void:
 
 
 
-## A broke farm pays for a pot in grain (D51): its grain in the lord's barn by the smith becomes
-## the smith's where it lies, at the town board's price.
+## A broke farm pays for a pot in grain (D51): carried from its grain in the lord's barn to the
+## smith's counter, at the town board's price.
 func test_a_broke_farm_pays_for_a_pot_in_grain() -> void:
 	_village()
 	var farm: Household = h["t_farm_a"]
@@ -236,17 +236,17 @@ func test_a_broke_farm_pays_for_a_pot_in_grain() -> void:
 			entry = e
 	assert_true(bool(entry.get("kit", false)), "a pot it can't do without")
 	var barn := HouseholdPlanner.settlement_barn(w, "hale_market")
-	var in_barn := barn.pile.count("grain", key)
-	var smith_grain := barn.pile.count("grain", smith.owner_key())
+	var in_barn := barn.pile.count("grain", key) + farm.stores.count("grain", key)
+	var smith_grain := smith.stores.count("grain", smith.owner_key())
 	var robert: Pawn = people["t_farm_a"][0]
 	w.clock.tick = w.clock.day_index() * SimClock.TICKS_PER_DAY + 9 * SimClock.TICKS_PER_HOUR
 	var offer := MarketJobs.Shopping.new().offer(_ctx(robert))
 	assert_false(offer.is_empty(), "off to the smith with no coin")
 	assert_eq(_run(robert, offer["actions"]), "")
 	assert_eq(_pots(farm).size(), 1, "a pot home")
-	var paid := in_barn - barn.pile.count("grain", key)
+	var paid := in_barn - barn.pile.count("grain", key) - farm.stores.count("grain", key)
 	check(paid > 0 and paid <= 8 * KG, "paid in grain: %d g" % paid)
-	assert_eq(barn.pile.count("grain", smith.owner_key()), smith_grain + paid, "the smith's now, in the barn")
+	assert_eq(smith.stores.count("grain", smith.owner_key()), smith_grain + paid, "the smith's now, in its stores")
 	check(paid * w.price_of("grain", "hale_market") >= Shops.unit_price(w, smith, robert, "pot") - 1.0, "worth the pot")
 	assert_eq(w.ledger_problems.size(), 0)
 
