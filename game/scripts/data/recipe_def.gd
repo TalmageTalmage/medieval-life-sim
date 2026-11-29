@@ -8,9 +8,9 @@ extends Resource
 ## unit (grams for goods sold by weight, pieces otherwise).
 
 ## Map sites a recipe can be done at instead of a workstation.
-const SITES := ["", "tree", "deadwood", "field", "ripe_wheat", "stream"]
+const SITES := ["", "tree", "deadwood", "field", "ripe_crop", "stream"]
 ## Effects on the world beyond consuming inputs and making outputs.
-const EFFECTS := ["", "fell_tree", "remove_deadwood", "sow_wheat", "harvest_wheat", "repair_tool"]
+const EFFECTS := ["", "fell_tree", "remove_deadwood", "sow", "harvest", "repair_tool"]
 ## Rights the worker must hold (GDD §9.5, §25).
 const RIGHTS := ["", "cutting_licence", "hunting_licence", "deadwood_gathering"]
 
@@ -20,6 +20,8 @@ const RIGHTS := ["", "cutting_licence", "hunting_licence", "deadwood_gathering"]
 @export_group("Where")
 @export var stations: PackedStringArray = PackedStringArray()
 @export var site: String = ""
+## The crop sown (site "field", effect "sow") or harvested (site "ripe_crop", effect "harvest").
+@export var plant: String = ""
 ## The station must be lit (a burning hearth).
 @export var needs_lit_station: bool = false
 @export var required_right: String = ""

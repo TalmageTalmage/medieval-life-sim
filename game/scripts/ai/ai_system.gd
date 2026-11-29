@@ -23,15 +23,20 @@ const FireJobs := preload("res://scripts/ai/job_givers/fire_jobs.gd")
 
 var givers: Array[JobGiver] = [
 	FireJobs.Escape.new(), FireJobs.Fight.new(), FireJobs.KeepAway.new(), FireJobs.ReturnBucket.new(),
-	NeedsJobs.Sleep.new(), NeedsJobs.Eat.new(),
+	NeedsJobs.Sleep.new(), NeedsJobs.Eat.new(), NeedsJobs.Steal.new(),
 	HouseholdJobs.Fuel.new(), HouseholdJobs.Cook.new(), HouseholdJobs.BarnGrain.new(), HouseholdJobs.Water.new(),
+	HouseholdJobs.ReturnGoods.new(),
 	MarketJobs.Trip.new(), MarketJobs.Collect.new(), MarketJobs.Shopping.new(), MarketJobs.Dues.new(),
-	MarketJobs.Remit.new(), MarketJobs.Repair.new(), MarketJobs.Carter.new(), MarketJobs.Stall.new(), MarketJobs.Alms.new(),
+	MarketJobs.Remit.new(), MarketJobs.Repair.new(), MarketJobs.Carter.new(), MarketJobs.Stall.new(), MarketJobs.Borrow.new(),
+	MarketJobs.Alms.new(), MarketJobs.Repay.new(), MarketJobs.Wages.new(), MarketJobs.HiredWork.new(),
 	HouseholdJobs.Dress.new(),
 	TradeJobs.Farmer.new(), TradeJobs.Woodward.new(), TradeJobs.Baker.new(), TradeJobs.Smith.new(),
-	TradeJobs.Innkeeper.new(), TradeJobs.Hunter.new(),
-	HouseholdJobs.Deadwood.new(), HouseholdJobs.Torches.new(), HouseholdJobs.Rest.new(),
+	TradeJobs.Innkeeper.new(), TradeJobs.Hunter.new(), TradeJobs.Leatherworker.new(), TradeJobs.Weaver.new(), TradeJobs.Potter.new(),
+	HouseholdJobs.Deadwood.new(), HouseholdJobs.Torches.new(), HouseholdJobs.PutAway.new(), HouseholdJobs.Rest.new(),
 ]
+
+## Someone hired for the day (Labour) doesn't work their own trade until it's over.
+const TRADE_KINDS := ["farmer", "woodward", "baker", "smith", "inn", "hunter", "leatherwork", "weaving", "pottery"]
 
 ## Dev statistics (not part of the world's state): jobs taken by kind, and
 ## failures by kind and reason.
@@ -60,7 +65,7 @@ func run(world: WorldState, tick: int) -> void:
 			if int(p.ai_cooldowns.get("interrupt", 0)) > tick:
 				continue
 			best = choose(world, p, tick, claims, sites)
-			if best.is_empty() or not (best["kind"] in ["eat", "sleep", "escape", "keep_away", "fight"]) \
+			if best.is_empty() or not (best["kind"] in ["eat", "steal", "sleep", "escape", "keep_away", "fight"]) \
 					or best["kind"] == p.job_kind:
 				p.ai_cooldowns["interrupt"] = tick + INTERRUPT_RECHECK_TICKS
 				continue  # nothing better to drop everything for (or the same again: carry on)
@@ -78,8 +83,10 @@ func run(world: WorldState, tick: int) -> void:
 		p.job_sites = []
 		if best.is_empty():
 			continue
-		# Getting away from a fire or fighting one doesn't wait for a torch (the fire gives light).
-		p.actions = best["actions"] if best["kind"] in FIRE_KINDS else with_torch(world, p, best["actions"], tick)
+		# Getting away from a fire or fighting one doesn't wait for a torch (the fire gives light);
+		# a thief keeps to the dark.
+		p.actions = best["actions"] if best["kind"] in FIRE_KINDS or best["kind"] == "steal" \
+			else with_torch(world, p, best["actions"], tick)
 		p.job = best["tag"]
 		p.job_kind = best["kind"]
 		job_counts[p.job_kind] = int(job_counts.get(p.job_kind, 0)) + 1
@@ -114,11 +121,14 @@ func offers(world: WorldState, p: Pawn, tick: int) -> Array[Dictionary]:
 	var taken := claims_and_sites(world)
 	var ctx := AIContext.new(world, p, tick, taken[0], taken[1])
 	var out: Array[Dictionary] = []
+	var hired := Labour.at_work(world, p)
 	for giver in givers:
 		var kind := giver.kind()
 		var entry := {"kind": kind, "score": -1.0, "tag": "", "first": "", "why": ""}
 		var cooldown := int(p.ai_cooldowns.get(kind, 0))
-		if cooldown > tick:
+		if hired and TRADE_KINDS.has(kind):
+			entry["why"] = "hired out today"
+		elif cooldown > tick:
 			entry["why"] = "cooling down for %d min" % ceili((cooldown - tick) * SimClock.GAME_SECONDS_PER_TICK / 60.0)
 		else:
 			var offer := giver.offer(ctx)
@@ -146,9 +156,10 @@ func offers(world: WorldState, p: Pawn, tick: int) -> Array[Dictionary]:
 func choose(world: WorldState, p: Pawn, tick: int, claims: Dictionary, sites: Dictionary) -> Dictionary:
 	var ctx := AIContext.new(world, p, tick, claims, sites)
 	var best := {}
+	var hired := Labour.at_work(world, p)
 	for giver in givers:
 		var kind := giver.kind()
-		if int(p.ai_cooldowns.get(kind, 0)) > tick:
+		if int(p.ai_cooldowns.get(kind, 0)) > tick or (hired and TRADE_KINDS.has(kind)):
 			continue
 		var offer := giver.offer(ctx)
 		if offer.is_empty():
@@ -206,6 +217,6 @@ static func _should_interrupt(world: WorldState, p: Pawn) -> bool:
 	if not world.alarms.is_empty() and p.job_kind != "fight" and p.job_kind != "escape" \
 			and FireSystem.fights(world, p) and not FireSystem.alarm_near(world, p.tile).is_empty():
 		return true
-	if p.job_kind == "eat" or p.job_kind == "sleep" or p.asleep:
+	if p.job_kind == "eat" or p.job_kind == "steal" or p.job_kind == "sleep" or p.asleep:
 		return false
-	return p.hunger < 15.0 or p.rest < 8.0
+	return p.hunger < 15.0 or p.hunger <= p.theft_threshold or p.rest < 8.0

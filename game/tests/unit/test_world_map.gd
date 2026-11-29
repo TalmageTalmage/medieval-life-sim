@@ -79,8 +79,8 @@ func test_phase1_map_matches_the_design() -> void:
 	assert_eq(map.width_tiles(), 576)
 	assert_eq(map.height_tiles(), 192)
 	var counts := _count_terrain(map)
-	# GDD §22: hamlet field 300 tiles, town field 600 tiles.
-	assert_eq(int(counts.get(Terrain.FIELD, 0)), 900)
+	# GDD §22: hamlet field 300 tiles, town field 600 tiles, and the four farms' flax plots of 25 (D38).
+	assert_eq(int(counts.get(Terrain.FIELD, 0)), 900 + 4 * 25)
 	assert_eq(plan.hamlet_field.get_area(), 300)
 	assert_eq(plan.town_field.get_area(), 600)
 	# The stream runs the full height along the west edge, and the hamlet sits just east of it.

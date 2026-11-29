@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_rtfx0"]
+
+[resource]
+script = ExtResource("1_rtfx0")
+id = "retted_flax"
+display_name = "Retted flax"
+description = "Flax straw soaked in the stream until the fibre loosens, to be beaten."
+category = 0
+measure = 1
+base_value_f = 0.4
+mood_tags = PackedStringArray()

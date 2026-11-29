@@ -3,7 +3,7 @@ extends TestCase
 ## the design doc (GDD §28-31), and "everything comes from somewhere".
 
 ## Items with no use yet in Phase 1, on purpose (GDD §28).
-const NO_USE_YET := ["bone", "hide", "linen_strips"]
+const NO_USE_YET := ["bone", "linen_strips"]  # hides are tanned since 12a
 
 
 func _db() -> ContentDB:
@@ -16,10 +16,10 @@ func test_content_loads_and_validates() -> void:
 	var problems := db.validate()
 	assert_eq(problems.size(), 0, str(problems))
 	assert_eq(db.skills.size(), 19)
-	assert_eq(db.items.size(), 38)
-	assert_eq(db.recipes.size(), 26)
-	assert_eq(db.workstations.size(), 17)
-	assert_eq(db.plants.size(), 2)
+	assert_eq(db.items.size(), 50)
+	assert_eq(db.recipes.size(), 44)
+	assert_eq(db.workstations.size(), 25)
+	assert_eq(db.plants.size(), 3)
 	assert_eq(db.animals.size(), 2)
 	assert_eq(db.traits.size(), 9)
 	assert_eq(db.buildings.size(), 8)
@@ -59,7 +59,7 @@ func test_items_match_the_design() -> void:
 func test_recipes_match_the_design() -> void:
 	var db := _db()
 	var thresh := db.recipe("thresh")
-	assert_eq(thresh.outputs, {"grain": 1000, "straw": 1})
+	assert_eq(thresh.outputs, {"grain": 1150, "straw": 1}, "1.15 kg a sheaf (D43)")
 	assert_eq(thresh.tool, "flail")
 	var mill := db.recipe("mill_flour")
 	assert_eq(mill.inputs["grain"], 1000)
@@ -73,13 +73,13 @@ func test_recipes_match_the_design() -> void:
 	assert_eq(db.workstation("hearth").fuel_item, "firewood")
 
 
-func test_wheat_yields_four_to_one() -> void:
+func test_wheat_yields_about_four_and_a_half_to_one() -> void:
 	var db := _db()
 	var wheat := db.plant("wheat")
 	var sheaves_per_tile: int = db.recipe(wheat.harvest_recipe).outputs["wheat_sheaf"]
 	var grain_per_sheaf: int = db.recipe("thresh").outputs["grain"]
 	var grain_per_tile := sheaves_per_tile * grain_per_sheaf
-	assert_eq(grain_per_tile / wheat.seed_per_tile, 4)
+	assert_near(float(grain_per_tile) / wheat.seed_per_tile, 4.6, 0.001, "15% over 4:1, a margin for a normal year (D43)")
 	assert_eq(db.recipe("sow_wheat").inputs["grain"], wheat.seed_per_tile)
 
 

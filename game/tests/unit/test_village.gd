@@ -99,12 +99,18 @@ func test_fields_trees_and_rights() -> void:
 	var built := _village()
 	var w: WorldState = built[0]
 	var h: Dictionary = built[1]
-	assert_eq(w.fields.size(), 900)
+	assert_eq(w.fields.size(), 900 + 4 * 25, "the wheat and each farm's flax plot (D38)")
 	var strips := {}
 	for tile in w.fields:
-		strips[w.fields[tile]] = int(strips.get(w.fields[tile], 0)) + 1
+		if not w.field_plants.has(tile):
+			strips[w.fields[tile]] = int(strips.get(w.fields[tile], 0)) + 1
 	assert_eq(strips[(h["h_farmer"] as Household).owner_key()], 300)
 	assert_eq(strips[(h["t_farm_a"] as Household).owner_key()], 200)
+	for key in ["h_farmer", "t_farm_a", "t_farm_b", "t_farm_c"]:
+		var farm: Household = h[key]
+		assert_eq(farm.field_tiles.size(), 300 if key == "h_farmer" else 200, "its wheat strip")
+		assert_eq(farm.flax_tiles.size(), 25, "and its flax plot")
+		assert_true(JobScripts.household_station(w, farm.id, "retting_pit") != null, "a retting pit by the stream")
 	assert_eq(w.trees.size(), 350, "250 about the woodward's yard and the town's stand of 100")
 	var town_x := w.plan.town_square.get_center().x
 	var stand := Vector2(town_x, w.plan.forest_edge_y[town_x] - 12)
@@ -204,7 +210,7 @@ func test_day_one_is_early_spring_with_last_years_stores() -> void:
 	assert_eq(w.clock.hour(), 6)
 	# The fields are ploughed but not sown.
 	assert_eq(w.crops.size(), 0)
-	assert_eq(w.fields.size(), 300 + 600)
+	assert_eq(w.fields.size(), 300 + 600 + 4 * 25)
 	for tile in w.fields:
 		assert_eq(w.map.get_terrain(tile), Terrain.FIELD)
 	# Last year's grain and smoked venison have aged through the winter; nothing has spoiled.

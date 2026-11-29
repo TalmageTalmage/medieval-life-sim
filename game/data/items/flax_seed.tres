@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_fxsd0"]
+
+[resource]
+script = ExtResource("1_fxsd0")
+id = "flax_seed"
+display_name = "Flax seed"
+description = "Linseed, kept to sow next spring's flax."
+category = 0
+measure = 1
+base_value_f = 1.0
+mood_tags = PackedStringArray()

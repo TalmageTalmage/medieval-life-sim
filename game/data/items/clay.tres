@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_clay0"]
+
+[resource]
+script = ExtResource("1_clay0")
+id = "clay"
+display_name = "Clay"
+description = "Dug from the pit on the town's pasture, for pots."
+category = 0
+measure = 1
+base_value_f = 0.1
+mood_tags = PackedStringArray()

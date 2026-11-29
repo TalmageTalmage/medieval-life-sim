@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_rtfx1"]
+
+[resource]
+script = ExtResource("1_rtfx1")
+id = "ret_flax"
+display_name = "Ret flax"
+stations = PackedStringArray("retting_pit")
+inputs = Dictionary[String, int]({
+"flax_straw": 1000
+})
+outputs = Dictionary[String, int]({
+"retted_flax": 1000
+})
+skill = "farming"
+work_minutes = 2.0
+wait_hours = 144.0

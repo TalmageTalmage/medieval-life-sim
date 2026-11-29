@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_drpt0"]
+
+[resource]
+script = ExtResource("1_drpt0")
+id = "dry_pot"
+display_name = "Dried pot"
+description = "Dried, ready for the kiln."
+category = 0
+piece_mass_kg = 1.5
+base_value_f = 1.0
+mood_tags = PackedStringArray()

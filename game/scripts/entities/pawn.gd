@@ -41,6 +41,9 @@ var health: float = 100.0
 var asleep: bool = false
 var alive: bool = true
 var death_cause: String = ""
+## The NPC food theft rule (GDD §17): at or below this Hunger a person with no food and no way
+## to buy any steals it (Theft). 15 for everyone in Phase 1; a per-person value comes later.
+var theft_threshold: float = Theft.THRESHOLD
 
 var tile := Vector2i.ZERO
 ## Other pawn id -> "spouse", "parent", "child", "sibling".
@@ -291,7 +294,7 @@ func get_state() -> Dictionary:
 		"id": id, "given_name": given_name, "family_name": family_name, "sex": sex, "birth_day": birth_day,
 		"household": household_id, "faction": faction_id, "rank": rank, "status": status,
 		"attributes": attributes, "skills": skills, "traits": traits,
-		"hunger": hunger, "rest": rest, "health": health, "asleep": asleep, "alive": alive, "death_cause": death_cause,
+		"hunger": hunger, "theft_threshold": theft_threshold, "rest": rest, "health": health, "asleep": asleep, "alive": alive, "death_cause": death_cause,
 		"tile": tile, "family": family, "opinion_deltas": opinion_deltas, "trade_gains": trade_gains,
 		"faction_rep": faction_rep, "inventory": inventory.get_state(), "equipment": equipment, "torch_until": torch_until,
 		"actions": actions, "move_next": move_next, "move_progress": move_progress, "last_failure": last_failure,
@@ -316,6 +319,7 @@ static func from_state(s: Dictionary) -> Pawn:
 	p.skills = s["skills"]
 	p.traits = PackedStringArray(s["traits"])
 	p.hunger = float(s["hunger"])
+	p.theft_threshold = float(s.get("theft_threshold", Theft.THRESHOLD))  # not in saves before 9a
 	p.rest = float(s["rest"])
 	p.health = float(s["health"])
 	p.asleep = bool(s["asleep"])

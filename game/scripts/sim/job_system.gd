@@ -16,7 +16,8 @@ extends SimSystem
 ##   {"type": "pay", "deal": id}         pay for a deal at the seller's (see Market.pay)
 ##   {"type": "collect", "deal": id}     carry away a paid deal's goods (see Market.collect)
 ##   {"type": "buy", "shop": household id, "item": id, "qty": n, "max": farthings per unit}
-##                                       buy at a shop's counter (see Shops.buy)
+##                                       buy at a shop's counter (see Shops.buy); "grain": true pays
+##                                       for a tool it can't do without in grain if coin falls short (D51)
 ##   {"type": "meal", "inn": household id}   pay for and eat a meal at the inn (timed like eating)
 ##   {"type": "give", "place": ref, "item": id, "qty": n, "to": owner key}   hand over the
 ##        household's goods or coin, which become the new owner's (a fee)
@@ -37,6 +38,14 @@ extends SimSystem
 ##   {"type": "douse_torch"}            put out the torch in hand (what's left of it is lost)
 ##   {"type": "alms", "barn": station id, "qty": g}   at the lord's officer's: the household is given
 ##        that much of the lord's grain in the barn (see Obligations.give_alms)
+##   {"type": "steal", "place": ref, "items": {item: qty}}   take someone else's food there, which
+##        becomes the household's (the NPC food theft rule, see Theft); fails "watched" if the thief
+##        thinks someone sees them and isn't desperate
+##   {"type": "repay", "loan": id, "qty": n}   at the lender's home: hand over up to n of the
+##        household's coin carried toward a loan (see Credit.repay)
+##   {"type": "wage", "hire": id}       at the employer's home after a hired day: be paid (Labour.pay)
+## Any action may carry "for": an employer's owner key and "hire": id (Labour): work done for an
+## employer is the employer's, and a barn drop's lord's share is taken from the employer's grain.
 ##   {"type": "set_alight", "tile": Vector2i}   set a tile next to you alight with the lit torch in hand
 ##   {"type": "throw_water", "tile": Vector2i}  throw the bucket of water you carry on a burning tile
 ##        within 2 tiles (see FireSystem.throw_water)
@@ -140,7 +149,7 @@ func _step(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 			var shop: Household = world.households.get(int(a["shop"]))
 			if shop == null:
 				return _fail(p, "no such shop")
-			var problem := Shops.buy(world, p, shop, str(a["item"]), int(a["qty"]), float(a["max"]))
+			var problem := Shops.buy(world, p, shop, str(a["item"]), int(a["qty"]), float(a["max"]), bool(a.get("grain", false)))
 			if problem != "":
 				return _fail(p, problem)
 			var h: Household = world.households.get(p.household_id)
@@ -222,6 +231,15 @@ func _step(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 		"alms":
 			var problem := Obligations.give_alms(world, p, int(a["barn"]), int(a["qty"]))
 			return DONE if problem == "" else _fail(p, problem)
+		"steal":
+			var stolen := Theft.steal(world, p, str(a["place"]), a["items"])
+			return DONE if stolen == "" else _fail(p, stolen)
+		"repay":
+			var repaid := Credit.repay(world, p, int(a["loan"]), int(a["qty"]))
+			return DONE if repaid == "" else _fail(p, repaid)
+		"wage":
+			var paid := Labour.pay(world, p, int(a["hire"]))
+			return DONE if paid == "" else _fail(p, paid)
 		"throw_water":
 			if not a.has("end_tick"):
 				_hold(p, a, tick, THROW_TICKS)
@@ -390,7 +408,7 @@ static func check_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef) 
 			return problem
 	elif not r.stations.is_empty():
 		return "%s needs a station" % r.display_name
-	if r.tool != "" and _tool(p, r.tool) == null:
+	if r.tool != "" and _work_tool(world, p, r.tool) == null and tool_needed(world, r):
 		return "needs a working %s" % world.content.item(r.tool).display_name.to_lower()
 	for item_id in r.inputs:
 		if available(world, p, a, item_id) < r.inputs[item_id]:
@@ -426,13 +444,13 @@ static func _check_site(world: WorldState, p: Pawn, r: RecipeDef, site: Vector2i
 				return "not an empty field tile"
 			if p.tile != site:
 				return "not on the field tile"
-			var plant := world.content.plant("wheat")
+			var plant := world.content.plant(r.plant)
 			if not plant.sow_seasons.has(world.clock.season()):
 				return "not the season for sowing"
 			if not world.ownership.belongs_to(p, str(world.fields[site])):
 				return "not their field"
-		"ripe_wheat":
-			if not world.crops.has(site) or not world.is_ripe(world.crops[site]):
+		"ripe_crop":
+			if not world.crops.has(site) or str(world.crops[site]["plant"]) != r.plant or not world.is_ripe(world.crops[site]):
 				return "nothing ripe there"
 			if p.tile != site:
 				return "not on the field tile"
@@ -463,25 +481,30 @@ static func sources(world: WorldState, p: Pawn, a: Dictionary) -> Array[Inventor
 	return out
 
 
-## How much of an item the worker can lawfully use from their sources.
+## How much of an item the worker can lawfully use from their sources. Work done for an employer
+## ("for", Labour) uses only the employer's goods.
 static func available(world: WorldState, p: Pawn, a: Dictionary, item_id: String) -> int:
 	var day := world.clock.day_index()
+	var only := str(a.get("for", ""))
 	var total := 0
 	for inv in sources(world, p, a):
 		for stack in inv.stacks:
-			if stack.item_id == item_id and world.ownership.check_take(world, p, stack, day)["allowed"]:
+			if stack.item_id == item_id and (only == "" or stack.owner == only) \
+					and world.ownership.check_take(world, p, stack, day)["allowed"]:
 				total += stack.quantity
 	return total
 
 
 static func _consume(world: WorldState, p: Pawn, a: Dictionary, item_id: String, qty: int, cause: String) -> int:
 	var day := world.clock.day_index()
+	var only := str(a.get("for", ""))
 	var remaining := qty
 	for inv in sources(world, p, a):
 		for stack in inv.stacks.duplicate():
 			if remaining <= 0:
 				return 0
-			if stack.item_id != item_id or not world.ownership.check_take(world, p, stack, day)["allowed"]:
+			if stack.item_id != item_id or (only != "" and stack.owner != only) \
+					or not world.ownership.check_take(world, p, stack, day)["allowed"]:
 				continue
 			var n := mini(remaining, stack.quantity)
 			world.consume_items(inv, stack, n, cause)
@@ -494,6 +517,30 @@ static func _tool(p: Pawn, tool_id: String) -> ItemStack:
 		if stack.item_id == tool_id and stack.durability > 0:
 			return stack
 	return null
+
+
+## Whether a recipe's tool is needed to do it: always, but a pot only while WorldState.pots_needed
+## is on (D40); without it, pottage is cooked in the pot if there is one (and wears it), or without.
+static func tool_needed(world: WorldState, r: RecipeDef) -> bool:
+	return r.tool != "pot" or world.pots_needed
+
+
+## The tool for a piece of work: one the worker carries, or, at home, one of the household's
+## kept there (the pot by the hearth, D39), so nobody carries off the household's only pot.
+static func _work_tool(world: WorldState, p: Pawn, tool_id: String) -> ItemStack:
+	var carried := _tool(p, tool_id)
+	if carried != null:
+		return carried
+	var h: Household = world.households.get(p.household_id)
+	if h == null or not h.is_at_home(p.tile):
+		return null
+	# The most worn usable one first (a shop's best are kept for sale: the smith cooks in its old pot).
+	var best: ItemStack = null
+	for stack in h.stores.stacks:
+		if stack.item_id == tool_id and stack.durability > 0 and stack.owner == h.owner_key():
+			if best == null or stack.durability < best.durability or (stack.durability == best.durability and stack.id < best.id):
+				best = stack
+	return best
 
 
 static func _repair_target(world: WorldState, p: Pawn, a: Dictionary) -> ItemStack:
@@ -515,22 +562,25 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 	var site: Vector2i = a.get("site", p.tile)
 	var cause := "recipe:" + r.id
 	# Rights: work on someone else's land without the right is still done, unlawfully.
-	var owner := p.owner_key()
+	# Work done for an employer (Labour) is the employer's.
+	var owner := str(a.get("for", p.owner_key()))
+	if a.has("hire"):
+		Labour.note_work(world, int(a["hire"]))
 	if r.site != "" and r.required_right != "":
 		var subject := world.site_subject(r.site, site)
 		var verdict := world.ownership.check_recipe(world, p, r, subject, day)
 		if not verdict["allowed"]:
 			owner = world.ownership.owner_of(subject)  # the goods stay the lord's: stolen
 			world.record_crime(p, verdict["crime"], subject)
-	elif r.site == "ripe_wheat":
+	elif r.site == "ripe_crop":
 		owner = str(world.crops[site]["owner"])
-		if not world.ownership.belongs_to(p, owner):
-			world.record_crime(p, "theft", "field")
+		if not world.ownership.belongs_to(p, owner) and str(a.get("for", "")) != owner:
+			world.record_crime(p, "theft", "field", {"victim": owner})
 	for item_id in r.inputs:
 		_consume(world, p, a, item_id, r.inputs[item_id], cause)
 	# A crop hurt by the weather gives its harvest only with a chance equal to its yield.
 	var outputs: Dictionary = r.outputs
-	if r.site == "ripe_wheat" and world.rng.stream("harvest").randf() >= FloraSystem.crop_yield(world.crops[site]):
+	if r.site == "ripe_crop" and world.rng.stream("harvest").randf() >= FloraSystem.crop_yield(world.crops[site]):
 		outputs = {}
 	var quality := ItemStack.NO_QUALITY
 	for item_id in outputs:
@@ -541,7 +591,13 @@ func _finish_work(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, tick:
 			quality = WorkRules.quality_tier(value)
 			break
 	if r.tool != "":
-		_tool(p, r.tool).durability -= 1
+		var used := _work_tool(world, p, r.tool)  # none: a pot not needed (D40), cooked without one
+		if used != null:
+			used.durability -= 1
+			if used.durability <= 0 and world.content.item(used.item_id).breaks:
+				# Worn out, a pot breaks (D39): thrown away, wherever it was.
+				var inv := p.inventory if p.inventory.find(used.id) != null else (world.households[p.household_id] as Household).stores
+				world.destroy_items(inv, used, 1, "broken")
 	if r.skill != "":
 		p.gain_skill_xp(world.content.skill(r.skill), WorkRules.xp_for(r), r.difficulty, day,
 			p.trait_multiplier(world.content, "xp_mult"))
@@ -598,9 +654,9 @@ static func _apply_effect(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDe
 				world.deadwood.erase(site)
 			else:
 				world.deadwood[site] = left
-		"sow_wheat":
-			world.crops[site] = {"plant": "wheat", "sown_day": day, "owner": str(world.fields[site])}
-		"harvest_wheat":
+		"sow":
+			world.crops[site] = {"plant": r.plant, "sown_day": day, "owner": str(world.fields[site])}
+		"harvest":
 			world.crops.erase(site)
 		"repair_tool":
 			var target := _repair_target(world, p, a)
@@ -664,7 +720,7 @@ func _drop(world: WorldState, p: Pawn, a: Dictionary) -> int:
 	var moved := world.move_items(p.inventory, to, item_id, qty, str(a.get("owner", "")))
 	p.forget_missing_equipment()
 	if moved > 0 and a.get("share", false):
-		Obligations.lords_share(world, p, place, moved)
+		Obligations.lords_share(world, p, place, moved, str(a.get("for", "")))
 	return DONE if moved > 0 else _fail(p, "carrying no " + item_id)
 
 
@@ -814,8 +870,10 @@ func _stash(world: WorldState, p: Pawn, a: Dictionary) -> int:
 	if not world.near(p.tile, world.place_tile(place)):
 		return _fail(p, "not at " + place)
 	var to := world.place_inventory(place, true)
+	var employer := str(a.get("for", ""))  # a hand also puts away what's the employer's
 	for stack in p.inventory.stacks.duplicate():
-		if world.content.item(stack.item_id).slot != ItemDef.Slot.NONE or not world.ownership.belongs_to(p, stack.owner):
+		if world.content.item(stack.item_id).slot != ItemDef.Slot.NONE \
+				or not (world.ownership.belongs_to(p, stack.owner) or (employer != "" and stack.owner == employer)):
 			continue
 		p.inventory.remove_stack(stack)
 		to.add(stack)
@@ -832,6 +890,8 @@ func _trade(world: WorldState, p: Pawn, a: Dictionary) -> int:
 	if not market.has_board(settlement) or not world.near(p.tile, market.board_tile(world, settlement)):
 		return _fail(p, "not at the board")
 	var h: Household = world.households.get(p.household_id)
+	if a.has("for") and Ownership.kind_of(str(a["for"])) == "household":  # a hand trading for an employer
+		h = world.households.get(Ownership.id_of(str(a["for"])).to_int())
 	if h == null:
 		return _fail(p, "has no household to trade for")
 	var key := h.owner_key()
@@ -864,9 +924,10 @@ func _trade(world: WorldState, p: Pawn, a: Dictionary) -> int:
 			follow_up.append({"type": "pay", "deal": deal["id"]})
 			follow_up.append(JobScripts.go(world.place_tile(str(deal["place"]))))
 			follow_up.append({"type": "collect", "deal": deal["id"]})
-		# Not all of it on the board: try a shop here for the rest.
+		# Not all of it on the board: try a shop here for the rest (not for an employer: what a
+		# shop sells is the buyer's own).
 		var rest := int(order["qty"]) - bought
-		if rest > 0:
+		if rest > 0 and not a.has("for"):
 			for shop in Shops.sellers(world, settlement, item_id):
 				if shop != h and Shops.for_sale(world, shop, item_id, settlement) > 0:
 					follow_up.append(JobScripts.go(Shops.counter_tile(world, shop, settlement)))
@@ -882,6 +943,10 @@ func _trade(world: WorldState, p: Pawn, a: Dictionary) -> int:
 			var ask_id := market.post(world, settlement, "ask", key, str(o["item"]), int(o["qty"]), float(o["price"]), str(o["place"]))
 			market.match_item(world, settlement, str(item_id), ask_id)
 	for i in follow_up.size():
+		if a.has("for"):  # paying for and collecting what was bought for the employer
+			follow_up[i]["for"] = a["for"]
+			if a.has("hire"):
+				follow_up[i]["hire"] = a["hire"]
 		p.actions.insert(1 + i, follow_up[i])
 	return DONE
 

@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_loom0"]
+
+[resource]
+script = ExtResource("1_loom0")
+id = "loom"
+display_name = "Loom"
+description = "In the shop: linen yarn woven into cloth."

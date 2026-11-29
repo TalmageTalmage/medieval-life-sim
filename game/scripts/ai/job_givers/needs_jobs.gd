@@ -68,3 +68,29 @@ class Eat extends JobGiver:
 			return job(score, "eat:%d" % ctx.pawn.id, [JobScripts.go(ctx.household.home_tile),
 				JobScripts.take(home_ref(ctx), "coin", Shops.MEAL_PRICE_F, key), JobScripts.go(inn.home_tile), meal])
 		return {}
+
+
+## The NPC food theft rule (GDD §17, Theft): someone starving whose household has no food, no
+## alms to ask for and no coin to buy any goes to the nearest place with food that isn't theirs,
+## takes a day's food for the household if they think nobody sees them (or are desperate), and
+## carries it home, where they eat. Thieves keep to the dark: no torch, and a lit one is put out.
+class Steal extends JobGiver:
+	func kind() -> String:
+		return "steal"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.has_home() or not Theft.wants_to_steal(ctx.world, ctx.pawn):
+			return {}
+		var where := Theft.target(ctx.world, ctx.pawn, ctx.household)
+		if where.is_empty():
+			return {}
+		var actions := []
+		if ctx.pawn.has_lit_torch(ctx.tick):
+			actions.append({"type": "douse_torch"})
+		actions.append(JobScripts.go(where["tile"]))
+		actions.append({"type": "steal", "place": where["place"], "items": where["items"]})
+		actions.append(JobScripts.go(ctx.household.home_tile))
+		for item_id: String in where["items"]:
+			actions.append({"type": "drop", "place": home_ref(ctx), "item": item_id, "qty": 0,
+				"owner": ctx.household.owner_key(), "optional": true})
+		return job(95.0, "steal:%d" % ctx.pawn.id, actions)

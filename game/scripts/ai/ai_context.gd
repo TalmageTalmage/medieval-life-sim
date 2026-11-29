@@ -52,9 +52,10 @@ func is_work_time() -> bool:
 	return is_adult() and hour >= WORK_START and hour < work_end()
 
 
-## The hour this person's work day ends.
+## The hour this person's work day ends: 2 hours later on the woodward's long days (D47).
 func work_end() -> float:
-	return WORK_START + WORK_HOURS * pawn.trait_multiplier(db, "work_day_mult")
+	var longer := HouseholdPlanner.LONG_DAY_HOURS if household != null and bool(household.plan.get("long_days", false)) else 0.0
+	return WORK_START + WORK_HOURS * pawn.trait_multiplier(db, "work_day_mult") + longer
 
 
 func is_night() -> bool:
@@ -108,6 +109,24 @@ func eaters_now() -> int:
 		if m != null and m.alive and not m.asleep and would_eat(m.hunger):
 			n += 1
 	return n
+
+
+## Whether the household has a cooking pot at home or in this person's hands (D39).
+func has_pot() -> bool:
+	if household == null:
+		return false
+	return home_count("pot") > 0 or pawn.inventory.count("pot", household.owner_key()) > 0
+
+
+## Whether pottage can be cooked: with a pot, or without one while pots aren't needed (D40).
+func can_cook_pottage() -> bool:
+	return not world.pots_needed or has_pot()
+
+
+## How the household cooks its grain: as pottage in a pot, or as gruel without one, at half the
+## meals a kilo (D51). Returns the recipe.
+func grain_recipe() -> RecipeDef:
+	return db.recipe("cook_pottage" if can_cook_pottage() else "cook_gruel")
 
 
 func ready_meals() -> float:

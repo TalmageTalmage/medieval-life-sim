@@ -7,7 +7,6 @@ script = ExtResource("1_yf75q")
 id = "hood"
 display_name = "Hood"
 category = 6
-origin = 2
 piece_mass_kg = 0.3
 base_value_f = 16.0
 mood_tags = PackedStringArray()

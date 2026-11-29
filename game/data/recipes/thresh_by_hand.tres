@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_hand1"]
+
+[resource]
+script = ExtResource("1_hand1")
+id = "thresh_by_hand"
+display_name = "Thresh by hand"
+description = "Sheaves beaten out with sticks, without a flail: four times as slow (D52)."
+stations = PackedStringArray("threshing_floor")
+inputs = Dictionary[String, int]({
+"wheat_sheaf": 1
+})
+outputs = Dictionary[String, int]({
+"grain": 1150,
+"straw": 1
+})
+skill = "farming"
+work_minutes = 16.0

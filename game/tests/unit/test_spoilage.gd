@@ -99,6 +99,7 @@ func test_cooks_cook_for_who_is_eating_now() -> void:
 	hearth.fuel_hours = 5.0
 	w.create_items(tiller.stores, "grain", 10000, tiller.owner_key(), "test")
 	w.create_items(tiller.stores, "water", 3, tiller.owner_key(), "test")
+	w.create_items(tiller.stores, "pot", 1, tiller.owner_key(), "test")  # pottage is cooked in a pot (D39)
 	var alice := Village.pawn(w, 1)
 	for member_id in tiller.member_ids:
 		(w.people[member_id] as Pawn).hunger = 90.0

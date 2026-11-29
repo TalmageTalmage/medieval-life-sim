@@ -173,19 +173,26 @@ game/tests/            GUT tests + headless_sim.gd
 
 - **Done when**: a 60-day headless run keeps both settlements stable, two runs from the same seed hash identically, the ledger is clean, and saving and loading gives back the same state.
 
-**1b — The player side.**
+**The order from here (D24, D28)**: the player side waits until the whole economy is built and balanced. Phase 1c's economy work comes first, the content before the balance pass, and only then 1b and the checks that need the player. NPC food theft (step 9) is built but switched off until the balance pass (D28).
+
+**1c — A living economy and the success test** (before 1b). Steps 9 onward, each split into parts with a check-in after each:
+9. **Theft and witnesses** (done): 9a the NPC food theft rule (GDD §17, §37); 9b witnesses report to the reeve or the steward, with the opinion and faction reputation changes. Switched off until step 14.
+10. **Credit and wants** (Phase 2's §C3, D25): credit between neighbours (done). Wants in place of the comforts were built and taken out again (D32): they cost lives while the producers' trades don't pay, and come back with the balance pass.
+11. **Hired labour and wages** (D33, D34, done): a labour market on the boards. 11a the board and the farms' hands; 11b the woodward's hands and haulers making trips to the other board.
+12. **New production chains** that use what the map already has, a part each: 12a tanning and leatherwork from the deer's hides (done, D35; then 12b0, D36: fixes for the two known causes of collapse), 12b flax and linen (done, D38), 12c pottery (done, D39; the need for a pot off until the balance pass, D40). Brewing from the grain waits until after the balance pass (D37), since grain already runs short before the harvest.
+13. **NPC routines**: what the daily round still lacks, to be settled as a question when the step starts (the GDD has no spec yet). *After the balance pass (D41).*
+14. **The balance pass** (before step 13, D41; D42 a: the target is GDD §42 on all 16 seeds with theft, wants and pots on and nobody starving in an ordinary run; the parts 14a the budget (done), 14b food (done: a grain margin, D43), 14c the trades that pay (done: the assize and the bakers' lease, D44; the woodward's flail), 14d fuel (the woodward's woodpiles done, D45; winter fuel laid in over summer and autumn, D46; the woodward's long days, D47; done, winter fuel rechecked at 14f, D48), 14e pots, wants and theft switched on one at a time, 14f the labour board judged), with NPC food theft switched back on and §C3's wants tried again in place of the comforts (D30, D32): the hamlet runs a small grain surplus, the town a small deficit, and they trade. With it: the town's winter fuel (D22), the broke producers who die first, town firewood at its cap, and the stability checks of GDD §42.
+15. **The success test, without the player**: burning the hamlet's barn spikes local prices. Households with coin buy from Hale Market and those without ration, eat their seed and steal, and the town's price rises too, with no scripting. With it, the scripted consequence tests.
+- **Done when**: the burned-barn test passes and the §42 checks that don't need the player pass.
+- Phase 4's trade network waits for the bigger world.
+
+**1b — The player side** (after the economy).
 - **Your character**: the fixed lodger start, with WASD movement and interaction.
 - **Actions**: timed actions, the bow (hold to draw, release), torches and *set alight*.
 - **Trading and travel**: the trade panel (counter, board, services, stalls), riding the cart.
 - **Time, saving and death**: pause, sleep and wait; the no-reload autosave; on death, take over another resident or start a new world.
 - **Interface**: the HUD, a simple inventory, the crafting panel.
-- **Done when**: a manual checklist passes: walk to town, buy retail and bulk, ride the cart, gather deadwood and sell it, hunt with a bow, bake using the oven service, sleep, pause, quit and continue.
-
-**1c — A living economy and the success test.**
-- **Behavior**: full NPC routines and the NPC food theft rule. Witnesses report to the reeve or steward.
-- **Tuning**: a balance pass so the hamlet runs a small grain surplus, the town runs a small deficit, and they trade.
-- **Tests**: the scripted consequence tests and replay of a recorded play session.
-- **Done when**: burning the hamlet's barn spikes local prices. Households with coin buy from Hale Market and those without ration, eat their seed and steal, and the town's price rises too, with no scripting. All the Phase 1 checks pass.
+- **Done when**: a manual checklist passes: walk to town, buy retail and bulk, ride the cart, gather deadwood and sell it, hunt with a bow, bake using the oven service, sleep, pause, quit and continue. Then the last of 1c: replaying a recorded play session to the same hash.
 
 **Deferred: to be designed later**
 - Mood, Warmth, Thirst, Hygiene
@@ -273,4 +280,4 @@ game/tests/            GUT tests + headless_sim.gd
 No early cut: the first release comes after all phases (1–9) are done. Each phase ends with a playable internal build that passes its checks.
 
 ## Next action
-Finish reviewing `docs/GDD.md` v0.4 with you, then start Phase 1a, step 1. Godot 4.7.2 is installed at `C:\Godot\Godot_v4.7.2-stable_win64.exe`, with `_console.exe` for headless runs.
+Step 14e: pots are needed again (14e1, D50), with grain for a pot and gruel without one (D51) and threshing by hand (D52); next 14e2, wants (D30's design; see docs/DECISIONS.md, docs/STATUS.md and docs/economy-budget.md), then 14e3, theft. Step 13 (NPC routines) follows the balance pass (D41).

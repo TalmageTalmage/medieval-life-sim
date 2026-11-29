@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_tpit0"]
+
+[resource]
+script = ExtResource("1_tpit0")
+id = "tanning_pit"
+display_name = "Tanning pit"
+description = "In the hunter's yard: hides lie in bark and water for days."
+batch_loads = 4

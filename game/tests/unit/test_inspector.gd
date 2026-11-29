@@ -157,3 +157,19 @@ func test_durable_goods_remember_where_they_came_from() -> void:
 	var copy := ItemStack.from_state(knife.get_state())
 	assert_eq(copy.made, knife.made)
 	assert_false(grain.get_state().has("made"), "and bulk stacks save as before")
+
+
+func test_a_household_shows_its_loans() -> void:
+	var world := _village(1)
+	var ids := world.households.keys()
+	ids.sort()
+	var lender: Household = world.households[ids[0]]
+	var borrower: Household = world.households[ids[1]]
+	for stack: ItemStack in lender.stores.stacks:
+		if stack.item_id == "coin" and stack.owner == lender.owner_key():
+			Credit.lend(world, lender, borrower, mini(10, stack.quantity))
+			break
+	assert_eq(world.loans.size(), 1, "the first household keeps coin at home")
+	var text := Inspector.inspect(world, "household:%d" % borrower.id)
+	assert_true(text.contains("[b]Credit[/b]") and text.contains("owes") and text.contains("waiting at the lender's"), text.right(300))
+	assert_true(Inspector.inspect(world, "household:%d" % lender.id).contains("is owed"))

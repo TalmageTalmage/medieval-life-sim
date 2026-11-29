@@ -49,6 +49,7 @@ var trees: Dictionary = {}  # tile -> {"stage": "mature" | "sapling", "since": d
 var deadwood: Dictionary = {}  # tile -> bundles lying there
 var crops: Dictionary = {}  # tile -> {"plant": id, "sown_day": int, "owner": String, "yield": 0-1 (if hurt)}
 var fields: Dictionary = {}  # tile -> owner key of the field strip
+var field_plants: Dictionary = {}  # field tile -> the crop it's for, where not wheat (the farms' flax plots, D38)
 ## Wild animals on the map (the lord's deer): animal id -> Animal (see FaunaSystem).
 var animals: Dictionary = {}
 ## Fire (see FireSystem): burning tiles -> {"kind", "intensity", "fuel", "full"}; tiles burned
@@ -60,6 +61,25 @@ var dropped_torches: Dictionary = {}
 var alarms: Array[Dictionary] = []
 ## Tiles put out with water (FireSystem): tile -> the tick they're dry again.
 var soaked: Dictionary = {}
+## Loans between households (Credit): loan id -> {"id", "lender", "borrower" (household ids),
+## "amount_f", "day", "due_day", "repaid_f"}. Kept once repaid: an unpaid one is the lender's claim.
+var loans: Dictionary = {}
+## Today's hires (Labour): hire id -> {"id", "day", "settlement", "employer" (household id),
+## "worker" (pawn id), "task", "wage_f", "worked", "paid", "grants" (the day's rights)}.
+var hires: Dictionary = {}
+## Whether NPCs steal food by the rule of GDD §17 (Theft). Off until the balance pass (D28): the
+## economy is built and balanced without it first. The console's `theft on` turns it on.
+var npc_theft := false
+## Whether pottage needs a pot (D39). On since the balance pass's 14e (D50; it was off from D40):
+## with it off, pots are still made, sold and worn, but a household without one still cooks.
+## The console's `pots off` turns it off.
+var pots_needed := true
+## Every crime (Law.record): crime id -> {"id", "crime", "pawn", "tile", "tick", "subject", "victim",
+## "witnesses", "reporters" (the witnesses who'd tell), "reported": {} or {"tick", "by", "to"},
+## and any details}. Kept for good: reports, and later the chronicle, need them.
+var crimes: Dictionary = {}
+## Ids of the crimes someone could still report, oldest first (worked out again on loading).
+var unreported: Array[int] = []
 ## Recent happenings other systems react to (crimes, with their witnesses, now; fires and deaths
 ## later). Newest last.
 var events: Array[Dictionary] = []
@@ -116,6 +136,7 @@ func _init(seed_value: int) -> void:
 	add_system(FloraSystem.new(), SimClock.TICKS_PER_HOUR)
 	add_system(SpoilageSystem.new(), SimClock.TICKS_PER_HOUR)
 	add_system(FireSystem.new(), FireSystem.STEP_TICKS)
+	add_system(Law.new(), Law.PERIOD_TICKS)
 	add_system(SkillSystem.new(), SimClock.TICKS_PER_DAY)
 	add_system(OpinionSystem.new(), SimClock.TICKS_PER_DAY)
 	WeatherSystem.update(self)
@@ -309,7 +330,7 @@ func site_subject(site: String, tile: Vector2i) -> String:
 	match site:
 		"tree", "deadwood":
 			return "lords_forest"
-		"field", "ripe_wheat":
+		"field", "ripe_crop":
 			return "field:" + str(fields.get(tile, Ownership.NOBODY))
 	return ""
 
@@ -323,10 +344,10 @@ func price_of(item_id: String, settlement: String = "") -> float:
 
 
 ## A crime, recorded with everyone who saw it happen (GDD §37: crimes are known only if
-## witnessed). Witnesses report it in Phase 1c.
-func record_crime(pawn: Pawn, crime: String, subject: String) -> void:
-	record_event({"type": "crime", "crime": crime, "pawn": pawn.id, "tile": pawn.tile, "subject": subject,
-		"witnesses": Sight.witnesses(self, pawn, pawn.tile)})
+## witnessed), and any details (a theft's "place" and "goods", the "victim"). Witnesses report
+## it to the lord's officers (Law). Returns the record.
+func record_crime(pawn: Pawn, crime: String, subject: String, details: Dictionary = {}) -> Dictionary:
+	return Law.record(self, pawn, crime, subject, details)
 
 
 func record_event(event: Dictionary) -> void:
@@ -510,7 +531,9 @@ func settlement_of_inventory(inventory: Inventory) -> String:
 		for station_id in stations:
 			var s: Station = stations[station_id]
 			var owner: Household = households.get(s.household_id)
-			_inventory_places[s.pile.get_instance_id()] = owner.settlement if owner != null else settlement_at(s.tile)
+			var stores_here := content.workstation(s.def_id).is_storage  # a barn or woodpile: where it stands
+			_inventory_places[s.pile.get_instance_id()] = owner.settlement if owner != null and not stores_here \
+				else settlement_at(s.tile)
 		for tile: Vector2i in ground:
 			_inventory_places[(ground[tile] as Inventory).get_instance_id()] = settlement_at(tile)
 		# The cart and animals move: they're looked up where they are each time.
@@ -663,6 +686,7 @@ func get_hash_state() -> Dictionary:
 		"deadwood": deadwood,
 		"crops": crops,
 		"fields": fields,
+		"field_plants": field_plants,
 		"animals": animals_state,
 		"fires": fires,
 		"burnt": burnt,
@@ -670,6 +694,11 @@ func get_hash_state() -> Dictionary:
 		"alarms": alarms,
 		"soaked": soaked,
 		"events": events,
+		"crimes": crimes,
+		"npc_theft": npc_theft,
+		"pots_needed": pots_needed,
+		"loans": loans,
+		"hires": hires,
 	}
 
 
@@ -757,13 +786,19 @@ func _load_state(s: Dictionary) -> void:
 	deadwood = s["deadwood"]
 	crops = s["crops"]
 	fields = s["fields"]
-	# A household's field tiles are a cache of the field records, in the same order.
+	field_plants = s.get("field_plants", {})
+	# A household's field tiles (its wheat) and flax tiles are a cache of the field records,
+	# in the same order.
 	var by_key := {}
 	for household_id in households:
 		by_key[(households[household_id] as Household).owner_key()] = households[household_id]
 	for tile in fields:
 		var holder: Household = by_key.get(fields[tile])
-		if holder != null:
+		if holder == null:
+			continue
+		if str(field_plants.get(tile, "wheat")) == "flax":
+			holder.flax_tiles.append(tile)
+		else:
 			holder.field_tiles.append(tile)
 	saved = s["animals"]
 	for animal_id in saved:
@@ -774,6 +809,18 @@ func _load_state(s: Dictionary) -> void:
 	alarms.assign(s["alarms"])
 	soaked = s["soaked"]
 	events.assign(s["events"])
+	crimes = s.get("crimes", {})  # not in saves before 9b
+	npc_theft = bool(s.get("npc_theft", false))
+	pots_needed = bool(s.get("pots_needed", true))  # saves before 12c: on, as in a new world
+	loans = s.get("loans", {})  # not in saves before 10a
+	hires = s.get("hires", {})  # not in saves before 11a
+	unreported.clear()
+	var crime_ids := crimes.keys()
+	crime_ids.sort()
+	for crime_id: int in crime_ids:
+		var c: Dictionary = crimes[crime_id]
+		if (c["reported"] as Dictionary).is_empty() and not (c["reporters"] as Array).is_empty():
+			unreported.append(crime_id)
 	var dev: Dictionary = s.get("dev", {})
 	if not dev.is_empty():
 		ledger.set_history(dev["ledger_history"])

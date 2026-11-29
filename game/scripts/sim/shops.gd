@@ -18,14 +18,14 @@ const STAFF_RANGE := 10
 const MEAL_PRICE_F := 2
 ## What each trade sells at its counter.
 const GOODS := {
-	"woodward": ["firewood", "plank", "charcoal", "arrow", "quarterstaff", "club", "flail"],
+	"woodward": ["firewood", "plank", "charcoal", "arrow", "quarterstaff", "club", "flail", "bark"],
 	"baker": ["bread", "flour"],
-	"hunter": ["venison_smoked", "venison_salted"],
-	"smith": ["axe", "sickle", "knife"],
+	"hunter": ["venison_smoked", "venison_salted", "leather"],
+	"smith": ["axe", "sickle", "knife", "pot"],
 	"shop": ["salt", "linen_strips", "tunic", "hood", "cloak", "shoes", "pack"],
 }
 ## What a trade keeps for itself beyond its plan's own use (the smith's own knife).
-const KEEP := {"smith": {"knife": 1}}
+const KEEP := {"smith": {"knife": 1, "pot": 1}}
 
 
 ## Market days (GDD §9.2, §24): in a town whose square has stall spaces, every 2 days.
@@ -190,7 +190,10 @@ static func will_serve(world: WorldState, h: Household, buyer: Pawn) -> bool:
 
 ## The buyer, at the counter, buys up to qty if each unit costs no more than max_unit.
 ## Paid from the coin they carry; they take what they can carry. "" or why not.
-static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: int, max_unit: float) -> String:
+## `grain_ok`: a tool the buyer's household can't do without (HouseholdPlanner.KIT) may be paid
+## in grain when its coin falls short (D51; see _pay_in_grain).
+static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: int, max_unit: float,
+		grain_ok: bool = false) -> String:
 	# At the household's stall, if the buyer stands by its keeper; otherwise at its home.
 	var keeper: Pawn = null
 	for settlement in world.stalls:
@@ -217,12 +220,30 @@ static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: 
 	var n := mini(qty, have)
 	if d.weight_kg(1) > 0.0:
 		n = mini(n, floori(room / d.weight_kg(1) + 0.000001))
-	n = mini(n, floori(p.inventory.count("coin", buyer) / unit + 0.000001))
+	var by_coin := mini(n, floori(p.inventory.count("coin", buyer) / unit + 0.000001))
+	var grain_g := 0
+	var settlement := h.settlement if keeper == null else world.settlement_at(keeper.tile)
+	if by_coin <= 0 and n > 0 and grain_ok:
+		var short_f := maxi(roundi(unit), 1) - p.inventory.count("coin", buyer)
+		grain_g = ceili(short_f / maxf(world.price_of("grain", settlement), 0.0001))
+		if grain_g > grain_to_pay(world, p, settlement):
+			return "can't pay, in coin or grain"
+		by_coin = 1
+	n = by_coin
 	if n <= 0:
 		return "nothing they could buy"
 	var total := maxi(roundi(n * unit), 1)
-	_hand_over(world, p.inventory, stock_inv, "coin", total, buyer, h.owner_key())
-	_hand_over(world, stock_inv, p.inventory, item_id, n, h.owner_key(), buyer)
+	if grain_g > 0:
+		var coin := p.inventory.count("coin", buyer)
+		if coin > 0:
+			_hand_over(world, p.inventory, stock_inv, "coin", coin, buyer, h.owner_key())
+		_pay_in_grain(world, p, h, stock_inv, settlement, grain_g)
+	else:
+		_hand_over(world, p.inventory, stock_inv, "coin", total, buyer, h.owner_key())
+	if d.max_durability > 0 and not d.is_stackable():
+		_hand_over_best(stock_inv, p.inventory, item_id, n, h.owner_key(), buyer)
+	else:
+		_hand_over(world, stock_inv, p.inventory, item_id, n, h.owner_key(), buyer)
 	var day := world.clock.day_index()
 	h.note_sold(item_id, n, day, day - HouseholdPlanner.SALES_DAYS)
 	var head := Market.head(world, h.owner_key())
@@ -231,15 +252,37 @@ static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: 
 	return ""
 
 
+## Grain a buyer can pay with at a counter (D51): what they carry. (Grain in the lord's barn
+## won't do: only the farms and his officers may use the barns, so the shop couldn't fetch it.)
+static func grain_to_pay(_world: WorldState, p: Pawn, _settlement: String) -> int:
+	return p.inventory.count("grain", p.owner_key())
+
+
+## Pays a shop in grain (D51): what the buyer carries goes into the shop's stock. Not a ledger
+## event: only the owner changes.
+static func _pay_in_grain(world: WorldState, p: Pawn, h: Household, to: Inventory, _settlement: String, grams: int) -> void:
+	_hand_over(world, p.inventory, to, "grain", mini(grams, p.inventory.count("grain", p.owner_key())), p.owner_key(), h.owner_key())
+
+
 # --- The inn ----------------------------------------------------------------------------
 
-## Meals the inn can sell: all its ready food (its own people eat from the same pot, and
-## the innkeeper cooks again when they need more).
+## Meals the inn can sell: its ready food less a meal for each of its own people (D36: the
+## family's next meal is never sold; they eat from the same pot, and the innkeeper cooks
+## again when they need more).
 static func meals_for_sale(world: WorldState, inn: Household) -> float:
 	var meals := 0.0
 	for item_id in AIContext.FOOD_PREFERENCE:
 		meals += world.content.item(item_id).meals_in(inn.stores.count(item_id, inn.owner_key()))
-	return meals
+	return maxf(meals - inn_family(world, inn), 0.0)
+
+
+## The inn's own people (alive), whose next meal it keeps back.
+static func inn_family(world: WorldState, inn: Household) -> int:
+	var n := 0
+	for pawn_id in inn.member_ids:
+		if (world.people[pawn_id] as Pawn).alive:
+			n += 1
+	return n
 
 
 ## The nearest open inn with a meal to sell within max_tiles, or null.
@@ -299,6 +342,21 @@ static func serve_meal(world: WorldState, p: Pawn, inn: Household) -> String:
 
 
 ## Moves qty of an owner's item from one inventory to another, giving it to a new owner.
+## A shop sells its best tools: the n with the most life left (the smith's own worn pot, the one it
+## cooks with, isn't the one sold).
+static func _hand_over_best(from: Inventory, to: Inventory, item_id: String, n: int, owner: String, new_owner: String) -> void:
+	var stacks: Array[ItemStack] = []
+	for s in from.stacks:
+		if s.item_id == item_id and s.owner == owner:
+			stacks.append(s)
+	stacks.sort_custom(func(a: ItemStack, b: ItemStack) -> bool:
+		return a.durability > b.durability or (a.durability == b.durability and a.id < b.id))
+	for i in mini(n, stacks.size()):
+		from.remove_stack(stacks[i])
+		stacks[i].owner = new_owner
+		to.add(stacks[i])
+
+
 static func _hand_over(world: WorldState, from: Inventory, to: Inventory, item_id: String, qty: int,
 		owner: String, new_owner: String) -> void:
 	for s in from.take(item_id, qty, world.ids, owner):

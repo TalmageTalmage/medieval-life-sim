@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_lnyn0"]
+
+[resource]
+script = ExtResource("1_lnyn0")
+id = "linen_yarn"
+display_name = "Linen yarn"
+description = "Spun flax, ready to weave."
+category = 0
+measure = 1
+base_value_f = 10.0
+mood_tags = PackedStringArray()

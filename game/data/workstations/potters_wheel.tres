@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="WorkstationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/workstation_def.gd" id="1_pwhl0"]
+
+[resource]
+script = ExtResource("1_pwhl0")
+id = "potters_wheel"
+display_name = "Potter's wheel"
+description = "In the smith's yard: pots thrown from clay."

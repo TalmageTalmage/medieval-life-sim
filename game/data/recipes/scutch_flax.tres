@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_scfx0"]
+
+[resource]
+script = ExtResource("1_scfx0")
+id = "scutch_flax"
+display_name = "Scutch flax"
+stations = PackedStringArray("table")
+inputs = Dictionary[String, int]({
+"retted_flax": 1000
+})
+outputs = Dictionary[String, int]({
+"flax_fibre": 200
+})
+skill = "farming"
+work_minutes = 12.0

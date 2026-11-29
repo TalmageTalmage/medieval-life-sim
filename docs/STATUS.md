@@ -2,12 +2,17 @@
 
 Where the build stands and what each finished part found. The newest is at the top of each list. Open design questions live in [DECISIONS.md](DECISIONS.md); the phases and steps in [PLAN.md](PLAN.md).
 
-## Now (2026-11-19)
-- **Phase 1a**: steps 1–6 are done: 6a–6e, with the food-margin follow-ups (parts 1–3) between 6d and 6e. Step 7 (saving and the starting state) is done: 7a (saving and loading), 7b (the save in the game, dev snapshots) and 7c (the starting state checked; the winter check). Step 8 (dev tools) is done: 8a the inspector, 8b the console, 8c the map overlays and 8d the economy dashboard. That completes Phase 1a's build steps; its 60-day stability goal waits for the 1c balance pass. Next by the PLAN: Phase 1b (the player side).
-- **Tests**: 279 pass. Twin runs are clean (16 days: 36/36), also with a save and reload every day.
-- **Balance** (60 days, seeds 1–8, `tests/headless_sim.gd`): 240 of 288 alive with fires, 248 with fires off. How it got there: 6d 116 → part 1 142 → part 2 144 → 2b 181 → 2c 210 → 2d 194 → 2e 212 → 2f 239 → part 3 248 → 6e1 (fire, no firefighting) 132 → 6e2 240. Runs swing by ±30 between builds, so compare totals over 8 seeds.
-- **Left for the 1c balance pass**: town households without their winter fuel at the start of winter (D22; the winter check in the survey is the measure); the first deaths are broke producers (smiths, bakers, town farm households, around days 33–45) while coin pools at the inn and the carter; town firewood sits at its 1.00f cap on every seed; the woodward's cottage burns most often and takes 190–350 firewood with it.
-- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage and coin in one report. Run it before and after any change that touches food, prices or work.
+## Now (2026-11-24)
+- **Phase 1a** (steps 1–8) is done; its 60-day stability goal waits for the balance pass. **D24 and D28 set the order**: the player side (1b) waits until the economy is built and balanced, and the content comes before the balance pass. Next in 1c: 12 the new chains (12a tanning and leatherwork, 12b0's fixes, 12b flax and linen and 12c pottery done; brewing after the balance pass, D37), 14 the balance pass (with theft, wants and pots), then 13 NPC routines (D41), 15 the burned-barn test without the player. Then 1b. See PLAN.md.
+- **Step 9** (theft and witnesses) is built; **NPC food theft is switched off** until the balance pass (D28: `WorldState.npc_theft`, the console's `theft on`, `--theft` for the sim and the survey).
+- **Step 10** is done: credit between neighbours (lenders need +10, D31); wants were built and taken out again (D32).
+- **Step 11** is done: the labour board (D33, kept on by D34): farm hands, the woodward's hands, haulers.
+- **Step 12a** is done: tanning and leatherwork (D35). **12b0** (D36 a) fixed the two known causes of collapse. **12b** is done: flax and linen (D38 a). **12c** is done: cooking pots made by the smith (D39 a), the need switched off until the balance pass (D40 a). **Step 14, the balance pass** (D42 a): 14a, the budget, 14b, a grain margin (D43 b), 14c, the trades that pay (D44 a: the lord's assize under grain, the bakers' lease at 2d; and the woodward's flail), and 14d, the woodward's woodpiles (D45 a), winter fuel laid in over summer and autumn (D46 a) and the woodward's long days (D47 a), and the hamlet baker's rent (D49 a), are done; winter fuel is rechecked at 14f (D48 a). **14e** (D50 a: pots, then wants, then theft): **14e1, pots needed by default, is built, with grain for a pot and gruel without one (D51 a) and threshing by hand without a flail (D52 a). Next: 14e2, wants (as D30 designed them, back from D32), then 14e3, theft.**
+- **Tests**: 363 pass (run one suite at a time: two at once share Godot's user folder and clash over the test saves). Twin runs are clean (16 days: 36/36), also with a save and reload every day and with --churn; 24 days with loans; and 40 days on seed 4 with thefts.
+- **Balance** (60 days, seeds 1–16, the survey, theft off, pots needed): 573 of 576 alive with the labour board (before 14c: 519), 570 without (before 14c: 523); every farm keeps its seed every winter. Grain sits at its floor (0.72f a kg) nearly all the time. Town firewood reaches its cap on 4–7 seeds (before 14d: 15–16); winter fuel is in for about three-quarters of household-winters (before 14d: 59–64%). The deaths left are the smith's household on a seed or two and the hamlet baker's; seed 15 still runs short of grain in town. Single seeds still swing by 20 or more between near-identical builds.
+- **Left for the balance pass** (step 14): the food supply (regional grain shortages before the harvest, when neither board has grain and the bakers, the town farms, the smiths and sometimes the inn starve; the hamlet bakers' last flour, less than a baking, counted as food but never baked; 2,000–2,700 sheaves a survey spoiling before they're threshed, up to 580 on a bad seed); the inn's household still starving on a few seeds when the only food left sits behind a shut counter; town winter fuel (D22); the producers whose trades don't pay, who end at their 8d credit limit, overdue, while coin pools at the inn, the shop, the hunter and the carter; the woodward's household nearly broke with firewood at its floor price; the labour board's lean (D34); wants (D32); the leather and linen chains' tuning (fibre piling up at the farms, few clothes bought, since replacing them is a comfort); pots (D40: switched on again once the trades pay and the smith keeps up).
+- **Balance numbers**: `tools\survey.cmd` (60 days, seeds 1–4) gives the alive counts, deaths, price ranges, spoilage, alms, thefts, loans, hires (by task), the leather and linen chains' output, pots fired and broken, and coin in one report; `--theft` turns NPC theft on, `--no-pots` lets pottage be cooked without a pot (needed by default since D50), `--credit-opinion=N` tries another lending threshold, `--no-labour` turns hiring off. Run it before and after any change that touches food, prices or work.
+- **Open**: D27 (reports; for the balance pass).
 
 ## The food margin (as found in 6a–6c; the follow-ups below answered it)
 - **Before 6a** (no weather): the 60-day run (seed 1) ended with 30 of 36 alive. The hunter starves (no hunting until 6d), and the smith and the hamlet bakers go broke while coin pools with the carter, shop, inn and reeve.
@@ -19,6 +24,466 @@ Where the build stands and what each finished part found. The newest is at the t
   - "eat: the food was gone" failures rose (about 10 a day): people walk home for a portion someone else just ate. Time lost, not food.
 
 ## Done
+
+### The review of #8: seven fixes
+- **Built** (from a code review of the PR, findings 1–7):
+  1. **Coin lent counts at dawn**: coin set aside at a lender's is the borrower's in `Market.coin_held`, so the bids it was borrowed for can fill that dawn (before, the match counted only the coin at home, dropped the bids, and the loan bought nothing that day). The planner's purse, alms and theft no longer add it again.
+  2. **A shop sells its best tools** (`Shops._hand_over_best`) and a household works with its most worn one (`JobSystem._work_tool`): the smith no longer sells the pot it cooks in.
+  3. **The shopping job tests coin as the counter does**: a tool bought with coin just at the rounded price (15 coin for a 15.075f flail) no longer fails every day.
+  4. **No bread bid for want of a pot**: a household without one cooks gruel (D51); only a household short of fuel bids for a day's bread.
+  5. **The woodpiles and the cart**: the carter loads the woodward's firewood (or his takings) as he leaves, even from a seller's door; the woodward hears the town's news only when the cart comes from town (`Cart.came_from`, saved).
+  6. **The hamlet's woodpile is offered at home**: what waits there for the cart stays on the hamlet's board (its buyers first) until the cart takes it.
+  7. **Tests**: `test_credit.gd` (the loan's bids fill), `test_pottery.gd` (the best pot sold, the worst cooked in; coin at the rounded price; no bread for want of a pot), `test_woodpile.gd` (the cart on the road loads and sets down; takings short of the tab; news only from town; the hamlet's woodpile offered at home). The credit and pottery tests fail on the old code.
+- **Survey** (60 days, seeds 1–16, theft off, pots needed; alive with the labour board / without): 573 / 570 (before: 572 / 572). With the board: the smith's household on seed 5 (days 54–55), every other seed 36; without: seed 15 at 30 (grain at its cap in town: the hamlet baker, the smith, the inn), every other 36. Every farm kept its seed; winter fuel in for 74%. Twins clean with --reload and --churn --reload; 363 tests pass.
+
+### 14e1, D52: threshing by hand
+- **Built**: without a flail a farm (or its hands) beats its sheaves out with sticks (`thresh_by_hand`: no tool, 16 minutes a sheaf, four times as slow; `TradeJobs.Farmer`), so a harvest isn't lost for want of one; it still buys a flail first (KIT), and the labour board counts the slower work (`Labour.HAND_THRESH_TIMES`). Test: `test_pottery.gd`.
+- **Found**:
+  - **Every farm kept its seed** at the start of every winter, on all 16 seeds, with and without the labour board (256 and 253 farm-winters), and no sheaves rotted unthreshed with the labour board (24 without).
+  - **The only deaths left are the hamlet baker's household** (seeds 1 and 15 with the labour board; 9 and 15 without, days 38–59: its coin lasts about 2.9 years on paper, at -41f a year) and the smith's on seed 12 without the labour board (day 58).
+  - **Grain** still sits at its floor; seed 15 still runs short in town (to 2.30f a kg with the labour board, 4.27 without).
+  - **Winter fuel**: in for 76% of household-winters.
+- **Survey** (60 days, seeds 1–16, theft off, pots needed; alive with the labour board / without): 572 / 572 (D51: 561 / 570). With the board: seeds 1 and 15 at 34, every other 36; without: seed 9 at 34, 12 and 15 at 35, every other 36.
+- **The budget** (today's prices, net coin a year before / after comforts): hamlet baker -41 / -41, town baker -6 / -6, smith -38 / +34, shop -65 / +31, inn -105 / 0, woodward +28 / +1, hamlet farmer -17 / -7, town farms A +7 / 0, B +3 / 0, C -64 / -13, carter +102 / 0.
+
+### 14e1, D51: grain for a pot, gruel without one
+- **Built**:
+  - **Grain for a tool it can't do without** (`Shops.buy`'s `grain_ok`, `Shops._pay_in_grain`; the planner's KIT shopping entries carry `"kit"`; `MarketJobs.Shopping`): a household whose coin falls short of the counter price pays the rest in grain at the shop's board price, carried to the counter from home or from its grain in the lord's barn, as much as one person can carry (a pot's or a flail's worth, not an axe's or a sickle's). The first version let barn grain become the shop's where it lay, but only the farms and the lord's officers may use the barns, so the smith never fetched it (seed 1: it starved with 4 kg there).
+  - **Gruel without a pot** (`cook_gruel`: 2 kg of grain and a water for 2 pottage, no tool; `AIContext.grain_recipe`, `HouseholdPlanner.grain_meals_per_kg`): a household with no pot cooks its grain at half the meals a kilo, and the planner counts, keeps and buys its grain at that rate. Theft's `can_cook` no longer needs a pot.
+  - Tests: `test_pottery.gd` (a broke farm pays for a pot in grain; gruel without a pot).
+- **Found**:
+  - **No farm starves beside a full barn** now, and the smith lives on every seed but one: with the labour board 15 seeds of 16 end with all 36 alive.
+  - **Seed 15's famine is the flail again**: the Bond farm had no flail at its second harvest, no coin and its credit used, and only 1–3 kg of grain, since its harvest (150 sheaves) lay unthreshed for want of the flail. It couldn't pay in coin or grain, the sheaves rotted, it had no seed for year 3, and the town's grain ran short (to its 4.80 cap): the town bakers, the smith and the carter starved (days 37–39). D52.
+  - **Without the labour board**: the Bond farm and the shop's household on seed 6 (days 47–50), the hamlet baker on seed 15 (day 40).
+  - **Pots**: 422 fired, 346 broken a survey. **Winter fuel**: in for 73–75% of household-winters.
+- **Survey** (60 days, seeds 1–16, theft off, pots needed; alive with the labour board / without): 561 / 570 (14e1 before D51: 564 / 545). With the board: seed 15 at 21, every other 36; without: seed 6 at 32, seed 15 at 34, every other 36.
+- **The budget** (today's prices, net coin a year before / after comforts): smith -36 / +34, shop -64 / +31, hamlet baker -42 / -42, woodward +19 / +1, town baker -4 / -4, town farms A +7 / 0, B +3 / 0, C -64 / -13, hamlet farmer -18 / -8.
+
+### 14e1: pots needed (D50)
+- **Built**: pottage needs a pot again by default (`WorldState.pots_needed` on in a new world, and in saves without it); the console's `pots off` and `--no-pots` for the sim and the survey turn it off. Tests updated (`test_console.gd`, `test_pottery.gd`).
+- **Found**:
+  - **With the labour board it costs little**: 564 alive (pots off: 567). **Without it, 545** (pots off: 573): town farms (Bond, Wheeler, Akerman) on 6 seeds and the smith's household on 2.
+  - **Farms starve beside a full barn.** Seed 4: the Wheeler farm's pot broke on day 20; it had 157 kg of grain in the barn, no coin and its 8d of credit used, and its 150 kg asked at the floor found no buyer (grain is in glut at 0.72f), so it couldn't buy a 3f pot, couldn't cook its grain, and starved by day 24 with 320 meals of grain on hand. Nobody takes grain for a pot.
+  - **The smith's trade doesn't pay, and its fall takes the pots with it.** Seed 6 without the labour board: the smith sold no axe, sickle or knife in 38 days, only a few 3f pots; its coin ran out by day 29, its credit by day 30; with no fuel it couldn't fire the pots it had dried, its own pot broke, and it starved on day 38. With no smith, the farms' pots broke one by one and they starved after it (14 fired, 19 broken on that seed). On paper the smith lives on comfort spending on tools (+33f a year after comforts, -37 before); in the runs hardly anyone buys a tool as a comfort.
+  - **Pots**: 410–442 fired a survey, 333–352 broken.
+  - **Winter fuel**: in for 74–75% of household-winters.
+- **Survey** (60 days, seeds 1–16, theft off, pots needed; alive with the labour board / without): 564 / 545 (pots off: 567 / 573). With the board: seeds 4 and 15 at 33, 6 at 32, 10 at 34; without: 3, 4, 9 and 15 at 33, 6 at 22, 11 at 35, 14 at 32; every other seed 36.
+- **The budget** (today's prices, net coin a year before / after comforts): smith -37 / +33, shop -64 / +30, hamlet baker -41 / -41, woodward +20 / +1, town baker -4 / -4, town farms A +7 / 0, B +3 / 0, C -64 / -13, hamlet farmer -18 / -8. Grain 0.72 and 0.74, firewood 0.17 and 0.45, pots 3f.
+
+### 14d ends (D48, D49): the hamlet baker's rent
+- **Built**: the hamlet baker pays no rent; its cottage by the lord's bakehouse goes with its lease (D49 a; `StartingVillage._set_dues`, the budget). Its people were already offered on the labour board on its quiet days or when it's short of coin (on seed 15, 29 days of 40; hired on 5): the hamlet has little hired work. D48 a: winter fuel is rechecked at the end of the balance pass (14f); step 14d ends with it in for about three-quarters.
+- **Found**:
+  - **No hamlet baker died** in either survey (before: on 1–3 seeds in each since 14c); it ends among the five richest on 2–3 seeds. On paper it loses 39f a year (before: 51f).
+  - **The town's comfort trades die instead**: the shop's household on seeds 6 and 10 (days 47–52), the smith's on seed 10 (day 55) with the labour board and on seed 15 without (days 40–41). On paper both lose 37–65f a year before comforts and live on what others spend on clothes and tools; the shop died with 1–5 of 20 winter bundles. Coin pools at the inn (up to 622f) and the woodward (up to 471f). For 14e's wants.
+  - **A farm without seed**: the Bond farm on seed 10 kept 8 of 50 kg of seed in year 2 and starved in year 3 (days 49–50).
+  - **Winter fuel** is in for 77% of household-winters with the labour board, 76% without.
+  - **Pots needed** (`--pots`, with the labour board): 564 alive (with pots off: 567; in 12c with pots needed: 358). Deaths: two town farms on three seeds and the smith's household on one; 20–36 pots fired a seed, 19–28 broken. D50.
+- **Survey** (60 days, seeds 1–16, theft and pots off; alive with the labour board / without): 567 / 573 (after D47: 571 / 572). With the board: seed 6 at 34, seed 10 at 29; without: seed 15 at 33; every other seed 36.
+- **The budget** (today's prices, net coin a year before / after comforts): hamlet baker -39 / -39 (before: -51), woodward +32 / +1, town baker -9 / -9, hamlet farmer -18 / -7, town farms A +6 / 0, B +2 / 0, C -65 / -13, smith -37 / +35, shop -65 / +31, inn -104 / 0, carter +102 / 0. Grain 0.72 and 0.74, bread 0.72 and 0.91, firewood 0.17 and 0.47.
+
+### 14d, D47: the woodward's long days
+- **Built**: from summer to the end of autumn, while firewood is dearer than its base price on either board (as his household knows them) and his stock, with what's at his woodpiles, is below his stock space, the woodward's household works 2 hours longer (`HouseholdPlanner.long_days`, `plan["long_days"]`, `AIContext.work_end`). Test: `test_planner.gd`.
+- **Found**:
+  - **Winter fuel is in for three-quarters**: 76% of household-winters with the labour board, 74% without (after D46: 68% and 66%); by year with the board: 179, 174, 163 and 161 of 224. Many of those short are nearly there (14–19 of 20); a few have almost none, mostly households running out of coin.
+  - **Firewood is cheaper**: town firewood reaches its cap on 4 seeds with the board (before: 7) and 7 without; its median is 0.43f a bundle (1.72x; before: 0.55), the hamlet's 0.16.
+  - **The woodward** ends with 75–508f (before: up to 656) and pays his way on paper (+4f a year before comforts).
+  - **Deaths**: the hamlet baker's household on seed 15 with the board and on seeds 3 and 15 without (days 41–56); the smith's household on seed 3 with the board (days 50–53; 3 of 20 bundles in its third winter). D48, D49.
+- **Survey** (60 days, seeds 1–16, theft and pots off; alive with the labour board / without): 571 / 572 (after D46: 576 / 562). With the board: seed 3 at 33, seed 15 at 34; without: seeds 3 and 15 at 34; every other seed 36.
+- **The budget** (today's prices, net coin a year before / after comforts): woodward +4 / +1, hamlet baker -51 / -51, town baker +5 / 0, hamlet farmer -18 / -7, town farms A +9 / 0, B +5 / 0, C -63 / -10, smith -39 / +34, shop -66 / +31, inn -107 / 0, carter +101 / 0, hunter +31 / +2, manor +171 / 0. Firewood 0.16 (hamlet) and 0.43 (town); grain 0.73 and 0.75; bread 0.77 and 1.01.
+
+### 14d, D46: winter fuel laid in over summer and autumn
+- **Built**: households buy toward winter's fuel from the start of summer, a share for each of those 8 days so far (`HouseholdPlanner.winter_stock`: on the nth day, n eighths of what winter's hearths burn), instead of over the 4 days of autumn only. Test: `test_planner.gd`.
+- **Found**:
+  - **Winter fuel is in for a few more**: 68% of household-winters with the labour board, 66% without (before: 62% and 63%); by year: 144, 167, 158 and 141 of 224 with the board. Many of the short are nearly there (16–19 of 20); some are far short (0–8).
+  - **Town firewood still reaches its cap** on 7 seeds (before: 6–7), and sits higher in summer now that the buying starts then (its median 0.55f a bundle, from 0.44). The region makes about 65 bundles a day against 45–55 burned plus about 40 a day laid in for winter. D47.
+  - **The woodward ends among the five richest** on 10–11 seeds (59–656f).
+  - **Deaths**: none with the labour board. Without it: the hamlet baker on seeds 1 and 15 (days 55 and 41), the shop's household on seed 5 (day 47; no fuel in its third winter), and on seed 16 the Bond farm (it kept 1 of 50 kg of seed in year 2) and the smith's household (days 43–53).
+- **Survey** (60 days, seeds 1–16, theft and pots off; alive with the labour board / without): 576 / 562 (before: 572 / 574). Without the board: seeds 1, 5 and 15 at 34, seed 16 at 28; every other seed 36.
+- **The budget** (today's prices, net coin a year before / after comforts): woodward +73 / +1, hamlet baker -54 / -54, town baker -14 / -14, hamlet farmer -18 / -6, town farms A +2 / 0, B -2 / 0, C -68 / -7. Firewood 0.19 (hamlet) and 0.55 (town, 2.19x); grain 0.73 on both.
+
+### 14d: the woodward's woodpiles (D45)
+- **Built** (`sim/woodpiles.gd`, `Woodpiles`; the `woodpile` workstation):
+  - **A woodpile by each cart stop**, the woodward's: the hamlet's by the cross, Hale Market's in the square. Storage stations count where they stand (`WorldState.settlement_of_inventory`).
+  - **Shipping** (`Woodpiles.to_ship`, `plan["ship"]`): when the town's price, as he last heard it, beats the hamlet's by more than the freight (0.25f a bundle), and while hamlet firewood is no dearer than its base price, his household carries firewood to the hamlet's woodpile (`TradeJobs.Woodward`, `ww:ship`): 2 days of the town's bids, less what's on the woodpiles or the cart, at most a cartload, whole lots, out of what he has beyond his own use and a lot for the hamlet's board. What's sent isn't offered on the hamlet's board.
+  - **The cart** (`CartSystem.depart`, `_advance`): leaving the hamlet the carter loads it on a freight tab (`Cart.freight_owed`, saved; 1f per 20 kg; nothing more past 20f) and sets it down on the town's woodpile; leaving town he takes the takings off it, keeps his freight, and sets the rest down on the hamlet's woodpile, with the news of the town's board. The household brings the takings home (`ww:takings`).
+  - **Selling** (`Woodpiles.asks_away`, `orders["sell_away"]`, `HouseholdPlanner.ask_price`): asks on Hale Market's board from the woodpile, never below his cost plus the freight, plus 10%; buyers pay at the woodpile (`Market.pay_place`).
+  - The budget sells the town's firewood from the woodpile at the town's price, the woodward paying the freight.
+  - Tests: `test_woodpile.gd` (7).
+- **Found**:
+  - **The first rule drew the hamlet short.** Shipping whenever the town paid more pulled hamlet firewood up to its 4x cap on 4 seeds, and the hamlet baker's household starved on 2–3 (it spent its coin on fuel). Hence the rule that the hamlet's buyers come first (no shipping while hamlet firewood is above base) and whole lots only (odd bundles stranded on the town's woodpile could never be sold).
+  - **Town firewood comes off its cap on most seeds**: it reaches 1.00 on 6–7 seeds of 16 (before: 15–16); the hamlet's stays at 0.11–0.66.
+  - **The woodward pays now**: +15f a year before comforts at today's prices (before: -37), and ends among the five richest households on 10–11 seeds (57–624f). The carter's freight on it is about 140f a year.
+  - **Winter fuel is still short**: in at the start of winter for 62% of household-winters with the labour board and 63% without (before: 64% and 59%). The region doesn't make enough before winter: the woodward's two fell and split 10–13 hours a day between them (40–65 bundles), the town's bids go unfilled (50–180 bundles a day in autumn), and households buy their winter fuel only over the 4 days of autumn, while the woodward's stock builds up unsold in summer. D46.
+  - **Deaths**: seed 7 with the board, the Akerman farm (4, days 57–59; it kept 7 of 50 kg of seed in year 3); without, the hamlet baker on seeds 9 and 15 (days 41 and 60: its coin lasts about 2.1 years on paper).
+- **Survey** (60 days, seeds 1–16, theft and pots off; alive with the labour board / without): 572 / 574 (before: 570 / 576). Seeds with deaths: with the board, 7 (32); without, 9 (35) and 15 (35); every other seed 36.
+- **The budget after 14d** (today's prices, net coin a year before / after comforts): woodward +15 / +1 (before: -37 / -29), hamlet farmer -18 / -7, hamlet baker -58 / -58, town baker -1 / -1, town farms A +7 / 0, B +3 / 0, C -63 / -8, smith -36 / +37, shop -64 / +34, inn -103 / 0, carter +103 / 0, hunter +28 / +2, manor +170 / 0. Firewood 0.17 (hamlet, 0.68x) and 0.44 (town, 1.78x; before: 0.11 and 0.54); grain 0.72 and 0.73.
+
+### 14c: the trades that pay (D44)
+- **Built**:
+  - **The lord's assize** (D44 a; `Market.ASSIZE`, `Market.price_floor`): grain never sells below 0.6x base (0.72f a kg) on either board. No ask for it is posted below that, no deal is struck below it (not even at a friend's discount), its reference price stays above it, and the planner bids at least that (`_bid`, `_short`), its asks and markdowns stop there (`_ask`, `mark_down_unsold`).
+  - **The bakers' oven and mill lease** falls from 6d to 2d a year (`StartingVillage._set_dues`).
+  - **The woodward keeps a flail on its shelf** (found by tracing; `STOCK_SPACE`, `MADE_BY`, `TradeJobs.Woodward._at_bench`): it starts with one for sale and makes another at the workbench from a plank when that sells.
+  - Tests: the assize (`test_market.gd`), the lease (`test_planner.gd`), the woodward's flail (`test_pottery.gd`).
+- **Found**:
+  - **Fires burned the farms' only flails, and nobody made flails.** The woodward sold flails but never stocked any, so the KIT rule (12c) had nothing to buy: on seed 3 a house fire burned a town farm's flail on day 17, its next harvest (143 sheaves) rotted on the threshing floor, and its household starved. With the woodward's flail the farm buys it the next day. This was most of the farms' deaths in every survey since 12c, and most of the spoiled sheaves.
+  - **The assize alone** (before the flail fix) gave 511 alive with the labour board against 519 before it: within the swing between near-identical builds. The gain is the flail's.
+  - **Grain sits at the floor**: 0.72–0.74f a kg nearly all the time on both boards, at most 1.20 except seed 15 (2.59 in town, 4.66 in the hamlet without the board). On paper the region has 131 kg of grain to spare a year, so the farm last in line sells little.
+  - **Remaining deaths**: seed 4, the town smith (day 53); seed 11, the Akerman farm (4, days 58–60) and a Wheeler (day 54); all starvation, with the labour board. None without it.
+  - **Spoilage**: 515 sheaves with the board and 13 without (before: 2,641 and 2,329); grain 747 and 540 kg; bread 4,052 and 4,142 loaves.
+  - **Winter fuel**: in for 64% of household-winters with the board and 59% without; town firewood at its 4x cap (1.00f a bundle) on 15–16 seeds, the hamlet's at 0.11. Nobody dies of cold (only hunger and fire kill), but grain can't be cooked without fuel.
+- **Survey** (60 days, seeds 1–16, theft and pots off; alive with the labour board / without): 570 / 576 (before: 519 / 523).
+
+| seed | with | without | seed | with | without |
+|---|---|---|---|---|---|
+| 1 | 36 | 36 | 9 | 36 | 36 |
+| 2 | 36 | 36 | 10 | 36 | 36 |
+| 3 | 36 | 36 | 11 | 31 | 36 |
+| 4 | 35 | 36 | 12 | 36 | 36 |
+| 5 | 36 | 36 | 13 | 36 | 36 |
+| 6 | 36 | 36 | 14 | 36 | 36 |
+| 7 | 36 | 36 | 15 | 36 | 36 |
+| 8 | 36 | 36 | 16 | 36 | 36 |
+| 1–8 | 287 | 288 | 9–16 | 283 | 288 |
+
+- **The budget after 14c** (today's prices, net coin a year before / after comforts): hamlet farmer -17 / -4 (before: -47 / -15), town farms A +12 / 0, B +8 / 0, C -59 / 0 (last in line to sell), town baker +12 / 0 (before: -11 / -11), hamlet baker -53 / -53 (bread 48f against grain 47f, rent and lease 24f, its town stall 24f: too few buyers in the hamlet), woodward -37 / -29 (firewood 0.11 in the hamlet), hunter +33 / +2, smith -35 / +43, shop -62 / +40, inn -103 / +1 (dearer grain), carter +105 / 0, manor +180 / 0. Grain 0.73 (hamlet) and 0.74 (town), bread 0.74 and 1.02, firewood 0.11 and 0.54.
+
+### 14b: a grain margin (D43)
+- **Built**: threshing gives 1.15 kg of grain a sheaf (about 4.6:1; `thresh.tres`), and sheaves keep 16 days (`wheat_sheaf.tres`; stooks dry in the field). The farmer takes the recipe's grain off the threshing floor, and the labour board values a hand's day by it (both assumed 1 kg). `test_content.gd` checks the yield. The budget's buyers now take the hunter's venison as part of their ready food: farms and bakers eat their own (it had charged the hamlet farmer 37f a year for venison).
+- **Found**:
+  - **The famines before the harvest are mostly gone**: grain stays within 0.30–1.20f a kg on 13–14 seeds of 16 (it reached its 4.80 cap on most collapsed seeds before). Seed 15 with the labour board (13 alive) and seed 3 without (10) still collapse.
+  - **Sheaves still spoil**: 2,641 and 2,329 a survey even keeping twice as long, so threshing (one floor a settlement, one thresher a household at a time) is the limit, not the keeping.
+  - **On paper the region now has 73 kg of grain to spare a year**, but grain still sells at 0.30x base, and the farms, the bakers and the woodward still lose coin (D44).
+  - **First deaths listed**: farmers 16 and 18, bakers 12 and 4, smiths 5 and 7.
+- **Survey** (60 days, seeds 1–16, theft and pots off; alive with the labour board / without): 519 / 523 (before: 450 / 469).
+
+| seed | with | without | seed | with | without |
+|---|---|---|---|---|---|
+| 1 | 36 | 36 | 9 | 34 | 30 |
+| 2 | 36 | 34 | 10 | 30 | 36 |
+| 3 | 36 | 10 | 11 | 28 | 36 |
+| 4 | 36 | 36 | 12 | 36 | 30 |
+| 5 | 30 | 33 | 13 | 36 | 36 |
+| 6 | 34 | 30 | 14 | 36 | 36 |
+| 7 | 36 | 36 | 15 | 13 | 35 |
+| 8 | 33 | 33 | 16 | 29 | 36 |
+| 1–8 | 277 | 248 | 9–16 | 242 | 275 |
+
+- **The budget after 14b** (today's prices, net coin a year before / after comforts): hamlet farmer -47 / -15, hamlet baker -60 / -60, woodward -26 / -12, hunter +33 / +4, reeve +19 / 0, manor +214 / 0, smith -11 / +82, shop -46 / +78, inn -75 / +1, town baker -11 / -11, carter +121 / 0, town farms -25 to -60 / -21 to -24. Grain 0.35–0.36f a kg (0.30x), bread 0.51 (hamlet) and 0.68 (town), firewood 0.12 and 0.58.
+
+### 14a: the budget (D42)
+- **Built**: `game/tests/economy_budget.gd` (`tools\budget.cmd`) rewritten for today's economy: the planner's diet (buyers eat bread for half their meals and cook bought grain for the rest; the inn's meals are pottage), hearths banked at night (50 bundles a year), the hunter's tanning with the woodward's bark, the farms' flax fibre and the shop's linen and shoes (made in the mix people wear clothes out, from fibre and leather as far as they go), pots worn by every batch of pottage and bought at the smith's. It runs the year twice, at base prices and at today's (each board's median reference price over 32 days on seeds 1–4, labour on, theft and pots off), and lists the trades that can't pay. Report: `docs/economy-budget.md`.
+- **Found** (one normal year, net coin before / after comforts):
+
+| Household | Base prices | Today's prices |
+|---|---|---|
+| Hamlet farmer | -27 / +10 | -78 / -32 |
+| Hamlet baker | -85 / -85 | -51 / -51 |
+| Woodward | +50 / +6 | -24 / -9 |
+| Hunter | +143 / +4 | +69 / +5 |
+| Reeve | +3 / 0 | +19 / 0 |
+| Manor | +180 / 0 | +220 / 0 |
+| Smith | -80 / +52 | -16 / +98 |
+| General shop | -85 / +57 | -48 / +97 |
+| Inn | -138 / 0 | -80 / 0 |
+| Town baker | -44 / -44 | -8 / -8 |
+| Carter | +81 / 0 | +118 / 0 |
+| Town farmers A / B / C | +4 / +24 / -25 before; about 0 after | -39 / -33 / -49 before; -35 / -33 / -33 after |
+
+  - **Grain is too cheap and too short at once**: today it sells at 0.32–0.33x base (0.38–0.40f a kg), so every farm loses 33–78f a year and would be broke in 2–4 years; yet on paper the region is 19 kg short a year at base prices and 70 kg at today's (more comfort spending, more inn meals), before 1,800–2,300 sheaves a survey spoil. Each farm posts all its surplus after the harvest, the unsold asks drag the price to its floor, and the grain runs out before the next harvest.
+  - **The bakers can't pay even by design**: buyers eat bread for only half their meals now, and the bakers' rent and oven lease (40f a year) haven't moved. The hamlet baker loses 85f a year at base prices, 51f at today's.
+  - **The smith, the shop and the inn live on comforts**: before comforts they lose 16–138f; the coin comes from the manor (+220f), the carter (+118f) and the hunter (+69f), who spend their surplus on clothes, inn meals and tools.
+  - **Firewood splits by settlement**: 0.11f a bundle in the hamlet (0.45x), 0.58f in town (2.3x); the woodward, selling in the hamlet, loses 24f before comforts.
+  - **Flax and leather are made but little used**: the farms scutch 20 kg of fibre a year and the shop's clothes take 4–6 kg; the hunter tans 4 leather and the shop's shoes take 2–3.5.
+- **Not modelled**: the labour board's wages, loans, alms, theft, the carter's own trading, the lord's reserve rule.
+
+### D41: the balance pass before the routines
+- **Decided** (2026-11-24): step 14, the balance pass, comes before step 13, the NPC routines. D42 asks the pass's target and order. Nothing was built.
+
+### D40: pots not needed until the balance pass
+- **Built**: `WorldState.pots_needed` (off by default, saved), like theft (D28): pots are still made, sold and worn, but a household without one still cooks its pottage (`JobSystem.tool_needed`, `AIContext.can_cook_pottage`; a pot there still wears) and buys one only as it would a worn tool (not first, not on credit, not paid in grain; the farms' sickle and flail and the woodward's axe stay tools they can't do without). The console's `pots on|off`, `--pots` for the sim and the survey. Tests: `test_pottery.gd` runs its rules with the need on and checks it off (cooking without a pot, a pot still bought, kept in the save); `test_console.gd` the switch.
+- **Survey** (60 days, seeds 1–16, theft and pots off; alive with the labour board / without): 450 / 469 (12b: 427 / 486; with pots needed: 358 / 293). Farmers among the first deaths: 16 and 16 (with pots needed: 66 and 53). Sheaves spoiled: 2,266 / 1,779. Pots: 390 and 398 fired, 327 and 341 broken over the 16 seeds.
+
+| seed | with | without | seed | with | without |
+|---|---|---|---|---|---|
+| 1 | 16 | 36 | 9 | 36 | 34 |
+| 2 | 36 | 20 | 10 | 34 | 36 |
+| 3 | 36 | 14 | 11 | 14 | 33 |
+| 4 | 6 | 36 | 12 | 36 | 36 |
+| 5 | 36 | 23 | 13 | 36 | 36 |
+| 6 | 32 | 25 | 14 | 32 | 25 |
+| 7 | 28 | 33 | 15 | 8 | 14 |
+| 8 | 34 | 36 | 16 | 30 | 32 |
+| 1–8 | 224 | 223 | 9–16 | 226 | 246 |
+
+### 12c: pottery (D39)
+- **Built**:
+  - **Content**: clay, wet and dried pots, the cooking pot (a tool: 1.5 kg, 3f, 60 uses; `ItemDef.breaks`: worn out, it's thrown away and never mended). A clay pit on the town's pasture; a potter's wheel, a drying shelf (20 at once, 2 days) and a kiln (20 at once, a bundle of firewood for two, 12 hours) in the smith's yard. Recipes: dig clay (10 kg, 30 minutes), throw a pot (2 kg, 30 minutes), dry pots, fire pots. Cook pottage takes a pot.
+  - **The pot at home**: a tool kept at home is used where it is when the work is at home (`JobSystem._work_tool`), so nobody carries off the household's pot; each batch of pottage wears it by 1, and at 0 it breaks (destroyed, "broken").
+  - **Households**: each starts with a pot, 25–100% worn (its own RNG stream); the smith has 4 new ones for sale (and keeps one). The cook and the innkeeper cook pottage only with a pot (`AIContext.has_pot`); without one the plan buys a day's bread. A worn pot is replaced at the counter like a worn tool, and no worn tool is replaced while the household has a good one of the kind besides (`"spare"`; repairs are unchanged).
+  - **Tools it can't do without** (`HouseholdPlanner.KIT`: a pot for all; a farm's sickle and flail; the woodward's axe): one a household has none of (not one at the smith's for repair) is shopped for first, its price kept aside before the food bids, borrowed for (Credit) and, for a farm, paid in grain from its food grain if need be.
+  - **The smith** (`TradeJobs.Potter`, kind "pottery"): fired pots home, dried pots into the kiln, wet pots onto the shelf, pots thrown toward the target (6), clay dug for them; all at most 55, below his repairs (56) and finished tools going home (57). He bids for the kiln's firewood.
+- **Found**:
+  - **The chain runs**: 12–32 pots fired a seed and 15–30 broken (754 and 655 over 32 runs in one build). The inn goes through a pot every 5–6 days; bakers and the carter barely wear theirs.
+  - **A broke household can't replace its pot**: seed 11: the rent took the Akermans' coin, their pot broke on day 16 and they starved by day 21 with grain they couldn't cook. Hence a missing pot first, borrowed for or paid in grain.
+  - **A household with none of a tool never replaced it** (an old gap): seed 3 without labour: a fire burned the hamlet farm's cottage on day 4 with its only flail (and its pot); its 274 sheaves spoiled on the floor and it ate its seed. Hence the kit rule.
+  - **Pottery outscored the smith's repairs** (throwing boosted to 62): his household made pots while the farms' sickles waited at the forge. Capped at 55.
+  - **Survival fell, and only part of it is the pot** (alive with the labour board / without): 12b 427 / 486; 12c first build 366 / 363; with pottage needing no pot 446 / 368; with the score cap and a pot first only when there's none 338 / 340; with the kit rule (final) 358 / 293. Farmers lead the first deaths (53–66, against 16 in 12b), and sheaves spoiled rose to 2,837 / 4,367 (12b: 2,701 / 1,989). With the board on, needing a pot costs about 80–90. Without it, every 12c build sits 120–190 below 12b whether pots are needed or not, which I couldn't pin on one change (seed 3: 36 alive in 12b, 2–12 in every 12c build). D40 asks how to go on.
+- **Survey** (final build; 60 days, seeds 1–16, theft off; alive with the labour board / without):
+
+| seed | with | without | seed | with | without |
+|---|---|---|---|---|---|
+| 1 | 13 | 16 | 9 | 31 | 33 |
+| 2 | 22 | 33 | 10 | 36 | 0 |
+| 3 | 15 | 2 | 11 | 6 | 9 |
+| 4 | 29 | 33 | 12 | 20 | 23 |
+| 5 | 29 | 8 | 13 | 30 | 27 |
+| 6 | 32 | 22 | 14 | 33 | 5 |
+| 7 | 31 | 29 | 15 | 1 | 20 |
+| 8 | 19 | 27 | 16 | 11 | 6 |
+| 1–8 | 190 | 170 | 9–16 | 168 | 123 |
+
+- **Tests** (`test_pottery.gd`, 8): the chain in the content; everyone starts with a pot, the smith with 4 to sell; cooking wears the pot by the hearth (not carried) and a worn-out one breaks and is never mended; without a pot, bread and a pot at the smith's; a worn pot replaced before it breaks, not with a new one at hand; the smith digs, throws, dries and fires pots and brings them home; a broke farm borrows and offers grain for a pot; a lost flail is bought again, sickles at the smith's for repair aren't missing. `test_spoilage.gd`'s cook gets a pot; `test_content.gd` counts the new content.
+
+### 12b: flax and linen (D38)
+- **Built**:
+  - **Content**: flax (a plant like the wheat: sown in spring, 20 g of seed a tile, ripe in 7 days, hurt by frost and dry spells), flax seed, flax straw, retted flax, flax fibre (4f a kg, lots of 1 kg), linen yarn and linen (a bolt, 20f). A retting pit (30 kg at once) and a loom. Recipes: sow flax, pull flax (1 kg of straw and 40 g of seed a tile), ret flax (6 days), scutch flax (1 kg of retted flax to 200 g of fibre, 12 minutes), spin yarn (100 g an hour), weave linen (a kilo of yarn to a bolt in 4 hours), sew a tunic (3 hours), sew hoods (two, 2 hours), cut linen strips (20, 1 hour). Tunics, hoods and strips are made now; cloaks stay imported.
+  - **Map**: a 25-tile flax plot beside each farm's cottage (field tiles kept for flax: `WorldState.field_plants`, saved; `Household.flax_tiles`), each farm's retting pit on the stream's bank, the shop's loom, and 600 g of flax seed at each farm.
+  - **Generic crops**: sowing and harvesting recipes name their plant (`RecipeDef.plant`; site `ripe_crop`, effects `sow` and `harvest`), so flax uses the wheat's rules: seasons, frost, dry spells, the owner's rights.
+  - **The farms** (`TradeJobs.Farmer._pull_flax`, `_flax`): pull ripe flax before threshing; when the wheat leaves time, sow the plot in spring, take the straw to the pit, fetch the retted flax home and scutch it at the table toward the plan's fibre target (stock space 10 kg), which they offer on the board.
+  - **The shop** (`TradeJobs.Weaver`, kind "weaving"): spins, weaves and sews toward its targets (6 tunics, 6 hoods, 10 strips) and bids for the fibre the bolts it's short of take. The carter carries fibre.
+  - **Only with the makings** (`HouseholdPlanner.MAKINGS`): making fibre, the shop's linen clothes, its shoes and its packs is on the agenda only while some of what they're made from is at hand.
+- **Found**:
+  - **The chain runs**: 4–45 kg of fibre scutched a seed in 60 days (863 kg over the 32 runs), 0–16 bolts woven (96), 0–9 tunics (51) and 0–12 hoods (88). Fibre piles up at the farms (6–9 kg each by day 40 on seed 1), since the shop needs little: it starts above its targets, and clothes are bought only as a comfort.
+  - **Every farm counted as busy all year, until the makings rule**: a fibre target with no fibre put "make fibre" on its agenda at nearly 1.0 even with nothing to scutch, so its people weren't offered on the labour board (which takes only households with nothing pressing). With the board on, survival fell to 358 of 576 (12b0: 419) and 4,049 sheaves spoiled before threshing (12b0: 2,726). The same build with no flax ever sown gave 434 and 2,493. With the makings rule: 427 and 2,701, and 286 hires (before: 228; 12b0: 297). Without the board the rule changes almost nothing (487 before, 486 after).
+  - **A fire can end a farm's flax**: on seed 1 the Bonds' cottage burned on day 5 with 100 g of their seed. A farm whose seed burns between the harvest and spring can never sow flax again: nobody sells flax seed.
+  - **Seed 16 collapsed to 0 with the board on** (12b0: 13; with no flax: 14): the hamlet bakers starved on day 24 and the hamlet farm on days 28–29 after eating its seed, with 528 sheaves spoiled and grain at its 4.80 cap. Seed 16 spoils 400–580 sheaves in nearly every build.
+  - **The README** listed the leather chain's output under the sim; it's the survey's (fixed).
+- **Survey** (60 days, seeds 1–16, theft off; alive with the labour board / without):
+
+| seed | with | without | seed | with | without |
+|---|---|---|---|---|---|
+| 1 | 19 | 34 | 9 | 36 | 36 |
+| 2 | 29 | 36 | 10 | 26 | 36 |
+| 3 | 33 | 36 | 11 | 18 | 33 |
+| 4 | 32 | 36 | 12 | 36 | 30 |
+| 5 | 31 | 12 | 13 | 36 | 36 |
+| 6 | 12 | 34 | 14 | 27 | 36 |
+| 7 | 36 | 36 | 15 | 29 | 17 |
+| 8 | 27 | 25 | 16 | 0 | 13 |
+| 1–8 | 219 | 249 | 9–16 | 208 | 237 |
+
+- **Tests** (`test_linen.gd`, 7): the chain in the content; a farm sows its plot and pulls it (25 kg of straw and twice its seed home); it rets 10 kg in its pit by the stream, fetches it after 6 days and scutches it toward its target; the shop spins, weaves and sews a tunic; the shop bids for fibre and a farm offers its fibre; the flax plots survive a save; the fibre task is on the agenda only with retted flax at home. `test_village.gd` and `test_world_map.gd` count the flax plots (1,000 field tiles); `test_content.gd` the new items, recipes, stations and plant.
+
+### D37: brewing after the balance pass
+- **Decided** (2026-11-21): brewing waits until after the balance pass, since grain already runs short before the harvest; 12b is textiles instead (D38 asks how). Nothing was built for it.
+
+### 12b0: the woodward's fuel and the inn's food (D36)
+- **Built**:
+  - **The woodward's fuel** (`HouseholdPlanner.woodward_wood`): its household counts its fuel like everyone else's, with the firewood at its chopping block and its logs there (5 bundles each, while it has an axe) as well as at home. With none it rations, bids for firewood and gathers deadwood (`HouseholdJobs.Deadwood`, which skipped the woodward before).
+  - **The inn's own people first** (`Shops.meals_for_sale`, `Shops.inn_family`): a meal for each of its own people is kept back from guests, and the innkeeper cooks for them as well as for sale.
+  - **The other settlement's shops** (`HouseholdPlanner._shop_elsewhere`): food or fuel still wanted urgently, with no shop at home and the other board not known to have it within the bid, is bought at a shop in the other settlement (up to the bid × 1.25). Ready food none of those shops have is made up with another (the hunter's smoked venison, 500 g a meal) at the same price a meal. The trip's test is shared (`_trip_buys`), so the two never go for the same thing.
+  - **Goods left in hand go home** (`HouseholdJobs.PutAway`): the score-2 chore now takes home any of the household's goods someone carries, not only tools and coin.
+- **Found**:
+  - **The inn starved with coin in a town with no food for sale**: on seeds 1 and 10 neither board had grain for days before the harvest, and the town baker had no bread. The inn (2 days of food, like every buyer) sold its last pottage to hungry guests while the hamlet baker's counter had 7–13 loaves at a third of its bid (seed 1: 338f, seed 10: 600f). Its plan sent no one, since shopping looked only at its own town and a trip only at the other board, which had no bread.
+  - **The woodward's household dies late now** (days 37–57, during regional famines), not first. On seed 12 without labour it starved on day 54 with 10 kg of its grain in one member's hands after a carry failed: the plan counted it as food, the cook finds grain only at home. The put-away fix answers that.
+  - **What still kills**: of the first deaths listed (up to 6 a seed), the inn's fell from 34 to 13 (7 before the last fix); the manor's from 5 to 0. The rest are the town farms (27), the smiths (32) and the bakers (39), in regional grain shortages (grain at its 4.40–4.80 cap in town on the collapsed seeds). The hamlet bakers are among the first deaths on 11 runs of 32 (11b: 8; 12a: 6), as early as day 17 (seed 16 without labour: no grain on either board from day 12, and 2.5 kg of flour, less than a baking, counted as 5 meals but never baked).
+  - **A shut counter**: on seed 1 without labour the inn's member walked to the hunter's for venison, found the counter shut (the hunter out hunting), and the household starved on day 24.
+- **Survey** (60 days, seeds 1–16, theft off; alive with the labour board / without):
+
+| seed | with | without | seed | with | without |
+|---|---|---|---|---|---|
+| 1 | 16 | 26 | 9 | 25 | 36 |
+| 2 | 29 | 29 | 10 | 31 | 35 |
+| 3 | 21 | 28 | 11 | 5 | 25 |
+| 4 | 36 | 18 | 12 | 31 | 23 |
+| 5 | 31 | 36 | 13 | 32 | 18 |
+| 6 | 31 | 36 | 14 | 36 | 36 |
+| 7 | 36 | 36 | 15 | 10 | 31 |
+| 8 | 36 | 36 | 16 | 13 | 6 |
+| 1–8 | 236 | 245 | 9–16 | 183 | 210 |
+
+  - **In all**: 419 and 455 of 576 (12a: 385 and 427; 11b: 453 and 507). Before the put-away fix, 429 and 478. Single seeds moved by up to 20 between those two builds (seed 1 with labour 34 → 16; seed 16 without 13 → 6, seed 14 21 → 36), so the survey still can't judge a small change seed by seed; only the totals over 16 seeds mean much.
+  - **Leather**: 2–6 tanned a seed, 0–12 pairs of shoes, no packs; 200–500 kg of bark stripped.
+- **Tests** (4 new): `test_services.gd`: the inn keeps its family's meal. `test_planner.gd`: a starving household buys bread at the other settlement's baker when its board there has none; with no bread anywhere it buys the hunter's venison (500 g a meal, at the bread's price a meal); the woodward counts its block's logs and, with no wood at all, rations, bids for firewood and gathers deadwood. `test_ai.gd`'s put-away test also sends grain home.
+
+### 12a: tanning and leatherwork (D35)
+- **Built**: content: bark (by weight, 0.5f a kg, lots of 10 kg; felling gives 2 kg after its 3 logs), leather (2 kg, 9f, lots of 2), the tanning pit (up to 4 loads), `tan_hide` (a hide, 2 kg of bark and a water; 30 minutes, then 6 days), `make_shoes` (1 leather, 2 pairs, 2 hours, knife) and `make_pack` (2 leather, 3 hours); hides are worth 4f (12f before: at 12f tanning wouldn't pay); shoes and packs are made now, not only starting stock. Map: a tanning pit in the hunter's yard, a workbench in the shop (on its home tile, so what's made goes straight to the stores). Planner: stock space for the woodward's bark (20 kg), the hunter's leather (6) and the shop's shoes (6) and packs (2); the hunter bids for the bark his hides need, the shop for the leather its shoes and packs need. The woodward's felling drops the bark at his block with the logs; the hunter loads the empty pit with up to 4 hides (`TradeJobs.Hunter._tan`) and brings the leather home; `TradeJobs.Leatherworker` (kind "leatherwork") makes shoes and packs at the shop. Counters sell bark (woodward) and leather (hunter); the carter carries leather.
+- **Fix**: a hired day cut short could leave the farm's flail with the hand (seed 1: Matilda Pistor kept the Bonds' flail from day 8, and their 133 sheaves spoiled). `HouseholdJobs.ReturnGoods` (score 63) takes another household's things back unless today's hire there still needs them, and the Wages job comes for a day never started if the hand holds the employer's things. With it, seed 1 spoiled no sheaves.
+- **Found**:
+  - **The chain runs, slowly**: 2–5 leather tanned a seed in 60 days (from about 10 deer), shoes made on one seed only (the shop starts with 10 pairs, above its target of 6, and leather reaches town by the carter), no packs; 280–470 kg of bark stripped a seed, nearly all of it left at the woodward's block (the hunter takes 2 kg a hide).
+  - **Survival fell**: with the labour board, 385 of 576 alive (453 after 11b); without it, 427 (507).
+  - **No single change explains it** (seeds 1–8 without labour; 11b: 279): no bark from felling 245, hides at 12f 248, no bark offered 245 (these three stop tanning: 229 against about 246 is tanning's own cost), the carter not carrying leather 230, the shop making no leather goods 248, no new stations 250, the shop's bench moved off its home tile 231, the new return chore taken out 229 (it never fired). Seeds swap between surviving and collapsing from variant to variant (seed 3: 20 in most, 36 without the stations).
+- **Survey** (60 days, seeds 1–16, theft off; alive with the labour board / without):
+
+| seed | with | without | seed | with | without |
+|---|---|---|---|---|---|
+| 1 | 31 | 33 | 9 | 34 | 29 |
+| 2 | 30 | 36 | 10 | 14 | 35 |
+| 3 | 12 | 20 | 11 | 6 | 9 |
+| 4 | 34 | 36 | 12 | 36 | 26 |
+| 5 | 9 | 24 | 13 | 36 | 36 |
+| 6 | 35 | 25 | 14 | 34 | 29 |
+| 7 | 34 | 36 | 15 | 16 | 26 |
+| 8 | 9 | 19 | 16 | 15 | 8 |
+| 1–8 | 194 | 229 | 9–16 | 191 | 198 |
+
+- **Tests** (`test_leather.gd`, 5): the chain in the content; the hunter tans two hides in one batch and brings the leather home after 6 days; the shop makes two pairs of shoes from a leather; the hunter bids for bark and the shop for leather; someone else's flail goes back. `test_content.gd` counts the new items, recipes and station; `test_planner.gd` the woodward's bark target; `test_labour.gd`'s woodward's hand may note a skipped bark drop.
+
+### 11b: the woodward's hands and haulers (D34)
+- **Built** (`sim/labour.gd`): `Labour.requests` lists a household's tasks, each bidding within what's left of its spare coin: "farm" (11a), "fell" (the woodward with its firewood below half its target and a second axe: one hand, worth a day of firewood at a bundle every 20 minutes) and "haul" (a household with a trip to the other board planned: one hand makes it, worth what buying there saves on its own bid; `Labour.hired_for` keeps its own members from going too). The hire now copies every right the employer holds (the woodward's cutting licence). Hiring moved to the end of the dawn plan, after the trips are planned. `HiredWork` gives "fell" the woodward's job and "haul" the household's `Trip`. The `trade` action trades for the employer when marked `"for"` (bids, pay and collect follow-ups marked too; no shop buys), and `stash` puts away the employer's goods too. Hires are counted by task (`stats["hires_by_task"]`, the sim's Labour line, the survey).
+- **Found**:
+  - **Hauls are the most hires**: 11–22 hires a seed in 60 days, 4–12 of them hauls, 4–8 farm hands and up to 7 woodward's hands; 6–65f a seed in wages, none owed. A hauler carries what fits (8 of 10 bundles in the test); the rest waits on the other board for the household.
+  - **Labour still leans negative**: 453 of 576 alive with it against 507 without (seeds 1–8: 246 against 279; 9–16: 207 against 228), with 7 seeds collapsing against 4; 11a's board gave 449. Twice in the same direction, about one spread apart: for the balance pass (D34).
+- **Survey** (60 days, theft off; alive, and with the board the hires, by task, and wages):
+
+| seed | with | without | hires (haul/farm/fell) | wages | seed | with | without | hires (haul/farm/fell) | wages |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 31 | 34 | 15 (6/6/3) | 6 | 9 | 36 | 24 | 16 (12/4/0) | 51 |
+| 2 | 30 | 36 | 22 (8/7/7) | 65 | 10 | 34 | 36 | 14 (6/8/0) | 16 |
+| 3 | 29 | 31 | 11 (7/4/0) | 22 | 11 | 9 | 35 | 17 (12/5/0) | 20 |
+| 4 | 35 | 36 | 12 (5/7/0) | 22 | 12 | 36 | 36 | 15 (9/6/0) | 12 |
+| 5 | 36 | 34 | 13 (5/8/0) | 33 | 13 | 23 | 36 | 17 (10/7/0) | 8 |
+| 6 | 23 | 36 | 14 (6/8/0) | 22 | 14 | 36 | 27 | 11 (4/7/0) | 10 |
+| 7 | 26 | 36 | 12 (5/7/0) | 48 | 15 | 26 | 19 | 20 (12/7/1) | 45 |
+| 8 | 36 | 36 | 15 (9/6/0) | 29 | 16 | 7 | 15 | 13 (7/6/0) | 13 |
+| 1–8 | 246 | 279 | | | 9–16 | 207 | 228 | | |
+
+- **Tests** (`test_labour.gd`, 2 more): the woodward's hand fells under its licence (the logs the woodward's, no timber theft); a hand makes a town household's trip to the hamlet's board, buying with its coin, bringing home what fits (the rest waiting for it) while none of its own goes. `test_market.gd`'s trip test clears the day's hires so one of the household's own goes.
+
+### 11a: the labour board and the farms' hands (D33)
+- **Built** (`sim/labour.gd`, GDD §34): at the dawn plan, after credit, `Labour.clear` settles yesterday's hires and clears each settlement's board. Employers (11a: farms) ask for up to 2 hands when today's sowing, reaping and threshing (6, 9 and 5 minutes a tile or sheaf) is more than their adults' 11-hour day, bidding up to a hand's day of grain within the coin they can spare. Workers (all but one adult of households short of coin or with nothing pressing; not the manor, the reeve, the carter, the inn or a household wanting hands) ask two meals' worth. One wage by §11's rule. A hire gives the worker the employer's rights for the day (handle its goods; use its stations and what it rents: day grants, revoked when it ends). `MarketJobs.HiredWork` (kind "hired") gives the worker the employer's trade job (`TradeJobs.Farmer` with the employer as household), its actions marked `"for"` the employer and with `"hire"`: what's made is the employer's (`JobSystem._finish_work`), takes and inputs are the employer's only, and a barn drop's lord's share is the employer's (`Obligations.lords_share`). The worker's own trade jobs wait (`AISystem.TRADE_KINDS`). `MarketJobs.Wages` (after 17:00, score 66): back to the employer's with its things, paid there (`wage` action); what it can't pay becomes a debt (`Credit.record_debt`). `WorldState.hires` is saved and hashed; the day's board in `stats["labour"]`.
+- **Tried and undone**: letting anyone entrusted with an owner's goods use its stations (for the hands); that covered the reeve's and the manor's households for all the lord's stations. The hire now grants the employer's stations by name. (It made no difference to the survey.)
+- **Shown**: the inspector's "Hired today" (a person) and "Hands today" / "Working for others today" (a household); the sim's Labour line; the survey's hires and wages; `--no-labour` for both.
+- **Found**:
+  - **Farm work is rarely short of hands**: a farm reaps its 200–300 tiles in about 2 days and threshes in 2–3 more, with nothing spoiling (seed 1). So hires come at harvest: 1–9 a seed in 60 days.
+  - **Wages**: 2–56f a seed in all, none left owed; on average from under 1f to about 9f a hire, depending on how many offer (seed 8's two: 13f and 7f, against a day's food of about 1–2f).
+  - **Survival is unclear**: seeds 1–8, 208 alive with the board against 279 without; seeds 9–16, 241 against 228 (449 against 507 of 576; 6 seeds collapse against 4). On seed 8 two hires by day 24 (a hamlet baker reaping for the hamlet farm) and the town collapses on day 40, which it doesn't without them; nobody kept another household's tools and no wage went unpaid. A run is that sensitive to who works when (D34).
+- **Survey** (60 days, theft off; alive, and with the board the hires and wages):
+
+| seed | with | without | hires | wages | seed | with | without | hires | wages |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 31 | 34 | 8 | 44 | 9 | 31 | 24 | 6 | 56 |
+| 2 | 32 | 36 | 7 | 30 | 10 | 35 | 36 | 8 | 13 |
+| 3 | 31 | 31 | 7 | 6 | 11 | 32 | 35 | 6 | 29 |
+| 4 | 23 | 36 | 7 | 28 | 12 | 36 | 36 | 5 | 50 |
+| 5 | 21 | 34 | 5 | 2 | 13 | 36 | 36 | 9 | 10 |
+| 6 | 26 | 36 | 6 | 45 | 14 | 34 | 27 | 6 | 7 |
+| 7 | 36 | 36 | 5 | 47 | 15 | 27 | 19 | 9 | 27 |
+| 8 | 8 | 36 | 3 | 29 | 16 | 10 | 15 | 1 | 15 |
+| 1–8 | 208 | 279 | | | 9–16 | 241 | 228 | | |
+
+- **Tests** (`test_labour.gd`, 7): the one wage (workers left over, employers left wanting, neither); a farm short of hands asks for them within its coin; who offers (short of coin, all but one; not the inn or the reeve; a household of one); a hand reaps for the farm (the sheaves the farm's, no theft) and is paid after 17:00, the day's rights ending and the sickle going back; an unpaid wage becomes a debt; a hand doesn't work their own trade that day; yesterday's hires settle at dawn (the wage owed) and hires survive a save.
+
+### 10b: wants, built and taken out (D30, D32)
+- **Built, then reverted**: `HouseholdPlanner.plan_wants` in place of the comforts (the commit "Step 10b: wants in place of the comforts", reverted after D32). The savings target was 4 days of the household's food spending (grain as pottage, half bread for those who buy their food; ×2 for a Greedy head), with dues due in 8 days, dues owed and loans kept aside on top; once savings were met, tools went at 40%; above twice the target, on market days, clothes, meals at the inn, a spare trade tool and a better table.
+- **Found**:
+  - **Wants cost lives**: 223 of 288 alive, against 279 with the comforts (both with the tools fix). Seeds 5 and 8 collapsed (15 and 7 alive) when the woodward's household starved and firewood ran out.
+  - **Neither part alone explains it**: 16 days of food as savings instead of 4 gave 228; keeping tools until 20% gave 242. With wants, households borrowed more: 341 loans on 8 seeds, 3260f lent, 1452f overdue at the end, against 292, 2837f and 1236f with the comforts. The households whose trades pay least spent their buffer and had nothing for a bad stretch.
+  - **The tools fix** was found while tracing it (below) and stays.
+  - **Tests and Godot's user folder**: two test suites run at once (two checkouts) share the user folder and clash over `test_save`'s files; one at a time, all pass.
+- **Survey** (60 days, seeds 1–8, theft off; alive):
+
+| seed | comforts + fix (kept) | wants + fix | wants, 16 days' savings | wants, tools at 20% |
+|---|---|---|---|---|
+| 1 | 34 | 29 | 32 | 31 |
+| 2 | 36 | 35 | 35 | 34 |
+| 3 | 31 | 33 | 9 | 27 |
+| 4 | 36 | 36 | 36 | 36 |
+| 5 | 34 | 15 | 24 | 22 |
+| 6 | 36 | 32 | 36 | 36 |
+| 7 | 36 | 36 | 36 | 35 |
+| 8 | 36 | 7 | 20 | 21 |
+| all | 279 | 223 | 228 | 242 |
+
+### Fix: tools and coin left in someone's hands
+- **Found while building 10b**: on seed 4, Agnes Woodward collected the axe from its repair, but her job was cut short before she put it away. Tools are fetched from home, so Ralph, who could fell, never found it; Agnes can't fell (a log needs 40 kg of room, she has 38). Firewood stopped, the household starved on days 29–30 and firewood ran out for everyone.
+- **Built**: `HouseholdJobs.PutAway` (score 2, just above resting): someone with nothing else to do, in their own settlement by day, takes the household's tools and coin home (tools by stack, the rest by `stash`).
+- **Survey** (60 days, seeds 1–8, theft off, on 10a and D31): 279 of 288 alive (259 without it): 34, 36, 31, 36, 34, 36, 36, 36.
+- **Tests** (`test_ai.gd`, 1): an idle person with the woodward's axe and coin puts them away, and the woodward can fetch the axe from home.
+
+### D31: lenders need +10
+- `Credit.MIN_OPINION` is 10 (it was §C3's 20, at which no loan was ever made). The alms tests in `test_planner.gd` and `test_services.gd` now have every neighbour think less of the household, since a trusted household borrows before it asks for alms. The survey at +10 is 10a's: 259 of 288 alive, 308 loans.
+
+### 10a: credit between neighbours (D29)
+- **Built** (`sim/credit.gd`, GDD §C3): at the dawn plan, a household short of coin for urgent food or fuel (urgency 0.5 or more) or its trade's inputs borrows from the other households of its settlement whose head thinks +20 or better of its head (`Credit.min_opinion`), the one with the most to spare first. A lender spares its coin at home beyond its savings target, its own bids and its dues. At most 8d owed in all. The coin is set aside at the lender's home as the borrower's, the borrower plans its bids again with it, and someone fetches it (`MarketJobs.Borrow`, score 69, before alms at 68 and paying deals at 65). Repaid from coin left after the day's bids and owed dues, oldest first, never the day it was lent (`MarketJobs.Repay`, score 63; the `repay` action). Due in 4 days; each overdue day the lender's head thinks 10 worse of the borrower's. Loans are kept in `WorldState.loans` (saved and hashed). Coin lent and waiting counts as the household's for its plan, its alms and the theft rule. The planner's `_orders` now reports `short_f` (coin short of what it needs) and `left_f` (coin left after its bids).
+- **Shown**: the household inspector's Credit line (owes, is owed, waiting at the lender's); the sim's Credit line; the survey's loans, lent, repaid and overdue. `--credit-opinion=N` for the sim and the survey.
+- **Found**:
+  - **At +20 nobody lends.** Opinions between neighbours stay near their starting +10: a fair trade adds 1 and the daily drift takes 1 back, so only a pair trading more than once a day climbs. On seed 1 every possible lender stood at +10 or +11 toward those short of coin, and in 60 days on 8 seeds not one loan was made (D31).
+  - **At +10, credit saves lives**: 259 alive against 229. Seed 5's firewood famine keeps 34 of 36 (4 without), seed 4 36 (25).
+  - **Who lends and who borrows**: coin goes from the shop (Mercer), the inn (Tavener), the carter and the hunter to the town farmers, the smith and the bakers. By day 60 about five of them are at the 8d limit and overdue (144–163f overdue on every seed): their trades don't pay, so credit delays rather than fixes it. That's for the balance pass.
+  - **Seed 6 does worse at +10** (18, against 30): the woodward's household, with no loans at all, loses its firewood (likely a fire) on day 26 and starves on day 34 with grain and 74f at home, since its planner never counts it short of fuel; firewood runs out everywhere a year earlier than without credit. The trajectories differ, the cause doesn't: a balance-pass item.
+- **Survey** (60 days, seeds 1–8, theft off; alive at +20 and at +10; at +10 the loans, coin lent, repaid and overdue at the end):
+
+| seed | +20 | +10 | loans | lent | repaid | overdue |
+|---|---|---|---|---|---|---|
+| 1 | 30 | 34 | 59 | 475 | 279 | 156 |
+| 2 | 34 | 36 | 36 | 285 | 128 | 156 |
+| 3 | 35 | 36 | 40 | 379 | 171 | 159 |
+| 4 | 25 | 36 | 36 | 356 | 201 | 155 |
+| 5 | 4 | 34 | 22 | 254 | 108 | 144 |
+| 6 | 30 | 18 | 47 | 505 | 357 | 148 |
+| 7 | 36 | 35 | 19 | 214 | 56 | 158 |
+| 8 | 35 | 30 | 49 | 388 | 158 | 163 |
+| all | 229 | 259 | 308 | 2856 | 1458 | 1239 |
+
+- **Prices** at +10: grain mostly 0.30–1.20 on both boards (seed 3 reaches 2.67 in the hamlet and 1.72 in town); town bread at its 4.40 cap only on seed 6.
+- **Tests** (`test_credit.gd`, 7; `test_inspector.gd`, 1): borrowing when short and trusted (and not at +10), the coin set aside and bids planned with it; credit before alms; fetching the coin; repaying from spare coin, never the same day; an overdue day costs 10 and ends the lending; the 8d limit and the lender's savings; loans survive a save; the household inspector shows loans.
+
+### D28: theft switched off; content before the balance pass
+- **Built**: `WorldState.npc_theft` (saved and hashed; off in a new world, and in saves from before it), checked first by `Theft.wants_to_steal`. The console's `theft [on|off]`; `--theft` for `headless_sim.gd` and the survey (it replaces the survey's `--no-theft`). The rest of 9a and 9b stays as it was: alms through the day, the crime records and reports.
+- **Survey** (60 days, seeds 1–8, theft off): 229 of 288 alive (seeds 30, 34, 35, 25, 4, 30, 36, 35); 9a's run with theft off gave 230. The first deaths (the survey lists six a seed): bakers 8, farmers 8, the inn 3, the manor 3, smiths 3, the woodward's 2, the hunter 1; the earliest on day 24 (seed 1). Seed 5 falls to 4 of 36 once firewood runs out.
+- **Tests** (2 more): theft switched off stops even a desperate thief, is off in a new world and is kept in a save; the console's switch.
+
+### 9b: reports to the lord's officers
+- **Built** (`sim/law.gd`, GDD §37): every crime is kept in `WorldState.crimes` (saved and hashed; the record has who saw it, the owner wronged, whether and to whom it was reported). `WorldState.record_crime` goes through `Law.record`. Each theft (food, the lord's deer or trees, a harvest; not arson) turns its witnesses against the thief at once: −15, or −40 for one who was robbed (moved from 9a's `Theft` and now for every kind of theft). A witness outside the criminal's household reports to the reeve, the steward or the lord on meeting one: both awake, within 4 tiles, nothing between them; checked every 10 ticks by the `Law` system (after fire). An officer who sees a crime knows at once. Once reported: the criminal's reputation with the Barony falls by its `crime_reputation` (theft −10, poaching −15, timber −10, any other −10), and those robbed who didn't see it think 40 worse of the thief. `WorldState.unreported` lists the crimes still to tell (worked out again on loading).
+- **Shown**: the inspector's crimes say whether and to whom each was reported, and the faction panel counts crimes reported and waiting; the sim's crime line and the survey count reports. A save from before 9b loads with a warning (no state for the law system) and no crimes.
+- **Found**:
+  - **Nearly every seen theft is reported** (312 of 332, 94%): the settlements are small, and the steward and the reeve are about.
+  - **Names fall fast in a famine**: on seed 5, 11 people end Hated (−90 to −100) with the Barony, 8 of them dead by day 60; the reeve himself stole 19 times and ends Hostile (−40): an officer's own crimes go to the other officers. Up to 14 people won't trade with a repeat thief (opinion −40 or worse), and a shop that won't serve them leaves them no way to buy, so they steal again. On seed 4 the worst are the Bonds, town farmers with grain and no firewood: −60 to −90.
+  - **Survival**: 268 alive, within the noise of 9a's 265 (opinions shift a few prices and refusals).
+- **Survey** (60 days, seeds 1–8; alive, alms given, food thefts seen/all, reported):
+
+| seed | alive | alms | thefts | reported |
+|---|---|---|---|---|
+| 1 | 34 | 45 | 23/30 | 22 |
+| 2 | 36 | 26 | 11/13 | 10 |
+| 3 | 36 | 44 | 6/6 | 6 |
+| 4 | 33 | 50 | 43/50 | 43 |
+| 5 | 26 | 47 | 201/212 | 186 |
+| 6 | 31 | 71 | 33/44 | 32 |
+| 7 | 36 | 54 | 8/10 | 8 |
+| 8 | 36 | 59 | 7/9 | 5 |
+| all | 268 | | 332/374 | 312 |
+
+- **Tests** (`test_law.gd`, 8): a witness's opinion at once and nothing more until the report; the report on meeting the reeve (not at 6 tiles), its reputation and the robbed learning, once only; meeting needs both awake and no wall; an officer who sees it; the thief's household never reports; poaching −15 and the lord learns; arson is reported but isn't theft; crimes and reports survive a save.
+
+### 9a: the NPC food theft rule
+- **Built** (`sim/theft.gd`, GDD §17, §37): someone at Hunger 15 or less (`Pawn.theft_threshold`) whose household has no food it can eat now (ready food, or grain and raw meat if it can cook; food bought but not yet home counts), no alms to ask for today, and too little free coin for the cheapest meal for sale in its settlement steals a day's food for the household (2 meals a member, ready food first, then grain if it can cook). It goes to the place in its settlement with the most of that food (a home or a station pile; the nearest of equals), takes it if it believes nobody outside its household sees it (anyone awake it can see), or anyway at Hunger 5, and carries it home, where it becomes the household's. A watched thief tries again an hour later. Thieves light no torch and put out one they carry.
+- **The record**: one crime per owner robbed, with the place, the goods and who really saw it (`WorldState.record_crime` now takes details and returns the record). Each witness outside the thief's household thinks 15 worse of the thief, one of the household robbed 40 worse. The inspector shows a theft's goods and victim. Dev counters: `stats["thefts"]`, `["thefts_seen"]`, `["alms"]`.
+- **The job**: `NeedsJobs.Steal` (score 95, after Eat); "steal" can interrupt work as eating can; the `steal` action in `JobSystem`.
+- **Alms through the day**: `HouseholdPlanner.alms_due` asks for alms as soon as a household runs short, not only at the dawn plan, so alms come before theft (GDD §10's order). The Alms job and `give_alms` use it.
+- **Found**:
+  - **Nearest first was wrong**: taking from the nearest place sent starving neighbours to steal the same one or two portions of pottage back and forth (Akerman and Bond 11 times on seed 4's day 44); seeds 4 and 5 had 320 and 342 thefts and the total was 243. Going where the most food is sends thieves to the inn, the manor, the shops and the carter's bread: 6–48 thefts a seed, 214 on seed 5's collapse, 265 alive.
+  - **Theft spreads food in a famine; it doesn't cause one**: with the rule off (`--no-theft`), 230 alive, and seed 5 falls to 4 of 36.
+  - **The collapses are a firewood collapse**: on seed 4 by day 42 no household had fuel and the woodward's had 1–5f, so farm households with 170–350 meals of grain couldn't cook and stole ready food. The baseline has the same on seeds 5 and 8. For the balance pass.
+  - **Most thefts are seen** (331 of 374, about 9 in 10): they happen by day, at the inn and the shops, by people desperate enough to steal while watched.
+- **Survey** (60 days, seeds 1–8; alive, alms given, thefts seen/all):
+
+| seed | before 9a | 9a, theft off | 9a, nearest | 9a (built) | alms | thefts |
+|---|---|---|---|---|---|---|
+| 1 | 23 | 30 | 34 | 34 | 45 | 23/30 |
+| 2 | 36 | 34 | 35 | 36 | 26 | 11/13 |
+| 3 | 32 | 36 | 36 | 36 | 44 | 6/6 |
+| 4 | 31 | 25 | 22 | 32 | 49 | 41/48 |
+| 5 | 23 | 4 | 18 | 24 | 48 | 202/214 |
+| 6 | 28 | 30 | 28 | 31 | 71 | 33/44 |
+| 7 | 36 | 36 | 34 | 36 | 54 | 8/10 |
+| 8 | 31 | 35 | 36 | 36 | 59 | 7/9 |
+| all | 240 | 230 | 243 | 265 | | |
+
+- **Deaths** (9a as built, 23 in all): bakers 6, smiths 6, the woodward's household 4, the shop 2, farmers 2, the carter 1, the inn 1, the hunter 1; the first on days 39–46.
+- **Prices**: grain stays 0.30–1.33 on both boards; town bread reaches its 4.40 cap only on the two seeds whose firewood ran out.
+- **Tests** (`test_theft.gd`, 8): the rule's four conditions (and grain that can't be cooked is no meal), alms before theft after dawn, a day's food stolen unseen and carried home with the crime recorded and the ledger clean, the bigger store over a neighbour's last meal, a watched thief waits until desperate and the witness's opinion falls, the household isn't a watcher, a thief keeps to the dark, the threshold saved.
 
 ### Review fixes (PR #7)
 - **`tp` indoors**: the outdoor pathfinder counts buildings as solid, so teleporting to a household or to someone indoors always failed. People can now be put on any floor tile inside a building (`DevConsole.can_stand`), and "this" as a place is a household's home tile or a building's door.

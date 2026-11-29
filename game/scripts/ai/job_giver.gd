@@ -25,6 +25,12 @@ static func home_ref(ctx: AIContext) -> String:
 	return "home:%d" % ctx.household.id
 
 
+## An action whose failure doesn't end the job (a drop of what may not have come).
+static func _optional(a: Dictionary) -> Dictionary:
+	a["optional"] = true
+	return a
+
+
 ## Carry some of a station's pile home.
 static func haul_home(ctx: AIContext, s: Station, item_id: String, qty: int) -> Array:
 	return [JobScripts.go(s.tile), JobScripts.take("station:%d" % s.id, item_id, qty),

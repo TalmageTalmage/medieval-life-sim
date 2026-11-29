@@ -10,6 +10,10 @@ extends SceneTree
 ##   --churn      add a test system that changes random tiles every in-game hour
 ##   --empty      skip the starting village (households, stations, trees, stores)
 ##   --csv=path   write one row of stats per day
+##   --theft      NPCs steal food when starving (off by default until the balance pass, D28)
+##   --no-pots    pottage needs no pot (it does by default since 14e, D50)
+##   --credit-opinion=N  the opinion a lender needs of a borrower (default 10, D31)
+##   --no-labour  nobody hires (to compare with and without the labour board)
 ##   --reload     save the world to a file and load it back halfway through every day, then go on
 ##                with the loaded world (with --twin, the twin runs on unsaved: a saving check)
 ## Exit code 1 if the ledger finds unexplained changes, the twin worlds diverge or a reload
@@ -20,6 +24,8 @@ const TileChurnSystem := preload("res://tests/support/tile_churn_system.gd")
 ## The --reload save file: one per run (seed and process), removed at the end, so runs side
 ## by side don't load each other's worlds.
 var _reload_path := ""
+var _theft := false
+var _pots := true
 
 
 func _initialize() -> void:
@@ -31,6 +37,11 @@ func _initialize() -> void:
 	var empty := args.has("empty")
 	var csv_path := str(args.get("csv", ""))
 	var reload := args.has("reload")
+	_theft = args.has("theft")
+	_pots = not args.has("no-pots")
+	Labour.enabled = not args.has("no-labour")
+	if args.has("credit-opinion"):
+		Credit.min_opinion = str(args["credit-opinion"]).to_int()
 	_reload_path = "user://headless_reload-%d-%d%s" % [seed_value, OS.get_process_id(), SaveManager.EXTENSION]
 
 	var worlds: Array[WorldState] = [_make_world(seed_value, churn, empty)]
@@ -117,6 +128,9 @@ func _initialize() -> void:
 		var spoiled := _spoiled_text(worlds[0], all_days)
 		print("Spoiled in all: %s" % ("nothing" if spoiled == "" else spoiled))
 		print("Crimes: %s" % _crimes_text(worlds[0]))
+		print("Credit: %s" % _credit_text(worlds[0]))
+		print("Labour: %d hires (%s), %df paid in wages, %df owed for wages unpaid" % [int(worlds[0].stats.get("hires", 0)),
+			_top(worlds[0].stats.get("hires_by_task", {}), 3), int(worlds[0].stats.get("wages_f", 0)), int(worlds[0].stats.get("wages_owed_f", 0))])
 		print("Deer: %s" % _deer_summary(worlds[0]))
 		print("Died: %s" % ("nobody" if deaths.is_empty() else "; ".join(deaths)))
 		var given := PackedStringArray()
@@ -190,6 +204,8 @@ func _make_world(seed_value: int, churn: bool, empty: bool) -> WorldState:
 		StartingPeople.populate(world, StartingVillage.build(world))
 	if churn:
 		_add_churn(world)
+	world.npc_theft = _theft
+	world.pots_needed = _pots
 	return world
 
 
@@ -247,20 +263,43 @@ func _deer_summary(world: WorldState) -> String:
 	return "%d left, %d killed, %d born; %.0f meals of venison eaten" % [world.herd("deer").size(), killed, born, meals]
 
 
-## Crimes so far (the last 500 events) and how many anyone saw.
+## Crimes so far, how many anyone outside the criminal's household saw, and how many of those
+## were reported to the lord's officers.
 func _crimes_text(world: WorldState) -> String:
 	var counts := {}
 	var seen := 0
-	var total := 0
-	for event in world.events:
-		if event["type"] == "crime":
-			total += 1
-			counts[event["crime"]] = int(counts.get(event["crime"], 0)) + 1
-			if not (event.get("witnesses", []) as Array).is_empty():
-				seen += 1
-	if total == 0:
+	var reported := 0
+	for crime_id in world.crimes:
+		var c: Dictionary = world.crimes[crime_id]
+		counts[c["crime"]] = int(counts.get(c["crime"], 0)) + 1
+		if not (c["reporters"] as Array).is_empty():
+			seen += 1
+		if not (c["reported"] as Dictionary).is_empty():
+			reported += 1
+	if world.crimes.is_empty():
 		return "none"
-	return "%s; %d of %d witnessed" % [_top(counts, 5), seen, total]
+	return "%s; %d of %d witnessed, %d reported" % [_top(counts, 5), seen, world.crimes.size(), reported]
+
+
+## Loans made, coin lent and repaid, and what's owed now (overdue too), by borrower's trade.
+func _credit_text(world: WorldState) -> String:
+	if world.loans.is_empty():
+		return "no loans"
+	var day := world.clock.day_index()
+	var by_trade := {}
+	var owed := 0
+	var overdue := 0
+	for loan_id in world.loans:
+		var loan: Dictionary = world.loans[loan_id]
+		var b: Household = world.households.get(int(loan["borrower"]))
+		var trade := b.role if b != null else "?"
+		by_trade[trade] = int(by_trade.get(trade, 0)) + 1
+		var left := int(loan["amount_f"]) - int(loan["repaid_f"])
+		owed += left
+		if left > 0 and day > int(loan["due_day"]):
+			overdue += left
+	return "%d loans (%s), %df lent, %df repaid; owed now %df, %df of it overdue" % [world.loans.size(),
+		_top(by_trade, 6), int(world.stats.get("lent_f", 0)), int(world.stats.get("repaid_f", 0)), owed, overdue]
 
 
 ## "name x count" for the largest entries of a count table.

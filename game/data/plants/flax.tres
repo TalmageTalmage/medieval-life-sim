@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PlantDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/plant_def.gd" id="1_flax0"]
+
+[resource]
+script = ExtResource("1_flax0")
+id = "flax"
+display_name = "Flax"
+grow_days = 7.0
+sow_seasons = PackedInt32Array(0)
+seed_item = "flax_seed"
+seed_per_tile = 20
+harvest_recipe = "pull_flax"
+killed_by_frost = true
+dry_spell_yield_loss = 0.3

@@ -35,6 +35,11 @@ var passenger_ids: Array[int] = []
 var last_departure_hour: float = -1.0
 ## False on a winter day the mule had no straw: no runs that day.
 var mule_fed: bool = true
+## Freight owed for goods carried to a woodpile (D45, Woodpiles): owner key -> farthings.
+var freight_owed: Dictionary = {}
+## The settlement it left on its run, while it's on the road between the stops ("" otherwise,
+## and on a drive within a settlement): who hears the news of that board when it arrives.
+var came_from: String = ""
 
 
 func _init() -> void:
@@ -73,7 +78,7 @@ func get_state() -> Dictionary:
 	return {"id": id, "household": household_id, "tile": tile, "next": move_next, "progress": move_progress,
 		"inventory": inventory.get_state(), "stops": stops, "at": at, "heading": heading, "path": path,
 		"path_index": path_index, "driver": driver_id, "passengers": passenger_ids, "last_departure": last_departure_hour,
-		"mule_fed": mule_fed}
+		"mule_fed": mule_fed, "freight_owed": freight_owed, "came_from": came_from}
 
 
 static func from_state(s: Dictionary) -> Cart:
@@ -93,4 +98,7 @@ static func from_state(s: Dictionary) -> Cart:
 	c.passenger_ids.assign(s["passengers"])
 	c.last_departure_hour = float(s["last_departure"])
 	c.mule_fed = bool(s["mule_fed"])
+	for k: String in (s.get("freight_owed", {}) as Dictionary):
+		c.freight_owed[k] = int(s["freight_owed"][k])
+	c.came_from = str(s.get("came_from", ""))
 	return c

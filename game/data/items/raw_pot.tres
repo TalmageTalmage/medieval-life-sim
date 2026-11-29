@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_rwpt0"]
+
+[resource]
+script = ExtResource("1_rwpt0")
+id = "raw_pot"
+display_name = "Wet pot"
+description = "Thrown on the wheel, to dry before firing."
+category = 0
+piece_mass_kg = 2.0
+base_value_f = 0.5
+mood_tags = PackedStringArray()

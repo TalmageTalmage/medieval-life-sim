@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_lnen0"]
+
+[resource]
+script = ExtResource("1_lnen0")
+id = "linen"
+display_name = "Linen"
+description = "A bolt of linen cloth, woven on a loom: a tunic, two hoods or twenty strips."
+category = 0
+piece_mass_kg = 1.0
+base_value_f = 20.0
+mood_tags = PackedStringArray()

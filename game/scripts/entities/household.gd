@@ -15,6 +15,8 @@ var stores := Inventory.new()
 var home_tile := Vector2i(-1, -1)
 ## Its field strip's tiles, column by column (the same as the world's field records; cached).
 var field_tiles: Array[Vector2i] = []
+## Its flax plot's tiles (D38): field tiles too, kept for flax (the world's field_plants; cached).
+var flax_tiles: Array[Vector2i] = []
 ## What the household does: "farmer", "baker", "woodward", "hunter", "reeve", "manor",
 ## "smith", "shop", "inn", "carter", "lodger".
 var role: String = ""

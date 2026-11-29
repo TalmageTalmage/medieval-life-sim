@@ -74,12 +74,17 @@ static func build(world: WorldState) -> Dictionary:
 	_station(world, "butchering_block", hunt + Vector2i(7, 5), hunter.owner_key(), hunter.id)
 	# The hunter lives 200 tiles from the hamlet's well, so he has his own.
 	_station(world, "well", hunt + Vector2i(4, 5), hunter.owner_key(), hunter.id)
+	_station(world, "tanning_pit", hunt + Vector2i(9, 5), hunter.owner_key(), hunter.id)  # D35
 	# Hale Market: the square, the commons, the lord's barn and bakehouse, the smithy.
 	var square := _station(world, "market_square", Vector2i(500, 110), Ownership.commons(TOWN))
 	world.market.add_board(world, TOWN, square.id)
 	# The carter's mule cart, standing in the square for the night (GDD §24.1).
 	world.add_cart((h["carter"] as Household).id,
 		{HAMLET: cross.tile + Vector2i(0, 1), TOWN: square.tile + Vector2i(0, 1)}, TOWN)
+	# The woodward's woodpiles by each stop (D45): firewood waits for the cart in the hamlet, and
+	# for buyers in town.
+	_station(world, "woodpile", cross.tile + Vector2i(-2, 1), woodward.owner_key(), woodward.id)
+	_station(world, "woodpile", square.tile + Vector2i(2, 1), woodward.owner_key(), woodward.id)
 	# Everyone starts out knowing both boards' prices, as they stood at the start.
 	for key in h:
 		for settlement in [HAMLET, TOWN]:
@@ -89,6 +94,23 @@ static func build(world: WorldState) -> Dictionary:
 	var town_barn: Station = _workplace(world, "barn", Vector2i(482, 94), true, "south", lord, 0, ["barn"])[0]
 	var town_bake := _workplace(world, "bakehouse", Vector2i(488, 122), true, "north", lord, 0, ["oven", "quern"])
 	var forge: Station = _workplace(world, "smithy", Vector2i(518, 94), false, "south", smith.owner_key(), smith.id, ["forge"])[0]
+	# The smith's pottery (D39): wheel, drying shelf and kiln in the yard south of the smithy, and
+	# the clay pit on the town's pasture.
+	_station(world, "potters_wheel", Vector2i(518, 100), smith.owner_key(), smith.id)
+	_station(world, "drying_shelf", Vector2i(520, 100), smith.owner_key(), smith.id)
+	_station(world, "kiln", Vector2i(522, 100), smith.owner_key(), smith.id)
+	_station(world, "clay_pit", Vector2i(476, 145), Ownership.commons(TOWN))
+	# The shop's workbench, for its leatherwork (D35): in the shop, where there's room.
+	var shop_home: Household = h["shop"]
+	for tile in _spots(world.building_at(shop_home.home_tile)):
+		if world.station_at(tile) == null:
+			_station(world, "workbench", tile, shop_home.owner_key(), shop_home.id)
+			break
+	# And its loom, for the linen it weaves (D38).
+	for tile in _spots(world.building_at(shop_home.home_tile)):
+		if world.station_at(tile) == null:
+			_station(world, "loom", tile, shop_home.owner_key(), shop_home.id)
+			break
 
 	# Rights and licences (GDD §9.5, §25).
 	var own := world.ownership
@@ -118,6 +140,8 @@ static func build(world: WorldState) -> Dictionary:
 	# Field strips (GDD §22): the hamlet's field is the farmer's; the town's is split three ways.
 	_fields(world, plan.hamlet_field, [[h["h_farmer"], 300]])
 	_fields(world, plan.town_field, [[h["t_farm_a"], 200], [h["t_farm_b"], 200], [h["t_farm_c"], 200]])
+	_flax_plots(world, h)
+	_pots(world, h)
 	_plant_forest(world)
 	FaunaSystem.release_herd(world, "deer")  # the lord's deer (GDD §31)
 	_stock_everyone(world, h, hamlet_barn, town_barn, hamlet_well, town_well, forge, block)
@@ -125,8 +149,9 @@ static func build(world: WorldState) -> Dictionary:
 
 
 ## Yearly dues (GDD §25), all due at the end of autumn (day 12 of the year): rent
-## (4d; farmers 6d; the inn 8d; not the reeve or the manor), the bakers' oven and
-## mill lease (6d), the woodward's cutting licence (4d), the hunter's hunting licence (3d).
+## (4d; farmers 6d; the inn 8d; not the reeve, the manor or the hamlet baker, whose cottage by the
+## lord's bakehouse goes with its lease, D49), the bakers' oven and
+## mill lease (2d, D44), the woodward's cutting licence (4d), the hunter's hunting licence (3d).
 ## Hamlet households pay the reeve; town households the steward.
 const DUES_DAY := 12
 
@@ -136,11 +161,12 @@ static func _set_dues(h: Dictionary) -> void:
 		var household: Household = h[key]
 		var to := "reeve" if household.settlement == HAMLET else "steward"
 		var dues: Array = []
-		if household.role != "reeve" and household.role != "manor":
+		var lease_home := household.role == "baker" and household.settlement == HAMLET  # D49
+		if household.role != "reeve" and household.role != "manor" and not lease_home:
 			var rent := 24 if household.role == "farmer" else (32 if household.role == "inn" else 16)
 			dues.append({"what": "Rent", "amount_f": rent, "due_day_of_year": DUES_DAY, "to": to})
 		if household.role == "baker":
-			dues.append({"what": "Oven & mill lease", "amount_f": 24, "due_day_of_year": DUES_DAY, "to": to})
+			dues.append({"what": "Oven & mill lease", "amount_f": 8, "due_day_of_year": DUES_DAY, "to": to})
 		if household.role == "woodward":
 			dues.append({"what": "Cutting licence", "amount_f": 16, "due_day_of_year": DUES_DAY, "to": to})
 		if household.role == "hunter":
@@ -190,6 +216,45 @@ static func _station(world: WorldState, def_id: String, tile: Vector2i, owner: S
 	if world.station_at(tile) != null:
 		push_error("StartingVillage: two stations at %s" % tile)
 	return world.add_station(def_id, tile, owner, household_id)
+
+
+## Cooking pots (D39): every household has one, part worn (25-100% of its life left), and the
+## smith has 4 new ones for sale.
+const SMITH_POTS := 4
+
+
+static func _pots(world: WorldState, h: Dictionary) -> void:
+	var rng := world.rng.stream("pots")
+	for key in h:
+		var household: Household = h[key]
+		var pot: ItemStack = world.create_items(household.stores, "pot", 1, household.owner_key(), "worldgen")[0]
+		pot.durability = maxi(roundi(pot.max_durability * rng.randf_range(0.25, 1.0)), 1)
+	var smith: Household = h["smith"]
+	_stock(world, smith.stores, smith.owner_key(), {"pot": SMITH_POTS})
+
+
+## The farms' flax (D38): each farm's plot beside its cottage (field tiles kept for flax, column
+## by column), its retting pit on the stream's bank west of the hamlet, and seed for its plot.
+const FLAX_FARMS := ["h_farmer", "t_farm_a", "t_farm_b", "t_farm_c"]
+const RETTING_PIT_Y := 121
+const FLAX_SEED_SPARE_G := 100
+
+
+static func _flax_plots(world: WorldState, h: Dictionary) -> void:
+	var plan := world.plan
+	var seed_per_tile := world.content.plant("flax").seed_per_tile
+	for i in FLAX_FARMS.size():
+		var farm: Household = h[FLAX_FARMS[i]]
+		var rect: Rect2i = plan.flax_plots[i]
+		for x in range(rect.position.x, rect.end.x):
+			for y in range(rect.position.y, rect.end.y):
+				var tile := Vector2i(x, y)
+				world.fields[tile] = farm.owner_key()
+				world.field_plants[tile] = "flax"
+				farm.flax_tiles.append(tile)
+		var y := RETTING_PIT_Y + 2 * i
+		_station(world, "retting_pit", Vector2i(plan.stream_x[y] + WorldPlan.STREAM_WIDTH, y), farm.owner_key(), farm.id)
+		_stock(world, farm.stores, farm.owner_key(), {"flax_seed": farm.flax_tiles.size() * seed_per_tile + FLAX_SEED_SPARE_G})
 
 
 ## Gives out a field's tiles, column by column, in strips of the given sizes.
@@ -250,7 +315,7 @@ static func _stock_everyone(world: WorldState, h: Dictionary, hamlet_barn: Stati
 		{"grain": 25 * KG, "flour": 10 * KG, "bread": 8, "firewood": 12, "coin": 30 * 4})
 	var woodward: Household = h["woodward"]
 	_stock(world, woodward.stores, woodward.owner_key(),
-		{"grain": 25 * KG, "firewood": 40, "plank": 8, "charcoal": 10, "coin": 25 * 4})
+		{"grain": 25 * KG, "firewood": 40, "plank": 8, "charcoal": 10, "flail": 1, "coin": 25 * 4})
 	_stock(world, block.pile, woodward.owner_key(), {"log": 6})
 	_stock(world, (h["hunter"] as Household).stores, (h["hunter"] as Household).owner_key(),
 		{"grain": 10 * KG, "venison_smoked": 12 * KG, "firewood": 12, "coin": 15 * 4})

@@ -7,11 +7,12 @@ script = ExtResource("1_ptywd")
 id = "harvest_wheat"
 display_name = "Harvest wheat"
 stations = PackedStringArray()
-site = "ripe_wheat"
+site = "ripe_crop"
+plant = "wheat"
 outputs = Dictionary[String, int]({
 "wheat_sheaf": 1
 })
 tool = "sickle"
 skill = "farming"
 work_minutes = 6.0
-effect = "harvest_wheat"
+effect = "harvest"

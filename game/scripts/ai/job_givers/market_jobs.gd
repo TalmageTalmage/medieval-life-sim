@@ -2,6 +2,8 @@ extends RefCounted
 ## Jobs for the market (GDD §11): collecting what the household bought on a board,
 ## and going to the other settlement's board when a need is urgent.
 
+const TradeJobs := preload("res://scripts/ai/job_givers/trade_jobs.gd")
+
 
 ## Pay for and carry home goods the household bought: take the coin from home, pay
 ## at the seller's, carry away what can be carried, and put it in the stores.
@@ -67,6 +69,9 @@ class Trip extends JobGiver:
 		var trip: Dictionary = ctx.plan().get("trip", {})
 		if trip.is_empty() or trip.get("done", false) or not ctx.is_adult() or not ctx.has_home():
 			return {}
+		var hauler := Labour.hired_for(ctx.world, ctx.household, "haul")
+		if hauler != 0 and hauler != ctx.pawn.id:
+			return {}  # a hand makes it for them
 		if not ctx.is_daytime() or ctx.hour >= LAST_START or not ctx.is_free("trip:%d" % ctx.household.id):
 			return {}
 		var market := ctx.world.market
@@ -115,12 +120,36 @@ class Shopping extends JobGiver:
 			if where != ctx.household.settlement and ctx.hour >= LAST_FAR_START:
 				continue
 			var budget := mini(ceili(int(entry["qty"]) * float(entry["max"])), ctx.home_count("coin"))
-			if budget <= 0:
+			# A tool it can't do without (D51): paid in grain if its coin falls short, carried to the
+			# counter from home or from its grain in the lord's barn (as much as one person can carry).
+			var by_grain := false
+			var fetch: Array = []
+			if bool(entry.get("kit", false)):
+				var price := Shops.unit_price(ctx.world, shop, ctx.pawn, item_id)
+				if floori(ctx.home_count("coin") / price + 0.000001) < 1:  # as the counter reckons it
+					var short_f := maxi(roundi(price), 1) - ctx.home_count("coin")
+					var need := ceili(maxi(short_f, 0) / maxf(ctx.world.price_of("grain", where), 0.0001))
+					if need / 1000.0 > ctx.room_kg() - 2.0:
+						continue  # more than one can carry (an axe, a sickle)
+					var barn := ctx.barn()
+					if need <= 0 or ctx.home_count("grain") >= need:
+						if need > 0:
+							fetch.append(JobScripts.take(home, "grain", need, key))
+					elif barn != null and barn.pile.count("grain", key) >= need:
+						fetch.append(JobScripts.go(barn.tile))
+						fetch.append(JobScripts.take("station:%d" % barn.id, "grain", need, key))
+					else:
+						continue
+					by_grain = true
+			if budget <= 0 and not by_grain:
 				continue
-			var actions: Array = [JobScripts.go(ctx.household.home_tile), JobScripts.take(home, "coin", budget, key),
-				JobScripts.go(Shops.counter_tile(ctx.world, shop, where)),
-				{"type": "buy", "shop": shop.id, "item": item_id, "qty": entry["qty"], "max": entry["max"]},
-				JobScripts.go(ctx.household.home_tile), JobScripts.stash(home)]
+			var actions: Array = [JobScripts.go(ctx.household.home_tile)]
+			if budget > 0:
+				actions.append(JobScripts.take(home, "coin", budget, key))
+			actions.append_array(fetch)
+			actions.append_array([JobScripts.go(Shops.counter_tile(ctx.world, shop, where)),
+				{"type": "buy", "shop": shop.id, "item": item_id, "qty": entry["qty"], "max": entry["max"], "grain": by_grain},
+				JobScripts.go(ctx.household.home_tile), JobScripts.stash(home)])
 			if ctx.db.item(item_id).slot != ItemDef.Slot.NONE:
 				var put_away := JobScripts.drop(home, item_id, int(entry["qty"]))
 				put_away["owner"] = key
@@ -250,9 +279,11 @@ class Alms extends JobGiver:
 	func offer(ctx: AIContext) -> Dictionary:
 		if not ctx.is_adult() or not ctx.has_home() or not ctx.is_daytime():
 			return {}
-		var qty := int(ctx.plan().get("alms", 0))
 		var tag := "alms:%d" % ctx.household.id
-		if qty <= 0 or ctx.plan().get("alms_given", false) or not ctx.is_free(tag):
+		if not ctx.is_free(tag):
+			return {}
+		var qty := HouseholdPlanner.alms_due(ctx.world, ctx.household)
+		if qty <= 0:
 			return {}
 		var officer := Obligations.officer_of(ctx.world, ctx.household.settlement)
 		var barn := HouseholdPlanner.settlement_barn(ctx.world, ctx.household.settlement)
@@ -425,3 +456,127 @@ class Stall extends JobGiver:
 		actions.append(JobScripts.go(ctx.household.home_tile))
 		actions.append(JobScripts.stash(home))
 		return job(63.0, "stall:%d" % hid, actions)
+
+
+## Credit (GDD §C3, Credit): coin lent to the household at dawn waits at the lender's home;
+## someone fetches it, before alms and before paying for the day's deals.
+class Borrow extends JobGiver:
+	func kind() -> String:
+		return "borrow"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_adult() or not ctx.has_home() or not ctx.is_daytime():
+			return {}
+		var tag := "borrow:%d" % ctx.household.id
+		if not ctx.is_free(tag):
+			return {}
+		var key := ctx.household.owner_key()
+		var ids := ctx.world.households.keys()
+		ids.sort()
+		for household_id in ids:
+			var lender: Household = ctx.world.households[household_id]
+			if lender == ctx.household:
+				continue
+			var n := lender.stores.count("coin", key)
+			if n > 0:
+				return job(69.0, tag, [JobScripts.go(lender.home_tile), JobScripts.take("home:%d" % lender.id, "coin", n, key),
+					JobScripts.go(ctx.household.home_tile), JobScripts.stash(home_ref(ctx))])
+		return {}
+
+
+## Credit: today's repayments (the plan's, from coin above the day's needs), carried to the
+## lender's home, oldest loan first. Above the trade, below the chores.
+class Repay extends JobGiver:
+	const LAST_START := 16.0
+
+	func kind() -> String:
+		return "repay"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_adult() or not ctx.has_home() or not ctx.is_daytime() or ctx.hour >= LAST_START:
+			return {}
+		var credit: Dictionary = ctx.plan().get("credit", {})
+		var done: Dictionary = credit.get("repaid_today", {})
+		var key := ctx.household.owner_key()
+		for entry: Dictionary in credit.get("repay", []):
+			var loan_id := int(entry["loan"])
+			var tag := "repay:%d" % loan_id
+			if done.has(loan_id) or not ctx.is_free(tag):
+				continue
+			var loan: Dictionary = ctx.world.loans.get(loan_id, {})
+			var lender: Household = ctx.world.households.get(int(loan.get("lender", 0)))
+			if lender == null or not Services.is_going(ctx.world, lender):
+				continue
+			var amount := mini(int(entry["amount_f"]), int(loan["amount_f"]) - int(loan["repaid_f"]))
+			var short := amount - ctx.pawn.inventory.count("coin", key)
+			if amount <= 0 or (short > 0 and ctx.home_count("coin") < short):
+				continue
+			var actions: Array = []
+			if short > 0:
+				actions.append_array([JobScripts.go(ctx.household.home_tile), JobScripts.take(home_ref(ctx), "coin", short, key)])
+			actions.append_array([JobScripts.go(lender.home_tile), {"type": "repay", "loan": loan_id, "qty": amount},
+				JobScripts.go(ctx.household.home_tile), JobScripts.stash(home_ref(ctx))])
+			return job(63.0, tag, actions)
+		return {}
+
+
+## Hired work (GDD §34, Labour): someone hired for the day does the employer's work as one of
+## its own: the job the employer's trade would give one of its members, with every action
+## marked for the employer (what's made is the employer's) and with the hire (the day counts as
+## worked). Nothing to do for the employer just now: nothing here (the worker's own trade waits).
+class HiredWork extends JobGiver:
+	var _tasks := {"farm": TradeJobs.Farmer.new(), "fell": TradeJobs.Woodward.new(), "haul": Trip.new()}
+
+	func kind() -> String:
+		return "hired"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not Labour.at_work(ctx.world, ctx.pawn):
+			return {}
+		var hire := Labour.hire_of(ctx.world, ctx.pawn)
+		var employer: Household = ctx.world.households.get(int(hire["employer"]))
+		if employer == null or not _tasks.has(str(hire["task"])):
+			return {}
+		var for_employer := AIContext.new(ctx.world, ctx.pawn, ctx.tick, ctx.claims, ctx.claimed_sites)
+		for_employer.household = employer
+		var work: Dictionary = (_tasks[str(hire["task"])] as JobGiver).offer(for_employer)
+		if work.is_empty():
+			return {}
+		for a: Dictionary in work["actions"]:
+			a["for"] = employer.owner_key()
+			a["hire"] = int(hire["id"])
+			if a["type"] == "take" and not a.has("owner"):
+				a["owner"] = employer.owner_key()  # the employer's seed and grain, not anyone else's
+		return job(float(work["score"]), str(work["tag"]), work["actions"])
+
+
+## Paid for a hired day (Labour.pay): after 17:00 the worker brings the employer's things back to
+## its home and is paid there, then goes home. A day never started isn't paid, but anything of
+## the employer's in hand still goes back (HouseholdJobs.ReturnGoods too, after the day).
+class Wages extends JobGiver:
+	func kind() -> String:
+		return "wages"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		var hire := Labour.hire_of(ctx.world, ctx.pawn)
+		if hire.is_empty() or bool(hire["paid"]) or ctx.hour < Labour.PAY_HOUR or not ctx.has_home():
+			return {}
+		var employer: Household = ctx.world.households.get(int(hire["employer"]))
+		if employer == null:
+			return {}
+		var holding := false
+		for stack in ctx.pawn.inventory.stacks:
+			holding = holding or stack.owner == employer.owner_key()
+		if not bool(hire["worked"]) and not holding:
+			return {}  # a day never started: nothing to be paid for or to bring back
+		var place := "home:%d" % employer.id
+		var actions: Array = [JobScripts.go(employer.home_tile)]
+		for stack in ctx.pawn.inventory.stacks:
+			if stack.owner == employer.owner_key():
+				var back := JobScripts.drop(place, stack.item_id, stack.quantity)
+				back["stack"] = stack.id
+				back["optional"] = true
+				actions.append(back)
+		actions.append_array([{"type": "wage", "hire": int(hire["id"])}, JobScripts.go(ctx.household.home_tile),
+			JobScripts.stash(home_ref(ctx))])
+		return job(66.0, "wages:%d" % int(hire["id"]), actions)

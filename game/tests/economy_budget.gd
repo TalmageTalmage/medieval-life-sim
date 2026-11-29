@@ -1,26 +1,31 @@
 extends SceneTree
-## Yearly household budgets at base prices: a dev tool for balancing the
-## Phase 1 economy before the household planner is built on it.
+## Yearly household budgets on paper (step 14a, D42): a dev tool for the balance pass.
 ##
-## It models one normal year for every household in the hamlet and Hale Market
-## (GDD §23-26, §32-33) with the prices and recipes from the content data, and
-## reports each household's coin income, coin costs and work hours. Every coin
-## paid is recorded as someone else's income, so all households together must
-## net to zero. It is an estimate built on the assumptions below, not the
-## simulation: no stock changes, no price movement, one normal year.
+## It models one normal year for every household in the hamlet and Hale Market (GDD §23-26,
+## §32-33) with the recipes from the content data and the rules the planner follows today, and
+## reports each household's coin income, coin costs and work hours. Every coin paid is recorded
+## as someone else's income, so all households together must net to zero. It's an estimate built
+## on the assumptions below, not the simulation: no stock changes, no price movement within the
+## year, one normal year.
+##
+## It runs the model twice: at base prices (the economy as designed), and at the prices the
+## simulation actually settles at (each board's median reference price over a few short runs),
+## so the report shows which trades can't pay by design and which can't at the prices they get.
 ##
 ## Usage: Godot_console.exe --headless --path game -s res://tests/economy_budget.gd -- [options]
-##   --md=report.md                       also write the report to a file
-##   --price=firewood:0.25,log:0.5        try other base values (farthings per piece or per kg)
-##   --farmers-eat=pottage|own-bread|bread  what farm households eat (default: pottage, GDD §23)
-##   --no-comforts                        leave out comfort spending (GDD §33)
-##   --summary                            print only the table and the economy notes
+##   --md=report.md            also write the report to a file
+##   --observe=1-4             seeds whose runs give today's prices (default 1-4)
+##   --observe-days=32         days each of those runs (default 32: two years)
+##   --base-only               base prices only (no runs; quick)
+##   --price=firewood:0.25     try other base values (farthings per piece or per kg)
+##   --no-comforts             leave out comfort spending (GDD §33)
+##   --summary                 print only the tables and the economy notes
 
 # --- Assumptions -------------------------------------------------------------
-const DAYS := 16
+const DAYS := SimClock.DAYS_PER_YEAR
 const MEALS_PER_PERSON := 2.0 * DAYS  # GDD §32: ~2 meals a day
 const WORK_HOURS_PER_PERSON := 10.0 * DAYS
-const RETAIL := 1.25  # counter price = reference x 1.25 (GDD §34)
+const RETAIL := Shops.RETAIL_MARKUP  # counter price = reference x 1.25 (GDD §34)
 const FREIGHT_F_PER_20KG := 1.0
 const RIDE_F := 1.0
 const STALL_F := 1.0
@@ -29,12 +34,12 @@ const OVEN_FEE_F := 1.0  # per batch, for people baking their own dough
 const REPAIR_F := 4.0
 const REPAIR_RESTORES := 0.5  # of the tool's maximum
 const REPAIR_MAX_LOSS := 0.2  # each repair lowers the maximum by 20% (GDD §30)
-const MARKET_DAYS := 8  # every 2 days
+const MARKET_DAYS := 8  # every 2 days of the 16
 ## Hamlet folk (farmer, woodward, hunter) who ride to each market day, rent a stall and eat at the inn.
 const VISITORS_PER_MARKET_DAY := 2
 ## Share of the town's counter bread the hamlet baker sells from his market-day stall (GDD §23).
 const HAMLET_BAKER_TOWN_SHARE := 1.0 / 3.0
-const DEER_PER_YEAR := 4.0  # GDD §32
+const DEER_PER_YEAR := 4.0  # GDD §32 (the survey sees nearer 3)
 const HUNTER_OWN_MEALS := 16.0  # half his meals, roasted fresh
 const SALTED_SHARE := 0.25  # of preserved venison; the rest is smoked
 const HUNT_HOURS_PER_DEER := 4.0
@@ -43,7 +48,7 @@ const ARROWS_LOST_PER_DEER := 2.0
 const VENISON_MEALS_BOUGHT := {"hamlet": 64.0, "town": 40.0}
 const REEVE_POTTAGE_MEALS := 10.0  # from his 5 kg grain pay
 const CART_HOURS := 2.0 * 2.0 * 1.65 * DAYS  # two round trips a day, ~1.65 h each way
-const MULE_WINTER_STRAW := 3.0 * 4.0  # 3 a day for the 4 winter days
+const MULE_WINTER_STRAW := 3.0 * SimClock.DAYS_PER_SEASON  # 3 a day for the winter days
 const LORDS_SHARE := 0.10
 const REEVE_KEEPS_F := 40.0  # 10d a year from the rents he collects
 const REEVE_GRAIN_KG := 5.0
@@ -53,19 +58,42 @@ const TREES := 250.0
 ## How comfort spending is split (GDD §33 order: clothes, inn meals, a better tool).
 const COMFORT_SHARES := {"shop": 0.4, "inn": 0.4, "smith": 0.2}
 const COMFORT_LABELS := {"shop": "Comforts: clothes", "inn": "Comforts: inn meals", "smith": "Comforts: a better tool"}
+## Clothes a person wears out in a year (GDD §28: a tunic lasts 80 days, a hood 96, shoes 48, a
+## cloak 160), which sets what the shop's clothes money buys. Cloaks are imported (from stock).
+const CLOTHES := {"tunic": 80.0, "hood": 96.0, "shoes": 48.0, "cloak": 160.0}
+## What each piece takes: flax fibre (g) for the linen, leather for the shoes (a hide's leather
+## makes two pairs), and the shop's hours to make it (spinning 10 h a kg, weaving 4 h a bolt).
+const FIBRE_G := {"tunic": 1000.0, "hood": 500.0}
+const LEATHER_PER_PAIR := 0.5
+const SHOP_HOURS := {"tunic": 10.0 + 4.0 + 3.0, "hood": (10.0 + 4.0 + 2.0) / 2.0, "shoes": 1.0}
+## Each farm's flax plot (D38): 25 tiles, 1 kg of straw a tile, 5 kg of straw to a kg of fibre.
+const FLAX_TILES := 25.0
+## A pot lasts this many batches of pottage (D39), and its making takes about this long:
+## throwing (30 min), digging its clay (2 kg of 10 kg in 30 min) and the shelf and kiln.
+const POT_HOURS := 0.5 + 0.1 + 0.05
 
 var db: ContentDB
 var households: Array[Dictionary] = []
 var by_id: Dictionary = {}
 var facts: Array[String] = []
 ## What the woodward must supply this year (item -> quantity).
-var wood_out := {"firewood": 0.0, "plank": 0.0, "charcoal": 0.0, "arrow": 0.0, "flail": 0.0}
+var wood_out := {}
 ## Tool uses: tool id -> {household id: uses}
 var tool_uses := {}
 var stock_used := {}
-var farm_diet := "pottage"
 var comforts := true
 var scenario := PackedStringArray()
+## "base" or "observed": which prices the model uses.
+var price_mode := "base"
+## Today's prices: "hamlet|item" / "town|item" -> farthings per base unit (median reference price).
+var observed := {}
+var observe_note := ""
+## Grain sold from each farm (kg) and grain no one could supply, per settlement.
+var grain_short := {}
+var fibre_sold := {}
+var bark_used_kg := 0.0
+## Venison meals GDD §32 counts on that the buyers' ready food has no room for.
+var venison_unsold := 0.0
 
 
 func _initialize() -> void:
@@ -78,29 +106,14 @@ func _initialize() -> void:
 			scenario.append("%s at %sf" % [parts[0], parts[1]])
 		else:
 			print("Ignoring --price entry '%s' (use item_id:value)" % pair)
-	farm_diet = str(args.get("farmers-eat", "pottage"))
-	if farm_diet != "pottage":
-		scenario.append("farmers eat " + farm_diet)
 	comforts = not args.has("no-comforts")
 	if not comforts:
 		scenario.append("no comfort spending")
-	_define_households()
-	var hearth_fuel := _hearth_fuel_per_year()
-	_farming()
-	_food()
-	_venison()
-	_bread()
-	_firewood(hearth_fuel)
-	_market_trips()
-	var first_pass := _woodward_volumes()
-	_smithing(first_pass)
-	_woodward_sales()
-	_dues()
-	_record_net_before_comforts()
-	if comforts:
-		_comforts()
-	_woodward_work()
-	var report := _report(hearth_fuel)
+	if not args.has("base-only"):
+		_observe(_parse_seeds(str(args.get("observe", "1-4"))), str(args.get("observe-days", "32")).to_int())
+	var base := _model("base")
+	var today: Dictionary = _model("observed") if not observed.is_empty() else {}
+	var report := _report(base, today)
 	if args.has("summary"):
 		print(report.split("## Each household")[0])
 	else:
@@ -116,12 +129,91 @@ func _initialize() -> void:
 	quit()
 
 
+static func _parse_seeds(text: String) -> Array[int]:
+	var out: Array[int] = []
+	for part in text.split(",", false):
+		if part.contains("-"):
+			for s in range(part.get_slice("-", 0).to_int(), part.get_slice("-", 1).to_int() + 1):
+				out.append(s)
+		else:
+			out.append(part.to_int())
+	return out
+
+
+# --- Today's prices: the boards' median reference prices over a few runs ----------
+
+func _observe(seeds: Array[int], days: int) -> void:
+	var samples := {}
+	var t0 := Time.get_ticks_msec()
+	for seed_value in seeds:
+		var w := WorldState.new(seed_value)
+		StartingPeople.populate(w, StartingVillage.build(w))
+		for d in days:
+			w.run_ticks(w.ticks_until_next_day())
+			for board in w.market.settlements():
+				var settlement := "hamlet" if str(board) == "hamlet" else "town"
+				for item_id in db.items:
+					var key := "%s|%s" % [settlement, item_id]
+					if not samples.has(key):
+						samples[key] = []
+					(samples[key] as Array).append(w.market.ref_price(str(board), str(item_id)))
+	for key in samples:
+		var values: Array = samples[key]
+		values.sort()
+		observed[key] = values[values.size() >> 1]
+	observe_note = "the median of each board's reference price over %d days on seeds %s (%.0f s)" % [days,
+		", ".join(seeds.map(func(s: int) -> String: return str(s))), (Time.get_ticks_msec() - t0) / 1000.0]
+
+
+## Farthings per base unit of an item on a settlement's board, by the model's prices.
+func _price(item_id: String, settlement: String) -> float:
+	if price_mode == "observed":
+		return float(observed.get("%s|%s" % [settlement, item_id], db.item(item_id).base_price_per_unit()))
+	return db.item(item_id).base_price_per_unit()
+
+
+# --- One run of the model -----------------------------------------------------------
+
+func _model(mode: String) -> Dictionary:
+	price_mode = mode
+	households = []
+	by_id = {}
+	facts = []
+	wood_out = {"firewood": 0.0, "plank": 0.0, "charcoal": 0.0, "arrow": 0.0, "flail": 0.0}
+	tool_uses = {}
+	stock_used = {}
+	grain_short = {"hamlet": 0.0, "town": 0.0}
+	fibre_sold = {}
+	bark_used_kg = 0.0
+	_define_households()
+	var hearth_fuel := _hearth_fuel_per_year()
+	_farming()
+	_food()
+	_venison()
+	_bread()
+	_pottage_grain()
+	_firewood(hearth_fuel)
+	_market_trips()
+	var first_pass := _woodward_volumes()
+	_smithing(first_pass)
+	_pots()
+	_woodward_sales()
+	_dues()
+	_record_net_before_comforts()
+	if comforts:
+		_comforts()
+	_woodward_work()
+	_leftovers()
+	return {"households": households.duplicate(true), "facts": facts.duplicate(), "stock": stock_used.duplicate(),
+		"hearth": hearth_fuel}
+
+
 # --- Households (GDD §23-26) --------------------------------------------------
 
 func _define_households() -> void:
 	# id, name, settlement, people, dues {label: f}, starting coin in f, role, extra
 	_hh("h_farmer", "Hamlet farmer", "hamlet", 3, {"Rent": 24}, 120, "farmer", {"fields": 300})
-	_hh("h_baker", "Hamlet baker", "hamlet", 2, {"Rent": 16, "Oven & mill lease": 24}, 120, "baker")
+	_hh("h_baker", "Hamlet baker", "hamlet", 2, {"Oven & mill lease": 8}, 120, "baker")  # no rent (D49)
 	_hh("woodward", "Woodward", "hamlet", 2, {"Rent": 16, "Cutting licence": 16}, 100, "woodward")
 	_hh("hunter", "Hunter", "hamlet", 1, {"Rent": 16, "Hunting licence": 12}, 60, "hunter")
 	_hh("reeve", "Reeve", "hamlet", 1, {}, 80, "reeve")
@@ -129,7 +221,7 @@ func _define_households() -> void:
 	_hh("smith", "Smith", "town", 3, {"Rent": 16}, 160, "smith")
 	_hh("shop", "General shop", "town", 2, {"Rent": 16}, 240, "shop")
 	_hh("inn", "Inn", "town", 3, {"Rent": 32}, 160, "inn")
-	_hh("t_baker", "Town baker", "town", 2, {"Rent": 16, "Oven & mill lease": 24}, 120, "baker")
+	_hh("t_baker", "Town baker", "town", 2, {"Rent": 16, "Oven & mill lease": 8}, 120, "baker")
 	_hh("carter", "Carter", "town", 2, {"Rent": 16}, 80, "carter")
 	_hh("t_farm_a", "Town farmers A", "town", 4, {"Rent": 24}, 80, "farmer", {"fields": 200})
 	_hh("t_farm_b", "Town farmers B", "town", 3, {"Rent": 24}, 80, "farmer", {"fields": 200})
@@ -140,7 +232,7 @@ func _hh(id: String, name: String, settlement: String, people: int, dues: Dictio
 		role: String, extra: Dictionary = {}) -> void:
 	var h := {"id": id, "name": name, "settlement": settlement, "people": people, "dues": dues, "coin": coin_f,
 		"role": role, "hearths": 1, "fields": 0, "income": {}, "cost": {}, "hours": {}, "bread_meals": 0.0,
-		"venison_meals": 0.0, "deadwood": 0.0, "net_before": 0.0}
+		"pottage_meals": 0.0, "venison_meals": 0.0, "deadwood": 0.0, "net_before": 0.0, "batches": 0.0}
 	h.merge(extra, true)
 	households.append(h)
 	by_id[id] = h
@@ -180,14 +272,17 @@ func _kg(item_id: String, qty: float) -> float:
 	return qty / 1000.0 if d.measure == ItemDef.Measure.GRAMS else qty * d.piece_mass_kg
 
 
-## Buyer pays seller for qty base units (grams or pieces). Goods crossing between
-## the settlements pay the carter's freight (the buyer, unless the seller carries them).
-func _sell(seller: Dictionary, buyer: Dictionary, item_id: String, qty: float, retail: bool, seller_pays_freight := false) -> void:
+## Buyer pays seller for qty base units (grams or pieces), at the seller's board price (x1.25 at
+## a counter). Goods crossing between the settlements pay the carter's freight (the buyer, unless
+## the seller carries them).
+## `at_buyers_board`: sold on the buyer's board at its price (the woodward's woodpile in town, D45).
+func _sell(seller: Dictionary, buyer: Dictionary, item_id: String, qty: float, retail: bool, seller_pays_freight := false,
+		at_buyers_board := false) -> void:
 	if qty <= 0.0:
 		return
-	var d := db.item(item_id)
-	var name := d.display_name
-	_pay(buyer, seller, d.base_price_per_unit() * qty * (RETAIL if retail else 1.0), name, name)
+	var name := db.item(item_id).display_name
+	var board: String = buyer["settlement"] if at_buyers_board else seller["settlement"]
+	_pay(buyer, seller, _price(item_id, board) * qty * (RETAIL if retail else 1.0), name, name)
 	if seller["settlement"] != buyer["settlement"]:
 		var freight := _kg(item_id, qty) / 20.0 * FREIGHT_F_PER_20KG
 		_pay(seller if seller_pays_freight else buyer, by_id["carter"], freight, "Freight", "Freight")
@@ -209,9 +304,10 @@ func _recipe_hours(recipe_id: String) -> float:
 	return db.recipe(recipe_id).work_minutes / 60.0
 
 
-# --- Farming: harvest, the lord's share, seed, surplus -----------------------
+# --- Farming: harvest, the lord's share, seed, surplus; flax -------------------
 
 func _farming() -> void:
+	var fibre_per_tile: float = 1000.0 / db.recipe("scutch_flax").inputs["retted_flax"] * db.recipe("scutch_flax").outputs["flax_fibre"]
 	for h in households:
 		if h["role"] != "farmer":
 			continue
@@ -221,39 +317,92 @@ func _farming() -> void:
 		h["share_kg"] = grain_kg * LORDS_SHARE
 		h["seed_kg"] = tiles * db.plant("wheat").seed_per_tile / 1000.0
 		h["surplus_kg"] = grain_kg - h["share_kg"] - h["seed_kg"]
+		h["sold_kg"] = 0.0
 		h["straw"] = tiles * db.recipe("thresh").outputs["straw"]
 		_work(h, "Sow, harvest, thresh", tiles * (_recipe_hours("sow_wheat") + _recipe_hours("harvest_wheat") + _recipe_hours("thresh")))
 		_use_tool("sickle", h, tiles)
 		_use_tool("flail", h, tiles)
+		# The flax plot (D38): sown, pulled, retted, scutched; the fibre is sold to the shop (below).
+		h["fibre_g"] = FLAX_TILES * fibre_per_tile
+		_work(h, "Flax: sow, pull, ret, scutch", FLAX_TILES * (_recipe_hours("sow_flax") + _recipe_hours("pull_flax")
+			+ _recipe_hours("ret_flax") + _recipe_hours("scutch_flax")))
 
 
-# --- Food: who eats what -------------------------------------------------------
+# --- Food: who eats what (the planner's rules, GDD §33) ---------------------------
 
+## Farm households cook their own grain as pottage; the bakers eat their own bread; the hunter
+## eats half his meals as fresh venison (GDD §23, §33). Everyone else (the buyers) buys ready food
+## for half its meals (HouseholdPlanner.BREAD_SHARE) and grain to cook the other half. Their ready
+## food is the hunter's venison as far as GDD §32's meals go (about 64 in the hamlet, 40 in town,
+## shared by the people of the buyers' households, but no more than a household's ready half),
+## and bread for the rest.
 func _food() -> void:
 	var pottage: RecipeDef = db.recipe("cook_pottage")
+	var per_batch: float = pottage.outputs["pottage"]
+	venison_unsold = 0.0
 	for settlement in ["hamlet", "town"]:
-		var eaters := 0.0
+		var buyers_people := 0.0
 		for h in _in(settlement):
-			if h["role"] != "hunter":
-				eaters += h["people"]
+			if not h["role"] in ["farmer", "baker", "hunter"]:
+				buyers_people += h["people"]
+		var venison_left: float = VENISON_MEALS_BOUGHT[settlement]
 		for h in _in(settlement):
 			var meals: float = h["people"] * MEALS_PER_PERSON
+			var other := meals
 			if h["role"] == "hunter":
 				h["venison_meals"] = HUNTER_OWN_MEALS
-			else:
-				h["venison_meals"] = VENISON_MEALS_BOUGHT[settlement] * h["people"] / eaters
-			var other: float = meals - h["venison_meals"]
+				other -= HUNTER_OWN_MEALS
 			if h["role"] == "reeve":
 				other -= REEVE_POTTAGE_MEALS
-			if h["role"] == "farmer" and farm_diet == "pottage":
-				var batches: float = other / pottage.outputs["pottage"]
+				h["batches"] += REEVE_POTTAGE_MEALS / per_batch
+			if h["role"] == "farmer":
+				var batches: float = other / per_batch
 				h["surplus_kg"] -= batches * pottage.inputs["grain"] / 1000.0
+				h["batches"] += batches
 				_work(h, "Cook pottage", batches * pottage.work_minutes / 60.0)
-				other = 0.0
-			h["bread_meals"] = other
+			elif h["role"] == "baker":
+				h["own_loaves"] = other
+			else:
+				var ready: float = other * HouseholdPlanner.BREAD_SHARE
+				if h["role"] != "hunter":
+					var venison := minf(VENISON_MEALS_BOUGHT[settlement] * h["people"] / buyers_people, ready)
+					h["venison_meals"] = venison
+					venison_left -= venison
+					ready -= venison
+				h["bread_meals"] = ready
+				h["pottage_meals"] = other * (1.0 - HouseholdPlanner.BREAD_SHARE)
+				h["batches"] += h["pottage_meals"] / per_batch
+				_work(h, "Cook pottage", h["pottage_meals"] / per_batch * pottage.work_minutes / 60.0)
+		venison_unsold += maxf(venison_left, 0.0)
 
 
-# --- The hunter: 4 deer a year ---------------------------------------------------
+## Grain from the board for a buyer: the local farms' surplus first, then the other settlement's
+## (with freight). What no farm has left is short.
+func _buy_grain(buyer: Dictionary, kg: float, label_short := true) -> float:
+	var settlement: String = buyer["settlement"]
+	var other := "town" if settlement == "hamlet" else "hamlet"
+	var remaining := kg
+	for source in [settlement, other]:
+		for farmer in _in(source, "farmer"):
+			var take := minf(remaining, float(farmer["surplus_kg"]) - float(farmer["sold_kg"]))
+			if take <= 0.0:
+				continue
+			_sell(farmer, buyer, "grain", take * 1000.0, false)
+			farmer["sold_kg"] = float(farmer["sold_kg"]) + take
+			remaining -= take
+	if label_short:
+		grain_short[settlement] = float(grain_short[settlement]) + remaining
+	return kg - remaining
+
+
+func _pottage_grain() -> void:
+	var per_batch_kg: float = db.recipe("cook_pottage").inputs["grain"] / 1000.0
+	for h in households:
+		if float(h["pottage_meals"]) > 0.0:
+			_buy_grain(h, h["pottage_meals"] / db.recipe("cook_pottage").outputs["pottage"] * per_batch_kg)
+
+
+# --- The hunter: deer, venison, hides tanned (D35) -------------------------------
 
 func _venison() -> void:
 	var hunter: Dictionary = by_id["hunter"]
@@ -279,8 +428,15 @@ func _venison() -> void:
 			continue
 		var kg: float = h["venison_meals"] / db.item("venison_smoked").meals
 		_sell(hunter, h, "venison_smoked", kg * 1000.0, true)
-	facts.append("Venison: %d deer give %.0f kg; the hunter eats %.0f kg fresh and sells %.0f kg smoked and %.0f kg salted." % [
-		DEER_PER_YEAR, raw_kg, own_kg, smoked_kg, salted_kg])
+	# Tanning: each hide with 2 kg of bark from the woodward, the leather sold to the shop (below).
+	var tan := db.recipe("tan_hide")
+	var hides: float = DEER_PER_YEAR * db.recipe("butcher_deer").outputs["hide"]
+	bark_used_kg = hides * tan.inputs["bark"] / 1000.0
+	_sell(by_id["woodward"], hunter, "bark", hides * tan.inputs["bark"], false)
+	hunter["leather"] = hides * tan.outputs["leather"]
+	_work(hunter, "Tan hides", hides * _recipe_hours("tan_hide"))
+	facts.append("Venison: %d deer give %.0f kg; the hunter eats %.0f kg fresh and sells %.0f kg smoked and %.0f kg salted (%.0f meals of it find no buyer: farms and bakers eat their own), and tans %.0f hides." % [
+		DEER_PER_YEAR, raw_kg, own_kg, smoked_kg, salted_kg, venison_unsold, hides])
 
 
 # --- Bread ---------------------------------------------------------------------
@@ -293,43 +449,28 @@ func _bread() -> void:
 	var loaves_per_batch: float = db.recipe("bake_bread").outputs["bread"]
 	var firewood_per_batch: float = db.recipe("bake_bread").inputs["firewood"]
 
-	# The manor eats the town's lord's share as bread: the baker mills it for a
-	# 1/16 toll in grain, and the manor's servants bake it in the lord's oven.
+	# The manor eats the town's lord's share as bread: the baker mills it for a 1/16 toll in
+	# grain, and the manor's servants bake it in the lord's oven.
 	var manor: Dictionary = by_id["manor"]
 	var share_kg := 0.0
 	for h in _in("town", "farmer"):
 		share_kg += h["share_kg"]
-	var manor_loaves := share_kg * 15.0 / 16.0 * loaves_per_kg_grain
+	var manor_loaves := minf(share_kg * 15.0 / 16.0 * loaves_per_kg_grain, manor["bread_meals"] + manor["pottage_meals"])
 	_pay(manor, by_id["t_baker"], manor_loaves / loaves_per_batch * OVEN_FEE_F, "Oven fees", "Oven fees")
 	_work(by_id["t_baker"], "Mill for the toll", share_kg * _recipe_hours("mill_flour"))
 	manor["oven_firewood"] = manor_loaves / loaves_per_batch * firewood_per_batch
-	manor["bread_meals"] -= manor_loaves
+	# The lord's bread covers the manor's bread first, then its pottage.
+	var from_bread := minf(manor_loaves, manor["bread_meals"])
+	manor["bread_meals"] -= from_bread
+	var from_pottage: float = manor_loaves - from_bread
+	manor["batches"] -= from_pottage / db.recipe("cook_pottage").outputs["pottage"]
+	manor["pottage_meals"] -= from_pottage
 	var toll_received := {"hamlet": 0.0, "town": share_kg / 16.0}
-	var fee_loaves := {"hamlet": 0.0, "town": 0.0}
-
-	# Farmers who bake their own: the baker mills their grain for a 1/16 toll and
-	# they bake at the lord's oven for 1 loaf in 8 (GDD §25). The baker sells the
-	# toll grain and fee loaves on, so he bakes and buys less himself.
-	if farm_diet == "own-bread":
-		for h in households:
-			if h["role"] != "farmer":
-				continue
-			var baked: float = h["bread_meals"] * 8.0 / 7.0
-			var grain_milled := baked / (loaves_per_kg_grain * 15.0 / 16.0)
-			h["surplus_kg"] -= grain_milled
-			h["bread_meals"] = 0.0
-			h["oven_firewood"] = baked / loaves_per_batch * firewood_per_batch
-			_work(h, "Knead and bake at the lord's oven", baked / loaves_per_dough * _recipe_hours("knead_dough")
-				+ baked / loaves_per_batch * _recipe_hours("bake_bread"))
-			_work(_baker_of(h["settlement"]), "Mill for the toll", grain_milled * _recipe_hours("mill_flour"))
-			toll_received[h["settlement"]] += grain_milled / 16.0
-			fee_loaves[h["settlement"]] += baked / 8.0
 
 	# Counter sales. Town buyers get a share from the hamlet baker's market-day stall.
 	var h_baker: Dictionary = by_id["h_baker"]
 	var t_baker: Dictionary = by_id["t_baker"]
-	var inn_loaves := VISITORS_PER_MARKET_DAY * MARKET_DAYS  # bread for market-day visitors' inn meals
-	var baked_by := {"hamlet": h_baker["bread_meals"], "town": t_baker["bread_meals"] + inn_loaves}
+	var baked_by := {"hamlet": h_baker["own_loaves"], "town": t_baker["own_loaves"]}
 	var town_counter := 0.0
 	for h in households:
 		if h["role"] == "baker" or h["bread_meals"] <= 0.0:
@@ -345,18 +486,16 @@ func _bread() -> void:
 			baked_by["hamlet"] += from_hamlet
 			baked_by["town"] += loaves - from_hamlet
 			town_counter += loaves
-	_sell(t_baker, by_id["inn"], "bread", inn_loaves, false)
 	_pay(h_baker, manor, MARKET_DAYS * STALL_F, "Stall fees", "Stall fees")
 	_pay(h_baker, by_id["carter"], MARKET_DAYS * 2.0 * RIDE_F, "Cart rides", "Rides")
 	_work(h_baker, "Market-day stall", MARKET_DAYS * 6.0)
 
-	# Each baker mills, kneads and bakes what isn't covered by fee loaves and toll grain.
+	# Each baker mills, kneads and bakes; its grain comes from the toll and the board.
 	var need := {}
 	for settlement in ["hamlet", "town"]:
 		var baker := _baker_of(settlement)
-		var to_bake := maxf(baked_by[settlement] - fee_loaves[settlement], 0.0)
-		var grain_kg: float = to_bake / loaves_per_kg_grain - toll_received[settlement]
-		need[settlement] = grain_kg
+		var to_bake: float = baked_by[settlement]
+		need[settlement] = to_bake / loaves_per_kg_grain - toll_received[settlement]
 		baker["oven_firewood"] = to_bake / loaves_per_batch * firewood_per_batch
 		_work(baker, "Mill, knead, bake", to_bake / loaves_per_kg_grain * _recipe_hours("mill_flour")
 			+ to_bake / loaves_per_dough * _recipe_hours("knead_dough")
@@ -367,45 +506,19 @@ func _bread() -> void:
 	for h in _in("hamlet", "farmer"):
 		hamlet_share += h["share_kg"]
 	var lord_sells_kg := maxf(hamlet_share - REEVE_GRAIN_KG - LORDS_RESERVE_KG, 0.0)
-	_pay(h_baker, manor, lord_sells_kg * db.item("grain").base_value_f, "Grain", "Lord's grain sold")
+	_pay(h_baker, manor, lord_sells_kg * 1000.0 * _price("grain", "hamlet"), "Grain", "Lord's grain sold")
 	need["hamlet"] -= lord_sells_kg
-
-	# Bakers buy grain in bulk: local farmers first, then the other settlement.
-	var supply := {"hamlet": 0.0, "town": 0.0}
-	for h in households:
-		if h["role"] == "farmer":
-			supply[h["settlement"]] += h["surplus_kg"]
 	for settlement in ["hamlet", "town"]:
-		var baker := _baker_of(settlement)
-		var other := "town" if settlement == "hamlet" else "hamlet"
-		var remaining: float = need[settlement]
-		for source in [settlement, other]:
-			for farmer in _in(source, "farmer"):
-				var take := minf(remaining, farmer["surplus_kg"] - float(farmer.get("sold_kg", 0.0)))
-				if take <= 0.0:
-					continue
-				_sell(farmer, baker, "grain", take * 1000.0, false)
-				farmer["sold_kg"] = float(farmer.get("sold_kg", 0.0)) + take
-				remaining -= take
-		baker["grain_short_kg"] = remaining
-	var unsold := 0.0
-	for h in households:
-		if h["role"] == "farmer":
-			unsold += h["surplus_kg"] - float(h.get("sold_kg", 0.0))
-	var short: float = h_baker["grain_short_kg"] + t_baker["grain_short_kg"]
+		_buy_grain(_baker_of(settlement), maxf(need[settlement], 0.0))
 	facts.append("Bread: the hamlet baker bakes %.0f loaves a year (%.0f of them sold at Hale Market's stall) and the town baker %.0f." % [
 		baked_by["hamlet"], town_counter * HAMLET_BAKER_TOWN_SHARE, baked_by["town"]])
-	if short > 0.5:
-		facts.append("**The region is %.0f kg of grain short in a normal year**; stores would shrink every year." % short)
-	else:
-		facts.append("Grain: after seed, the lord's share, the farmers' own pottage and all the bread, the region has %.0f kg to spare a year." % unsold)
 
 
-# --- Firewood: hearths, ovens, smokehouse ------------------------------------
+# --- Firewood: hearths, ovens, smokehouse, kiln ------------------------------------
 
 func _hearth_fuel_per_year() -> float:
 	var hearth := db.workstation("hearth")
-	var per_day := 24.0 / hearth.fuel_hours_per_unit
+	var per_day := StationSystem.HEARTH_HOURS_PER_DAY / hearth.fuel_hours_per_unit
 	var winter_days := float(SimClock.DAYS_PER_SEASON)
 	return per_day * (DAYS - winter_days) + per_day * hearth.winter_fuel_multiplier * winter_days
 
@@ -425,10 +538,11 @@ func _firewood(hearth_fuel: float) -> void:
 		total += need + h["deadwood"]
 		wood_out["firewood"] += need
 		if h["role"] != "woodward":  # the woodward burns his own
-			_sell(by_id["woodward"], h, "firewood", need, false)
-	var price: float = db.item("firewood").base_value_f
-	facts.append("Firewood: each hearth burns %.0f bundles a year (%.0ff at base). All households burn %.0f; deadwood covers %.0f and the woodward cuts the rest." % [
-		hearth_fuel, hearth_fuel * price, total, deadwood])
+			# Town households buy it at his woodpile there, at the town's price; he pays the freight (D45).
+			var away: bool = h["settlement"] != by_id["woodward"]["settlement"]
+			_sell(by_id["woodward"], h, "firewood", need, false, away, away)
+	facts.append("Firewood: each hearth burns %.0f bundles a year (%.0ff at base). All households burn %.0f; deadwood covers %.0f and the woodward cuts the rest, selling the town's from his woodpile there and paying the freight (D45)." % [
+		hearth_fuel, hearth_fuel * db.item("firewood").base_value_f, total, deadwood])
 
 
 # --- Market days: rides, stalls, inn meals ------------------------------------
@@ -442,7 +556,7 @@ func _market_trips() -> void:
 		_pay(h, by_id["manor"], share * STALL_F, "Stall fees", "Stall fees")
 		_pay(h, by_id["inn"], share * INN_MEAL_F, "Inn meals", "Meals served")
 		_work(h, "Market days", share * 6.0)
-	_work(by_id["inn"], "Cooking and serving", trips * 0.5)
+	_inn_meals(trips)
 	_work(by_id["carter"], "Cart runs", CART_HOURS)
 	# The mule's winter straw, from the town's farmers.
 	_sell(by_id["t_farm_a"], by_id["carter"], "straw", MULE_WINTER_STRAW, false)
@@ -450,6 +564,15 @@ func _market_trips() -> void:
 	for h in households:
 		straw += float(h.get("straw", 0.0))
 	facts.append("Straw: threshing gives %.0f bundles a year; the mule eats %.0f. Thatch and bedding are not modelled." % [straw, MULE_WINTER_STRAW])
+
+
+## Meals the inn serves: pottage it cooks from grain off the board (half a kg a meal).
+func _inn_meals(meals: float) -> void:
+	var inn: Dictionary = by_id["inn"]
+	var pottage := db.recipe("cook_pottage")
+	_buy_grain(inn, meals / pottage.outputs["pottage"] * pottage.inputs["grain"] / 1000.0)
+	inn["batches"] += meals / pottage.outputs["pottage"]
+	_work(inn, "Cooking and serving", meals * 0.5)
 
 
 # --- The woodward ----------------------------------------------------------------
@@ -483,10 +606,12 @@ func _woodward_work() -> void:
 	_work(w, "Saw, burn charcoal, make arrows and flails", saw_logs * _recipe_hours("saw_planks")
 		+ charcoal_logs / 4.0 * _recipe_hours("burn_charcoal") + wood_out["arrow"] / 8.0 * _recipe_hours("make_arrows")
 		+ wood_out["flail"] * _recipe_hours("make_flail"))
-	facts.append("Timber: the woodward fells %.0f trees a year (the forest can sustain about %.0f)." % [v["trees"], SUSTAINABLE_TREES])
+	var bark_kg: float = v["trees"] * db.recipe("fell_tree").outputs.get("bark", 0) / 1000.0
+	facts.append("Timber: the woodward fells %.0f trees a year (the forest can sustain about %.0f), stripping %.0f kg of bark; the hunter's tanning takes %.0f kg." % [
+		v["trees"], SUSTAINABLE_TREES, bark_kg, bark_used_kg])
 
 
-# --- The smith: new tools and repairs -----------------------------------------
+# --- The smith: new tools, repairs, pots -----------------------------------------
 
 ## Repairs worth making before buying new: repair k restores REPAIR_RESTORES x 0.8^k
 ## of the original durability for REPAIR_F, which must cost less per use than a new tool.
@@ -507,7 +632,7 @@ func _smithing(woodward_pass: Dictionary) -> void:
 		var d: ItemDef = db.item(tool_id)
 		var r: RecipeDef = db.recipe(forge[tool_id])
 		var per_batch: float = r.outputs[tool_id]
-		var repairs_each := _repairs_worth_making(d.base_value_f * RETAIL)
+		var repairs_each := _repairs_worth_making(_price(tool_id, "town") * RETAIL)
 		var life := 1.0
 		for k in range(1, repairs_each + 1):
 			life += REPAIR_RESTORES * pow(1.0 - REPAIR_MAX_LOSS, k)
@@ -545,6 +670,32 @@ func _forge(smith: Dictionary, r: RecipeDef, batches: float) -> void:
 	stock_used["iron bars"] = float(stock_used.get("iron bars", 0.0)) + batches * r.inputs["iron_bar"]
 
 
+## Cooking pots (D39): every batch of pottage wears a pot; each household buys new ones at the
+## smith's counter, and the smith fires them with firewood from the woodward (a bundle for two).
+func _pots() -> void:
+	var smith: Dictionary = by_id["smith"]
+	var per_pot: float = db.item("pot").max_durability
+	var fire := db.recipe("fire_pots")
+	var total := 0.0
+	for h in households:
+		var pots: float = maxf(float(h["batches"]), 0.0) / per_pot
+		total += pots
+		_sell(smith, h, "pot", pots, true)
+	var firewood: float = total / fire.outputs["pot"] * fire.inputs["firewood"]
+	_sell(by_id["woodward"], smith, "firewood", firewood, false)
+	wood_out["firewood"] += firewood
+	_work(smith, "Pottery", total * POT_HOURS)
+	facts.append("Pots: households cook %.0f batches of pottage a year and wear out %.1f pots (%.0f batches each); the smith fires them with %.0f firewood." % [
+		_total_batches(), total, per_pot, firewood])
+
+
+func _total_batches() -> float:
+	var n := 0.0
+	for h in households:
+		n += maxf(float(h["batches"]), 0.0)
+	return n
+
+
 # --- Dues: rents, leases, licences ----------------------------------------------
 
 func _dues() -> void:
@@ -569,15 +720,19 @@ func _record_net_before_comforts() -> void:
 		h["net_before"] = _net(h)
 
 
-## Households above their savings target spend the excess on comforts. In a
-## steady year that is their whole surplus. The shop, inn and smith then spend
-## what they earn the same way, so this repeats until the money stops reaching
-## anyone still in deficit.
+## Households above their savings target spend the excess on comforts. In a steady year that is
+## their whole surplus. The shop, inn and smith then spend what they earn the same way, so this
+## repeats until the money stops reaching anyone still in deficit. The shop's clothes are made
+## from the farms' flax fibre and the hunter's leather (D35, D38), as far as they go; cloaks and
+## what's left come from its imported stock.
 func _comforts() -> void:
 	var axe: ItemDef = db.item("axe")
 	var clothes_value := 0.0
 	var meals := 0.0
 	var tools := 0.0
+	var wear := 0.0
+	for item_id: String in CLOTHES:
+		wear += db.item(item_id).base_value_f / CLOTHES[item_id]
 	for round_index in 200:
 		var spent_this_round := 0.0
 		for h in households:
@@ -595,14 +750,14 @@ func _comforts() -> void:
 				var seller: Dictionary = by_id[dest]
 				_pay(h, seller, amount, COMFORT_LABELS[dest], COMFORT_LABELS[dest].replace("Comforts: ", "Sold: "))
 				if dest == "shop":
-					clothes_value += amount / RETAIL
+					clothes_value += amount
+					_make_clothes(seller, amount, wear)
 				elif dest == "inn":
 					var n := amount / INN_MEAL_F
 					meals += n
-					_sell(by_id["t_baker"], seller, "bread", n, false)
-					_work(seller, "Cooking and serving", n * 0.5)
+					_inn_meals(n)
 				else:
-					var n := amount / (axe.base_value_f * RETAIL)
+					var n := amount / (_price("axe", "town") * RETAIL)
 					tools += n
 					_forge(seller, db.recipe("forge_axe"), n)
 			spent_this_round += surplus
@@ -612,9 +767,62 @@ func _comforts() -> void:
 				deficits_reached = false
 		if spent_this_round < 0.01 or (deficits_reached and round_index > 2):
 			break
-	stock_used["clothing (f at base value)"] = clothes_value
 	facts.append("Comforts: households spend their surplus on %.0ff of clothes, %.0f inn meals and %.1f better tools a year." % [
-		clothes_value * RETAIL, meals, tools])
+		clothes_value, meals, tools])
+
+
+## The shop makes the clothes `amount` (at the counter) buys, in the mix people wear them out,
+## buying fibre from the farms and leather from the hunter while they have them.
+func _make_clothes(shop: Dictionary, amount: float, wear: float) -> void:
+	var base_value: float = amount / RETAIL
+	var hunter: Dictionary = by_id["hunter"]
+	for item_id: String in CLOTHES:
+		var d := db.item(item_id)
+		var pieces: float = base_value * (d.base_value_f / CLOTHES[item_id]) / wear / d.base_value_f
+		if item_id == "shoes":
+			var leather := minf(pieces * LEATHER_PER_PAIR, float(hunter.get("leather", 0.0)) - float(hunter.get("leather_sold", 0.0)))
+			_sell(hunter, shop, "leather", leather, false)
+			hunter["leather_sold"] = float(hunter.get("leather_sold", 0.0)) + leather
+			stock_used["shoes (pairs)"] = float(stock_used.get("shoes (pairs)", 0.0)) + pieces - leather / LEATHER_PER_PAIR
+		elif FIBRE_G.has(item_id):
+			var need: float = pieces * FIBRE_G[item_id]
+			for farmer in households:
+				if farmer["role"] != "farmer" or need <= 0.0:
+					continue
+				var have: float = float(farmer["fibre_g"]) - float(fibre_sold.get(farmer["id"], 0.0))
+				var take := minf(need, have)
+				if take > 0.0:
+					_sell(farmer, shop, "flax_fibre", take, false)
+					fibre_sold[farmer["id"]] = float(fibre_sold.get(farmer["id"], 0.0)) + take
+					need -= take
+			if need > 0.0:
+				stock_used["%ss" % item_id] = float(stock_used.get("%ss" % item_id, 0.0)) + need / FIBRE_G[item_id]
+		else:
+			stock_used["%ss" % item_id] = float(stock_used.get("%ss" % item_id, 0.0)) + pieces
+		_work(shop, "Spin, weave, sew, make shoes", pieces * float(SHOP_HOURS.get(item_id, 0.0)))
+
+
+## What's made and goes unsold: flax fibre, bark, leather; and grain no farm could supply.
+func _leftovers() -> void:
+	var fibre := 0.0
+	var sold := 0.0
+	for h in households:
+		if h["role"] == "farmer":
+			fibre += float(h["fibre_g"])
+			sold += float(fibre_sold.get(h["id"], 0.0))
+	facts.append("Flax: the farms scutch %.0f kg of fibre a year; the shop's clothes take %.1f kg of it." % [fibre / 1000.0, sold / 1000.0])
+	var hunter: Dictionary = by_id["hunter"]
+	facts.append("Leather: the hunter tans %.0f a year; the shop's shoes take %.1f." % [float(hunter.get("leather", 0.0)), float(hunter.get("leather_sold", 0.0))])
+	var unsold := 0.0
+	for h in households:
+		if h["role"] == "farmer":
+			unsold += float(h["surplus_kg"]) - float(h["sold_kg"])
+	var short: float = float(grain_short["hamlet"]) + float(grain_short["town"])
+	if short > 0.5:
+		facts.append("**Grain: the region is %.0f kg short in a normal year** (hamlet %.0f, town %.0f): stores would shrink every year." % [
+			short, grain_short["hamlet"], grain_short["town"]])
+	else:
+		facts.append("Grain: after seed, the lord's share, the farms' own pottage, everyone's bread and bought grain and the inn's meals, the region has %.0f kg to spare a year." % unsold)
 
 
 # --- Report -------------------------------------------------------------------
@@ -626,45 +834,68 @@ func _sum(table: Dictionary) -> float:
 	return total
 
 
-func _report(hearth_fuel: float) -> String:
+func _report(base: Dictionary, today: Dictionary) -> String:
+	var main: Dictionary = today if not today.is_empty() else base
 	var out := PackedStringArray()
-	out.append("# Household budgets for one normal year, at base prices")
+	out.append("# Household budgets for one normal year")
 	out.append("")
-	out.append("Generated by `tools\\budget.cmd` from the content data (`game/data`) and the households in GDD §23-26. Amounts are in farthings (4f = 1d). It counts coin only: food a household grows or bakes for itself isn't income or cost. Work hours compare with about %d hours a year per person (10 a day)." % int(WORK_HOURS_PER_PERSON))
+	out.append("Generated by `tools\\budget.cmd` (`game/tests/economy_budget.gd`) from the content data and the households in GDD §23-26, with the rules the planner follows today (step 14a, D42). Amounts are in farthings (4f = 1d). It counts coin only: food a household grows or bakes for itself isn't income or cost. Work hours compare with about %d hours a year per person (10 a day)." % int(WORK_HOURS_PER_PERSON))
+	out.append("")
+	if not today.is_empty():
+		out.append("**Two sets of prices**: base prices (the economy as designed) and today's: %s, with the labour board on and theft and pots off. The detailed sections below use today's prices." % observe_note)
+	else:
+		out.append("**Prices**: base prices only.")
 	out.append("")
 	if not scenario.is_empty():
 		out.append("**Scenario:** %s." % ", ".join(scenario))
 		out.append("")
-	out.append("| Household | People | Coin income | Coin costs | Net before comforts | Net after comforts | Coin at start | Years until broke | Work hours per person |")
-	out.append("|---|---|---|---|---|---|---|---|---|")
+	var base_by := {}
+	for h: Dictionary in base["households"]:
+		base_by[h["id"]] = h
+	out.append("| Household | People | Net at base prices, before / after comforts | Net at today's prices, before / after comforts | Coin at start | Years until broke (today) | Work hours per person |")
+	out.append("|---|---|---|---|---|---|---|")
 	var net_total := 0.0
-	var circulating := 0.0
-	for h in households:
-		var income := _sum(h["income"])
-		var cost := _sum(h["cost"])
-		var net := income - cost
+	var cant_pay := PackedStringArray()
+	for h: Dictionary in main["households"]:
+		var b: Dictionary = base_by[h["id"]]
+		var net := _net(h)
 		net_total += net
-		if net > 0.0:
-			circulating += net
 		var years := "—" if net >= -0.5 else "%.1f" % (h["coin"] / -net)
 		var hours: float = _sum(h["hours"]) / h["people"]
-		out.append("| %s | %d | %.0f | %.0f | %+.0f | **%+.0f** | %.0f | %s | %.0f |" % [h["name"], h["people"], income, cost,
-			h["net_before"], net, h["coin"], years, hours])
+		var today_cell := "—" if today.is_empty() else "%+.0f / **%+.0f**" % [h["net_before"], net]
+		out.append("| %s | %d | %+.0f / %+.0f | %s | %.0f | %s | %.0f |" % [h["name"], h["people"], b["net_before"], _net(b),
+			today_cell, h["coin"], years, hours])
+		if float(h["net_before"]) < -0.5:
+			cant_pay.append("%s (%+.0ff a year before comforts, %+.0ff after)" % [h["name"], h["net_before"], net])
 	out.append("")
 	out.append("Check: all households together net %+.2ff (should be 0, since every coin paid is someone's income)." % net_total)
-	if comforts:
+	out.append("")
+	out.append("**Can't pay their way%s**: %s." % [" at today's prices" if not today.is_empty() else "",
+		", ".join(cant_pay) if not cant_pay.is_empty() else "none"])
+	if not today.is_empty():
 		out.append("")
-		out.append("After comfort spending, %.0ff a year is still looking for somewhere to go: it equals what the households left in deficit lose, because they sell nothing that comforts buy." % circulating)
+		out.append("## Today's prices")
+		out.append("")
+		out.append("| Good | Base | Hamlet | Town |")
+		out.append("|---|---|---|---|")
+		for item_id in ["grain", "bread", "flour", "firewood", "charcoal", "plank", "venison_smoked", "straw", "bark",
+				"leather", "flax_fibre", "salt", "axe", "sickle", "knife", "pot", "tunic", "shoes"]:
+			var d := db.item(item_id)
+			var unit := d.units_per_display_unit()
+			var b := d.base_price_per_unit() * unit
+			out.append("| %s | %.2f | %.2f (%.2fx) | %.2f (%.2fx) |" % [d.display_name, b,
+				float(observed.get("hamlet|" + item_id, 0.0)) * unit, float(observed.get("hamlet|" + item_id, 0.0)) * unit / b,
+				float(observed.get("town|" + item_id, 0.0)) * unit, float(observed.get("town|" + item_id, 0.0)) * unit / b])
 	out.append("")
-	out.append("## The economy")
+	out.append("## The economy%s" % (" at today's prices" if not today.is_empty() else ""))
 	out.append("")
-	for f in facts:
+	for f in main["facts"]:
 		out.append("- " + f)
-	for k in stock_used:
-		out.append("- Stock used from world creation: %.1f %s a year." % [stock_used[k], k])
+	for k in main["stock"]:
+		out.append("- Stock used from world creation: %.1f %s a year." % [main["stock"][k], k])
 	out.append("")
-	out.append("## Each household")
-	for h in households:
+	out.append("## Each household%s" % (" at today's prices" if not today.is_empty() else ""))
+	for h: Dictionary in main["households"]:
 		out.append("")
 		out.append("### %s (%d)" % [h["name"], h["people"]])
 		out.append("")
@@ -678,24 +909,25 @@ func _report(hearth_fuel: float) -> String:
 			out.append("| %s | %s | | %s | %s |" % [a[0], "" if a[0] == "" else "%.1f" % a[1], b[0], "" if b[0] == "" else "%.1f" % b[1]])
 		var work := PackedStringArray()
 		for line in _sorted_lines(h["hours"]):
-			work.append("%s %.0f h" % [line[0].to_lower(), line[1]])
+			work.append("%s %.0f h" % [str(line[0]).to_lower(), line[1]])
 		if not work.is_empty():
 			out.append("")
 			out.append("Work: " + ", ".join(work) + ".")
 	out.append("")
 	out.append("## Assumptions")
 	out.append("")
-	out.append("- Everyone eats 2 meals a day (%d a year): venison (GDD §32: about 80 meals in the hamlet including the hunter, 40 in town), and otherwise bread from the counter, except that farm households cook their own grain as pottage (GDD §23), the bakers eat their own bread and the reeve eats his 5 kg of grain pay." % int(MEALS_PER_PERSON))
-	out.append("- The manor's lord's share is milled by the town baker for a 1/16 toll and baked by its servants in the lord's oven for 1f a batch.")
+	out.append("- Everyone eats 2 meals a day (%d a year). Farm households cook their own grain as pottage, the bakers eat their own bread, the hunter eats 16 meals of venison fresh, the reeve eats his 5 kg of grain pay, and everyone else buys ready food for half its other meals (the planner's BREAD_SHARE) and grain to cook the rest as pottage. Their ready food is venison as far as GDD §32's meals go (about 64 in the hamlet, 40 in town, no more than a household's ready half) and bread for the rest." % int(MEALS_PER_PERSON))
+	out.append("- The manor's lord's share is milled by the town baker for a 1/16 toll and baked by its servants in the lord's oven for 1f a batch; it covers the manor's bread first.")
 	out.append("- The hamlet baker sells a third of the town's counter bread from a stall on each market day, riding the cart and paying the freight and stall fee.")
-	out.append("- Households buy firewood and grain in bulk at base price, and bread, venison, tools, salt and arrows at the counter (1.25x). Goods crossing between the settlements pay the carter 1f per 20 kg.")
-	out.append("- Each hearth burns %.0f bundles a year. Fallen deadwood is gathered by the hamlet households other than the woodward." % hearth_fuel)
-	out.append("- 4 deer a year; the hunter eats 16 meals of it fresh, salts a quarter of the rest and smokes the remainder. 2 arrows lost per deer.")
-	out.append("- Tools are repaired while a repair costs less per use than a new tool; each repair restores half the original durability times 0.8 per earlier repair.")
-	out.append("- %d hamlet folk (farmer, woodward, hunter in turn) go to each market day: they ride the cart both ways, rent a stall and eat at the inn." % VISITORS_PER_MARKET_DAY)
-	out.append("- Comforts (GDD §33): every household spends its yearly surplus, %d%% on clothes, %d%% on inn meals and %d%% on a better tool. The inn's meals use a loaf of bread each." % [
+	out.append("- Grain, firewood, charcoal, planks, bark, leather and flax fibre are bought in bulk at the seller's board price; bread, venison, tools, pots, salt and arrows at the counter (1.25x). Goods crossing between the settlements pay the carter 1f per 20 kg.")
+	out.append("- Each hearth burns %.0f bundles a year (banked at night). Fallen deadwood is gathered by the hamlet households other than the woodward." % main["hearth"])
+	out.append("- %d deer a year; the hunter eats 16 meals of it fresh, salts a quarter of the rest and smokes the remainder, and tans every hide with 2 kg of the woodward's bark. 2 arrows lost per deer." % int(DEER_PER_YEAR))
+	out.append("- Tools are repaired while a repair costs less per use than a new tool; each repair restores half the original durability times 0.8 per earlier repair. Every batch of pottage wears a pot (60 batches); pots are bought at the smith's counter, made from free clay and fired with a bundle of firewood for two.")
+	out.append("- Each farm grows a 25-tile flax plot (5 kg of fibre); the shop buys what its clothes take.")
+	out.append("- %d hamlet folk (farmer, woodward, hunter in turn) go to each market day: they ride the cart both ways, rent a stall and eat at the inn. The inn's meals are pottage from grain off the board." % VISITORS_PER_MARKET_DAY)
+	out.append("- Comforts (GDD §33): every household spends its yearly surplus, %d%% on clothes, %d%% on inn meals and %d%% on a better tool. The clothes are made in the mix people wear them out (tunics, hoods, shoes, cloaks), from the farms' fibre and the hunter's leather while they last, and from stock." % [
 		int(COMFORT_SHARES["shop"] * 100), int(COMFORT_SHARES["inn"] * 100), int(COMFORT_SHARES["smith"] * 100)])
-	out.append("- The lord's reserve is held all year, and the player (the lodger) is left out.")
+	out.append("- Not modelled: the labour board's wages, loans, alms, theft, the carter's own trading, and the lord's reserve rule; the player (the lodger) is left out.")
 	return "\n".join(out) + "\n"
 
 
@@ -703,5 +935,5 @@ func _sorted_lines(table: Dictionary) -> Array:
 	var lines := []
 	for k in table:
 		lines.append([k, table[k]])
-	lines.sort_custom(func(a, b): return a[1] > b[1])
+	lines.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
 	return lines

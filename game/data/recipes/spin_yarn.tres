@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1_spyn0"]
+
+[resource]
+script = ExtResource("1_spyn0")
+id = "spin_yarn"
+display_name = "Spin yarn"
+stations = PackedStringArray("table")
+inputs = Dictionary[String, int]({
+"flax_fibre": 100
+})
+outputs = Dictionary[String, int]({
+"linen_yarn": 100
+})
+skill = "tailoring"
+work_minutes = 60.0

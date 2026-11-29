@@ -34,6 +34,10 @@ var town_yard := Rect2i(472, 92, 56, 44)
 var town_square := Rect2i(492, 104, 16, 16)
 var town_field := Rect2i(520, 142, 40, 15)  # 600 tiles of wheat (GDD §22)
 var town_pasture := Rect2i(470, 142, 40, 22)
+## Each farm's flax plot beside its cottage (D38), 25 tiles: the hamlet farm's, then the
+## town farms' (Akerman, Bond, Wheeler).
+var flax_plots: Array[Rect2i] = [Rect2i(21, 120, 5, 5), Rect2i(467, 118, 5, 5), Rect2i(467, 123, 5, 5),
+	Rect2i(467, 128, 5, 5)]
 
 var _yards: Array[Rect2i] = []
 
@@ -85,6 +89,9 @@ func terrain_at(x: int, y: int, noise: FastNoiseLite) -> int:
 		return Terrain.SQUARE
 	if hamlet_field.has_point(p) or town_field.has_point(p):
 		return Terrain.FIELD
+	for plot in flax_plots:
+		if plot.has_point(p):
+			return Terrain.FIELD
 	for yard in _yards:
 		if yard.has_point(p):
 			return Terrain.YARD

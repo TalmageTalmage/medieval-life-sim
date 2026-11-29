@@ -59,7 +59,10 @@ static func tile_text(world: WorldState, tile: Vector2i) -> String:
 		out.append("Deadwood: %d bundles" % world.deadwood[tile])
 	if world.fields.has(tile):
 		var crop: Dictionary = world.crops.get(tile, {})
-		var state := "ploughed" if crop.is_empty() else ("ripe wheat" if world.is_ripe(crop) else "growing wheat")
+		var plant := str(crop.get("plant", world.field_plants.get(tile, "wheat")))
+		var state := "ploughed" if crop.is_empty() else ("ripe %s" if world.is_ripe(crop) else "growing %s") % plant
+		if crop.is_empty() and world.field_plants.has(tile):
+			state += ", for %s" % plant
 		if not crop.is_empty() and FloraSystem.crop_yield(crop) < 1.0:
 			state += " (yield %.0f%% after the dry spell)" % (FloraSystem.crop_yield(crop) * 100.0)
 		out.append("Field of %s: %s" % [world.fields[tile], state])
@@ -111,6 +114,14 @@ static func cart_lines(world: WorldState, cart: Cart) -> PackedStringArray:
 		riders.append(p.given_name + (" (driving)" if pawn_id == cart.driver_id else ""))
 	out.append("  Aboard: %s   Load %.0f/%.0f kg: %s" % [", ".join(riders) if not riders.is_empty() else "nobody",
 		cart.inventory.weight_kg(world.content), Cart.CAPACITY_KG, stacks(world, cart.inventory) if not cart.inventory.stacks.is_empty() else "empty"])
+	if not cart.freight_owed.is_empty():  # the woodward's freight tab (D45)
+		var tabs := PackedStringArray()
+		var keys := cart.freight_owed.keys()
+		keys.sort()
+		for key: String in keys:
+			var h: Household = world.households.get(Ownership.id_of(key).to_int())
+			tabs.append("%s %df" % [h.name if h != null else key, int(cart.freight_owed[key])])
+		out.append("  Freight owed: %s" % ", ".join(tabs))
 	return out
 
 

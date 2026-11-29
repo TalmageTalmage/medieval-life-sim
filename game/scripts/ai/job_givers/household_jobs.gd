@@ -33,11 +33,12 @@ class Cook extends JobGiver:
 		var meals := ctx.ready_meals()
 		if meals >= wanted:
 			return {}
-		var batches := mini(ceili((wanted - meals) / 2.0), mini(ctx.home_count("grain") / 1000, ctx.home_count("water")))
+		var r := ctx.grain_recipe()  # pottage in a pot (D39), gruel without one (D51)
+		var batches := mini(ceili((wanted - meals) / 2.0), mini(ctx.home_count("grain") / int(r.inputs["grain"]), ctx.home_count("water")))
 		if batches <= 0:
 			return {}
 		return job(72.0, "cook:%d" % ctx.household.id, [JobScripts.go(hearth.tile),
-			{"type": "work", "recipe": "cook_pottage", "station": hearth.id, "count": batches}])
+			{"type": "work", "recipe": r.id, "station": hearth.id, "count": batches}])
 
 
 class Water extends JobGiver:
@@ -143,10 +144,12 @@ class Deadwood extends JobGiver:
 		return "deadwood"
 
 	func offer(ctx: AIContext) -> Dictionary:
-		if not ctx.has_home() or ctx.household.role == "woodward" or not ctx.is_adult():
+		if not ctx.has_home() or not ctx.is_adult():
 			return {}
 		# The more urgent the household's fuel, the harder and farther people look.
 		var urgency := ctx.fuel_urgency()
+		if ctx.household.role == "woodward" and urgency <= 0.0:
+			return {}  # it splits its own, unless it has none (D36)
 		var urgent := urgency >= 0.5
 		if not (ctx.is_work_time() or (urgent and ctx.is_daytime())):
 			return {}
@@ -209,6 +212,77 @@ class Rest extends JobGiver:
 			actions.append(JobScripts.go(ctx.household.home_tile))
 		actions.append({"type": "wait", "ticks": 300})
 		return job(1.0, "rest:%d" % ctx.pawn.id, actions)
+
+
+## Leftovers: someone with nothing else to do (it scores just above resting), in their own
+## settlement by day, who carries the household's tools, coin or goods takes them home, so the
+## others can find them there. A job cut short (by hunger, a fire or a failure) can leave a tool
+## in someone's hands; tools are fetched from home, so nobody else could use it (the woodward's
+## only axe, once). Grain left in hand isn't cooked either (the woodward's household starved
+## with 10 kg of it in one member's hands, D36).
+class PutAway extends JobGiver:
+	func kind() -> String:
+		return "put_away"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.has_home() or not ctx.is_daytime() \
+				or ctx.world.settlement_at(ctx.pawn.tile) != ctx.household.settlement:
+			return {}
+		var key := ctx.household.owner_key()
+		var home := home_ref(ctx)
+		var actions: Array = []
+		var goods := false  # coin and goods (the stash puts them away): grain left in hand after a
+		for stack in ctx.pawn.inventory.stacks:  # carry that failed isn't food the cook can find (D36)
+			if stack.owner != key:
+				continue
+			if ctx.db.item(stack.item_id).slot == ItemDef.Slot.NONE:
+				goods = true
+			elif ctx.db.item(stack.item_id).category == ItemDef.Category.TOOL and not ctx.pawn.worn_clothing().has(stack):
+				var drop := JobScripts.drop(home, stack.item_id, 1)
+				drop["stack"] = stack.id
+				drop["optional"] = true
+				actions.append(drop)
+		if actions.is_empty() and not goods:
+			return {}
+		actions.push_front(JobScripts.go(ctx.household.home_tile))
+		actions.append(JobScripts.stash(home))
+		return job(2.0, "put_away:%d" % ctx.pawn.id, actions)
+
+
+## Someone else's things in hand (a hired day cut short: the farm's flail, the woodward's axe):
+## taken back to that household's home, unless the day's hire there still needs them. A chore,
+## so the owner isn't left without its tools.
+class ReturnGoods extends JobGiver:
+	func kind() -> String:
+		return "return_goods"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.has_home():
+			return {}
+		var own := ctx.household.owner_key()
+		var hire := Labour.hire_of(ctx.world, ctx.pawn)
+		var working_for := ""
+		if Labour.at_work(ctx.world, ctx.pawn):
+			working_for = Ownership.household(int(hire["employer"]))
+		var owner := ""
+		for stack in ctx.pawn.inventory.stacks:
+			if Ownership.kind_of(stack.owner) == "household" and stack.owner != own and stack.owner != working_for:
+				owner = stack.owner
+				break
+		if owner == "":
+			return {}
+		var to: Household = ctx.world.households.get(Ownership.id_of(owner).to_int())
+		if to == null or to.home_tile.x < 0:
+			return {}
+		var place := "home:%d" % to.id
+		var actions: Array = [JobScripts.go(to.home_tile)]
+		for stack in ctx.pawn.inventory.stacks:
+			if stack.owner == owner:
+				var back := JobScripts.drop(place, stack.item_id, stack.quantity)
+				back["stack"] = stack.id
+				back["optional"] = true
+				actions.append(back)
+		return job(63.0, "return:%d" % ctx.pawn.id, actions)
 
 
 ## Changing out of worn-out clothes when the household has new ones in its stores.

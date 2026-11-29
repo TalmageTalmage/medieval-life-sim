@@ -335,10 +335,26 @@ static func _pawn(world: WorldState, p: Pawn, lines: PackedStringArray) -> void:
 	_ownership(world, Ownership.person(p.id), lines)
 	_rights(world, p, lines)
 	var crimes := PackedStringArray()
-	for e in world.events:
-		if e["type"] == "crime" and int(e["pawn"]) == p.id:
-			crimes.append("%s of %s at %s (%s)" % [e["crime"], esc(str(e["subject"])), _when(int(e["tick"])),
-				"seen by %d" % (e["witnesses"] as Array).size() if not (e["witnesses"] as Array).is_empty() else "unseen"])
+	var crime_ids := world.crimes.keys()
+	crime_ids.sort()
+	for crime_id in crime_ids:
+		var e: Dictionary = world.crimes[crime_id]
+		if int(e["pawn"]) != p.id:
+			continue
+		var what := esc(str(e["subject"]))
+		if e.has("goods"):  # a theft: what was taken, and whose it was
+			var goods := PackedStringArray()
+			for item_id: String in e["goods"]:
+				goods.append("%s %s" % [world.content.item(item_id).format_quantity(int(e["goods"][item_id])), item_id])
+			what = "%s from %s" % [", ".join(goods), _owner_link(world, str(e["victim"]))]
+		crimes.append("%s of %s at %s (%s)" % [e["crime"], what, _when(int(e["tick"])), esc(Law.report_state(world, e))])
+	var hire := Labour.hire_of(world, p)
+	if not hire.is_empty():
+		lines.append("[b]Hired today[/b]   by %s for %df: %s" % [link(world, "household:%d" % int(hire["employer"])), int(hire["wage_f"]),
+			"paid" if bool(hire["paid"]) else ("working" if bool(hire["worked"]) else "not started")])
+	if crimes.size() > MAX_LIST:
+		crimes = crimes.slice(crimes.size() - MAX_LIST)
+		crimes.insert(0, "...")
 	if not crimes.is_empty():
 		lines.append("[b]Crimes[/b]   " + "; ".join(crimes))
 
@@ -442,6 +458,8 @@ static func _household(world: WorldState, h: Household, lines: PackedStringArray
 			dues.append("%s %df to the %s, due day %d of the year" % [due.get("what", "?"), int(due.get("amount_f", 0)),
 				due.get("to", "?"), int(due.get("due_day_of_year", 0)) + 1])
 		lines.append("[b]Dues[/b]   " + esc("; ".join(dues)))
+	_credit(world, h, lines)
+	_hands(world, h, lines)
 	if not h.spoiled.is_empty():
 		lines.append("  Spoiled lately: " + esc(str(h.spoiled)))
 	if not h.sold.is_empty():
@@ -601,6 +619,59 @@ static func _settlement(world: WorldState, settlement: String, lines: PackedStri
 	_ownership(world, Ownership.commons(settlement), lines)
 
 
+## A household's loans (Credit): what it owes and to whom, what it's owed, and coin lent to it
+## still waiting at the lender's.
+static func _credit(world: WorldState, h: Household, lines: PackedStringArray) -> void:
+	var day := world.clock.day_index()
+	var owes := PackedStringArray()
+	var owed := PackedStringArray()
+	var ids := world.loans.keys()
+	ids.sort()
+	for loan_id in ids:
+		var loan: Dictionary = world.loans[loan_id]
+		var left := int(loan["amount_f"]) - int(loan["repaid_f"])
+		if left <= 0:
+			continue
+		var when := "overdue since day %d" % (int(loan["due_day"]) + 2) if day > int(loan["due_day"]) \
+			else "due day %d" % (int(loan["due_day"]) + 1)
+		if int(loan["borrower"]) == h.id:
+			owes.append("%df to %s (%s)" % [left, link(world, "household:%d" % int(loan["lender"])), when])
+		elif int(loan["lender"]) == h.id:
+			owed.append("%df by %s (%s)" % [left, link(world, "household:%d" % int(loan["borrower"])), when])
+	var waiting := Credit.to_collect_f(world, h)
+	if owes.is_empty() and owed.is_empty() and waiting == 0:
+		return
+	var parts := PackedStringArray()
+	if not owes.is_empty():
+		parts.append("owes " + ", ".join(owes))
+	if not owed.is_empty():
+		parts.append("is owed " + ", ".join(owed))
+	if waiting > 0:
+		parts.append("%df lent to it waiting at the lender's" % waiting)
+	lines.append("[b]Credit[/b]   " + "; ".join(parts))
+
+
+## Today's hires (Labour): the hands a household took on, and those of its own working for others.
+static func _hands(world: WorldState, h: Household, lines: PackedStringArray) -> void:
+	var took := PackedStringArray()
+	var gave := PackedStringArray()
+	var ids := world.hires.keys()
+	ids.sort()
+	for hire_id in ids:
+		var hire: Dictionary = world.hires[hire_id]
+		var worker: Pawn = world.people.get(int(hire["worker"]))
+		var text := "%s for %df (%s)" % [link(world, "pawn:%d" % int(hire["worker"])), int(hire["wage_f"]),
+			"paid" if bool(hire["paid"]) else ("working" if bool(hire["worked"]) else "not started")]
+		if int(hire["employer"]) == h.id:
+			took.append(text)
+		elif worker != null and worker.household_id == h.id:
+			gave.append(text + " at " + link(world, "household:%d" % int(hire["employer"])))
+	if not took.is_empty():
+		lines.append("[b]Hands today[/b]   " + ", ".join(took))
+	if not gave.is_empty():
+		lines.append("[b]Working for others today[/b]   " + ", ".join(gave))
+
+
 static func _faction(world: WorldState, f: Faction, lines: PackedStringArray) -> void:
 	lines.append("[b]%s[/b]   seat %s, led by %s" % [esc(f.display_name), link(world, "settlement:" + f.seat),
 		link(world, "pawn:%d" % f.leader_id) if world.people.has(f.leader_id) else "nobody"])
@@ -611,6 +682,17 @@ static func _faction(world: WorldState, f: Faction, lines: PackedStringArray) ->
 		if p.alive and p.faction_id == f.id:
 			members += 1
 	lines.append("  %d living subjects" % members)
+	var reported := 0
+	var waiting := 0
+	for crime_id in world.crimes:
+		var c: Dictionary = world.crimes[crime_id]
+		if not (c["reported"] as Dictionary).is_empty():
+			var officer: Pawn = world.people.get(int(c["reported"]["to"]))
+			if officer != null and officer.faction_id == f.id:
+				reported += 1
+		elif not (c["reporters"] as Array).is_empty():
+			waiting += 1
+	lines.append("  Crimes reported to its officers: %d; seen but not yet reported: %d" % [reported, waiting])
 	_ownership(world, f.owner_key(), lines)
 	var issued := PackedStringArray()
 	for grant_id in world.ownership.grants:
