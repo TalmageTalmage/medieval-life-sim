@@ -240,7 +240,10 @@ static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: 
 		_pay_in_grain(world, p, h, stock_inv, settlement, grain_g)
 	else:
 		_hand_over(world, p.inventory, stock_inv, "coin", total, buyer, h.owner_key())
-	_hand_over(world, stock_inv, p.inventory, item_id, n, h.owner_key(), buyer)
+	if d.max_durability > 0 and not d.is_stackable():
+		_hand_over_best(stock_inv, p.inventory, item_id, n, h.owner_key(), buyer)
+	else:
+		_hand_over(world, stock_inv, p.inventory, item_id, n, h.owner_key(), buyer)
 	var day := world.clock.day_index()
 	h.note_sold(item_id, n, day, day - HouseholdPlanner.SALES_DAYS)
 	var head := Market.head(world, h.owner_key())
@@ -339,6 +342,21 @@ static func serve_meal(world: WorldState, p: Pawn, inn: Household) -> String:
 
 
 ## Moves qty of an owner's item from one inventory to another, giving it to a new owner.
+## A shop sells its best tools: the n with the most life left (the smith's own worn pot, the one it
+## cooks with, isn't the one sold).
+static func _hand_over_best(from: Inventory, to: Inventory, item_id: String, n: int, owner: String, new_owner: String) -> void:
+	var stacks: Array[ItemStack] = []
+	for s in from.stacks:
+		if s.item_id == item_id and s.owner == owner:
+			stacks.append(s)
+	stacks.sort_custom(func(a: ItemStack, b: ItemStack) -> bool:
+		return a.durability > b.durability or (a.durability == b.durability and a.id < b.id))
+	for i in mini(n, stacks.size()):
+		from.remove_stack(stacks[i])
+		stacks[i].owner = new_owner
+		to.add(stacks[i])
+
+
 static func _hand_over(world: WorldState, from: Inventory, to: Inventory, item_id: String, qty: int,
 		owner: String, new_owner: String) -> void:
 	for s in from.take(item_id, qty, world.ids, owner):

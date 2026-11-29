@@ -733,7 +733,7 @@ static func alms_due(world: WorldState, h: Household) -> int:
 	var planned := int(h.plan.get("alms", 0))
 	if planned > 0:
 		return planned
-	return alms_wanted(world, h, h.plan, float(world.market.free_coin(world, h.owner_key()) + Credit.to_collect_f(world, h)))
+	return alms_wanted(world, h, h.plan, float(world.market.free_coin(world, h.owner_key())))  # with lent coin
 
 
 ## How urgent a shortage is, from the days of supply left: 0 at 4 or more days, 1 at none.
@@ -1156,7 +1156,7 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 	var key := h.owner_key()
 	var buy := []
 	var sell := []
-	var purse := float(world.market.free_coin(world, key) + Credit.to_collect_f(world, h))
+	var purse := float(world.market.free_coin(world, key))  # with coin lent to it, waiting at the lender's
 	# Coin short of what it needs (urgent food and fuel, its trade's inputs): what it would borrow.
 	var short := 0.0
 	# Tools it can't do without and has none of come first (KIT): a pot, else its grain can't be
@@ -1197,7 +1197,7 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 			if urgent:
 				short += _short(world, h, "grain", grain_g, bid, purse)
 			purse = _bid(world, h, buy, "grain", grain_g, bid, purse)
-	elif (float(fuel["days"]) < 1.0 or not bool(plan.get("pot", true))) and h.role != "baker":
+	elif float(fuel["days"]) < 1.0 and h.role != "baker":  # no pot: it cooks gruel instead (D51)
 		var ready := 0.0
 		for item_id in READY_FOOD:
 			ready += world.content.item(item_id).meals_in(h.stores.count(item_id, key))
@@ -1232,8 +1232,8 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 		_ask(world, h, sell, "grain", grain - keep)
 	for item_id in plan["targets"]:
 		var offered := trade_stock(world, h, item_id) - own_use(plan, item_id)
-		if item_id == Woodpiles.ITEM:  # not what's at its woodpiles or bound for them (D45)
-			offered -= Woodpiles.under_way(world, h) - Woodpiles._on_cart(world, h) + int(plan.get("ship", 0))
+		if item_id == Woodpiles.ITEM:  # not what's at its woodpile away or still to be stacked for it (D45)
+			offered -= Woodpiles.away_stock(world, h) + int(plan.get("ship", 0))
 		_ask(world, h, sell, item_id, offered)
 	if h.role == "carter":
 		for item_id in CarterTrade.GOODS:
@@ -1485,8 +1485,9 @@ static func stock_places(world: WorldState, h: Household, item_id: String) -> Ar
 	station_ids.sort()
 	for station_id in station_ids:
 		var s: Station = world.stations[station_id]
-		if (s.household_id != h.id and s.def_id != "barn") or s.def_id == Woodpiles.STATION:
-			continue  # what's at its woodpiles is offered from there (D45)
+		if (s.household_id != h.id and s.def_id != "barn") \
+				or (s.def_id == Woodpiles.STATION and world.settlement_at(s.tile) != h.settlement):
+			continue  # what's at its woodpile away is offered on that board (D45); at home, here
 		var n := s.pile.count(item_id, key)
 		if n > 0:
 			out.append(["station:%d" % s.id, n])

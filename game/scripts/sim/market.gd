@@ -421,8 +421,9 @@ static func head(world: WorldState, owner: String) -> Pawn:
 
 # --- Coin ---------------------------------------------------------------------------
 
-## Coin an owner has: a household's in its stores and its people's purses; the lord's
-## wherever his officers keep it.
+## Coin an owner has: a household's in its stores, its people's purses, its cart, and coin
+## lent to it and set aside at the lender's (Credit: the loan's bids can be paid at dawn, the
+## coin fetched before paying); the lord's wherever his officers keep it.
 static func coin_held(world: WorldState, owner: String) -> int:
 	match Ownership.kind_of(owner):
 		"household":
@@ -436,7 +437,7 @@ static func coin_held(world: WorldState, owner: String) -> int:
 				var cart: Cart = world.carts[cart_id]
 				if cart.household_id == h.id:
 					total += cart.inventory.count("coin", owner)
-			return total
+			return total + Credit.to_collect_f(world, h)
 		"faction":
 			var total := 0
 			for household_id in world.households:

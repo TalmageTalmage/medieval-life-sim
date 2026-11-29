@@ -47,6 +47,7 @@ static func depart(world: WorldState, cart: Cart, to: String, hour: float) -> vo
 	cart.path = path
 	cart.path_index = 1
 	cart.heading = to
+	cart.came_from = cart.at
 	cart.at = ""
 
 
@@ -61,6 +62,7 @@ static func move_to(world: WorldState, cart: Cart, tile: Vector2i) -> bool:
 	cart.path = path
 	cart.path_index = 1
 	cart.heading = cart.at
+	cart.came_from = ""
 	cart.at = ""
 	return true
 
@@ -94,7 +96,9 @@ static func _advance(world: WorldState, cart: Cart) -> void:
 		cart.heading = ""
 		cart.path = []
 		cart.path_index = 0
-		Woodpiles.unload_cart(world, cart)
+		var from := cart.came_from
+		cart.came_from = ""
+		Woodpiles.unload_cart(world, cart, from)
 
 
 static func _feed_mule(world: WorldState, cart: Cart) -> void:

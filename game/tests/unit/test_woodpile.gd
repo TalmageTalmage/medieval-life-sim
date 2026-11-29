@@ -186,7 +186,7 @@ func test_the_takings_come_home_less_the_freight() -> void:
 	assert_eq(cart.inventory.count("coin", key), 7, "the rest aboard")
 	ww.known_boards[TOWN] = {"day": -5, "offered": null}
 	_cart_at("hamlet")
-	Woodpiles.unload_cart(w, cart)
+	Woodpiles.unload_cart(w, cart, TOWN)  # a run from town
 	assert_eq(_pile("hamlet").count("coin", key), 7, "set down on the hamlet's woodpile")
 	assert_eq(int(ww.known_boards[TOWN]["day"]), w.clock.day_index(), "and the news of the town's board")
 	ww.plan = HouseholdPlanner.plan_household(w, ww)
@@ -205,3 +205,65 @@ func test_the_tab_survives_a_save() -> void:
 	var loaded := WorldState.from_save_state(w.get_save_state())
 	var again: Cart = loaded.carts.values()[0]
 	assert_eq(int(again.freight_owed[ww.owner_key()]), 9)
+
+
+## The arrival hook: the cart driven along the road sets the firewood down on the town's woodpile
+## when it gets there (CartSystem._advance), and loads even when it leaves from a seller's door.
+func test_the_cart_on_the_road_loads_and_sets_down() -> void:
+	_village()
+	var key := ww.owner_key()
+	w.create_items(_pile("hamlet"), "firewood", 20, key, "test")
+	_cart_at("hamlet")
+	cart.tile = h["h_farmer"].home_tile + Vector2i(0, 3)  # left from a seller's door, away from the stop
+	CartSystem.depart(w, cart, TOWN, 10.0)
+	assert_eq(cart.inventory.count("firewood", key), 20, "loaded as he left")
+	assert_eq(cart.came_from, "hamlet")
+	for i in 40000:
+		w.step()
+		if cart.at != "":
+			break
+	assert_eq(cart.at, TOWN, "arrived")
+	assert_eq(_pile(TOWN).count("firewood", key), 20, "set down on the town's woodpile")
+	assert_eq(cart.came_from, "", "the run is over")
+	assert_eq(w.ledger_problems.size(), 0)
+
+
+## Takings short of the tab: the carter keeps them all, and the rest stays owed.
+func test_takings_short_of_the_tab() -> void:
+	_village()
+	var key := ww.owner_key()
+	w.create_items(_pile(TOWN), "coin", 4, key, "test")
+	cart.freight_owed[key] = 10
+	_cart_at(TOWN)
+	CartSystem.depart(w, cart, "hamlet", 7.0)
+	assert_eq(int(cart.freight_owed[key]), 6, "6f still owed")
+	assert_eq(cart.inventory.count("coin", key), 0, "nothing left to bring home")
+	assert_eq(_pile(TOWN).count("coin", key), 0)
+
+
+## News of the town's board comes only with a run from town, not after a drive within the hamlet.
+func test_news_only_from_the_other_stop() -> void:
+	_village()
+	ww.known_boards[TOWN] = {"day": -5, "offered": null}
+	_cart_at("hamlet")
+	Woodpiles.unload_cart(w, cart, "")
+	assert_eq(int(ww.known_boards[TOWN]["day"]), -5, "a drive within the hamlet brings no news")
+	Woodpiles.unload_cart(w, cart, TOWN)
+	assert_eq(int(ww.known_boards[TOWN]["day"]), w.clock.day_index(), "a run from town does")
+
+
+## What waits on the hamlet's woodpile is still offered on the hamlet's board (its buyers first).
+func test_the_hamlet_woodpile_is_offered_at_home() -> void:
+	_village()
+	var key := ww.owner_key()
+	var stack := Woodpiles.pile_in(w, ww, "hamlet")
+	w.create_items(stack.pile, "firewood", 30, key, "test")
+	ww.plan = HouseholdPlanner.plan_household(w, ww)
+	var there := 0
+	for o: Dictionary in ww.plan["orders"]["sell"]:
+		if o["item"] == "firewood" and str(o["place"]) == "station:%d" % stack.id:
+			there += int(o["qty"])
+	check(there > 0, "asked for on the hamlet's board from the woodpile: %d" % there)
+	for o: Dictionary in ww.plan["orders"]["sell"]:
+		check(str(o["place"]) != "station:%d" % Woodpiles.pile_in(w, ww, TOWN).id, "not the town's woodpile")
+

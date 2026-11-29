@@ -126,14 +126,15 @@ class Shopping extends JobGiver:
 			var fetch: Array = []
 			if bool(entry.get("kit", false)):
 				var price := Shops.unit_price(ctx.world, shop, ctx.pawn, item_id)
-				if ctx.home_count("coin") < maxi(roundi(price), 1):
-					var short_f := maxi(roundi(price), 1) - ctx.home_count("coin")  # as the counter reckons it
-					var need := ceili(short_f / maxf(ctx.world.price_of("grain", where), 0.0001))
+				if floori(ctx.home_count("coin") / price + 0.000001) < 1:  # as the counter reckons it
+					var short_f := maxi(roundi(price), 1) - ctx.home_count("coin")
+					var need := ceili(maxi(short_f, 0) / maxf(ctx.world.price_of("grain", where), 0.0001))
 					if need / 1000.0 > ctx.room_kg() - 2.0:
 						continue  # more than one can carry (an axe, a sickle)
 					var barn := ctx.barn()
-					if ctx.home_count("grain") >= need:
-						fetch.append(JobScripts.take(home, "grain", need, key))
+					if need <= 0 or ctx.home_count("grain") >= need:
+						if need > 0:
+							fetch.append(JobScripts.take(home, "grain", need, key))
 					elif barn != null and barn.pile.count("grain", key) >= need:
 						fetch.append(JobScripts.go(barn.tile))
 						fetch.append(JobScripts.take("station:%d" % barn.id, "grain", need, key))

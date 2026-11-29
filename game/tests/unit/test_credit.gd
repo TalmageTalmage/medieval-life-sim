@@ -103,6 +103,31 @@ func test_short_of_coin_for_food_it_borrows_from_a_neighbour_who_trusts_it() -> 
 	assert_eq(w.ledger_problems.size(), 0)
 
 
+## The coin lent pays for the bids it was borrowed for at the same dawn (the review of #8: the
+## match counted only the coin at home, dropped the bids, and the loan bought nothing that day).
+func test_the_coin_lent_pays_for_its_bids_at_dawn() -> void:
+	_village()
+	var smith: Household = h["smith"]
+	var farm: Household = h["t_farm_a"]
+	_strip(smith)
+	_trusted()
+	HouseholdPlanner.plan_all(w)
+	var amount := int(_loans_of(smith)[0]["amount_f"])
+	assert_eq(Market.coin_held(w, smith.owner_key()), amount, "the coin lent is the smith's, waiting at the shop")
+	var barn := HouseholdPlanner.settlement_barn(w, "hale_market")
+	w.market.cancel("hale_market", farm.owner_key())
+	w.market.post(w, "hale_market", "ask", farm.owner_key(), "grain", 30 * KG, w.market.price_floor("grain"), "station:%d" % barn.id)
+	HouseholdPlanner.post_orders(w, smith)
+	check(w.market.open_qty("hale_market", smith.owner_key(), "grain", "bid") > 0, "a bid for grain")
+	w.market.match_item(w, "hale_market", "grain")
+	var bought := 0
+	for deal: Dictionary in w.market.deals_for(smith.owner_key()):
+		if deal["item"] == "grain":
+			bought += int(deal["qty"])
+	check(bought > 0, "grain bought with the coin lent: %d g" % bought)
+	assert_eq(w.ledger_problems.size(), 0)
+
+
 func test_credit_comes_before_alms() -> void:
 	_village()
 	var smith: Household = h["smith"]

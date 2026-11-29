@@ -44,7 +44,7 @@ static func why_not(world: WorldState, p: Pawn, h: Household) -> String:
 		return "has food"
 	if HouseholdPlanner.alms_due(world, h) > 0:
 		return "alms to ask for"
-	if float(world.market.free_coin(world, h.owner_key()) + Credit.to_collect_f(world, h)) >= cheapest_meal_f(world, h, p):
+	if float(world.market.free_coin(world, h.owner_key())) >= cheapest_meal_f(world, h, p):  # lent coin included
 		return "can buy food"
 	return ""
 

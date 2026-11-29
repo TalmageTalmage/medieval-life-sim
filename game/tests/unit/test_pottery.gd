@@ -93,7 +93,8 @@ func test_cooking_wears_the_pot_and_a_worn_one_breaks() -> void:
 	check(not Services.repairable(w, w.create_items(farm.stores, "pot", 1, key, "test")[0]), "a pot is never mended")
 
 
-func test_without_a_pot_bread_and_a_new_pot() -> void:
+## Without a pot: a new one bought first, and its grain cooked as gruel meanwhile (D51), not bread.
+func test_without_a_pot_gruel_and_a_new_pot() -> void:
 	_village()
 	var farm: Household = h["t_farm_b"]
 	var key := farm.owner_key()
@@ -109,12 +110,11 @@ func test_without_a_pot_bread_and_a_new_pot() -> void:
 	for o: Dictionary in farm.plan["orders"]["buy"]:
 		if o["item"] == "bread":
 			bread += int(o["qty"])
-	check(bread > 0, "and bread while it can't cook its grain")
+	assert_eq(bread, 0, "no bread: it cooks its grain as gruel (D51)")
 	var cook_offer := HouseholdJobs.Cook.new().offer(_ctx(people["t_farm_b"][0]))
 	assert_true(cook_offer.is_empty() or str((cook_offer["actions"] as Array)[-1].get("recipe", "")) != "cook_pottage", "no pottage without a pot")
 	var wilfrid: Pawn = people["t_farm_b"][0]
 	w.clock.tick = 9 * SimClock.TICKS_PER_HOUR
-	var MarketJobs := preload("res://scripts/ai/job_givers/market_jobs.gd")
 	var offer := MarketJobs.Shopping.new().offer(_ctx(wilfrid))
 	assert_eq(str(offer.get("tag", "")), "shop:%d:pot" % farm.id)
 	assert_eq(_run(wilfrid, offer["actions"]), "")
@@ -249,6 +249,84 @@ func test_a_broke_farm_pays_for_a_pot_in_grain() -> void:
 	assert_eq(smith.stores.count("grain", smith.owner_key()), smith_grain + paid, "the smith's now, in its stores")
 	check(paid * w.price_of("grain", "hale_market") >= Shops.unit_price(w, smith, robert, "pot") - 1.0, "worth the pot")
 	assert_eq(w.ledger_problems.size(), 0)
+
+
+
+## The smith sells its best pots and cooks in its most worn one (the review of #8: the counter
+## sold the first pot in its stores, the one the smith cooked with).
+func test_the_smith_sells_its_best_pot_and_cooks_in_its_worst() -> void:
+	_village()
+	var smith: Household = h["smith"]
+	var skey := smith.owner_key()
+	var worst := 60
+	for stack in _pots(smith):
+		worst = mini(worst, stack.durability)
+	check(worst < 60, "its own pot is part worn: %d" % worst)
+	var hearth := JobScripts.household_station(w, smith.id, "hearth")
+	var cook: Pawn = people["smith"][0]
+	cook.tile = smith.home_tile
+	assert_eq(JobSystem._work_tool(w, cook, "pot").durability, worst, "it cooks in its most worn pot")
+	var buyer: Pawn = people["t_farm_a"][0]
+	buyer.tile = smith.home_tile
+	w.create_items(buyer.inventory, "coin", 10, buyer.owner_key(), "test")
+	w.clock.tick = w.clock.day_index() * SimClock.TICKS_PER_DAY + 9 * SimClock.TICKS_PER_HOUR
+	assert_eq(Shops.buy(w, buyer, smith, "pot", 1, 10.0), "")
+	var bought: ItemStack = null
+	for stack: ItemStack in buyer.inventory.stacks:
+		if stack.item_id == "pot":
+			bought = stack
+	assert_eq(bought.durability, 60, "a new one")
+	assert_eq(JobSystem._work_tool(w, cook, "pot").durability, worst, "and it keeps its own")
+	assert_true(hearth != null)
+	assert_eq(w.ledger_problems.size(), 0)
+
+
+## A tool it can't do without, with coin just at the rounded price (the review of #8: the
+## shopping job rounded the price, the counter didn't, and the buy failed every day).
+func test_a_tool_bought_with_coin_at_the_rounded_price() -> void:
+	_village()
+	var farm: Household = h["t_farm_a"]
+	var smith: Household = h["smith"]
+	var key := farm.owner_key()
+	for pot in _pots(farm):
+		w.destroy_items(farm.stores, pot, 1, "test")
+	for inv in HouseholdPlanner._household_inventories(w, farm):
+		for stack: ItemStack in inv.stacks.duplicate():
+			if stack.item_id == "coin" and stack.owner == key:
+				w.destroy_items(inv, stack, stack.quantity, "test")
+	var buyer: Pawn = people["t_farm_a"][0]
+	var ref: Dictionary = w.market.boards["hale_market"]["reference"]
+	var per_ref := Shops.unit_price(w, smith, buyer, "pot") / float(ref["pot"])
+	ref["pot"] = 3.25 / per_ref  # a counter price of 3.25f: 3 coin rounds to it, but doesn't cover it
+	var price := Shops.unit_price(w, smith, buyer, "pot")
+	assert_near(price, 3.25, 0.001)
+	w.create_items(farm.stores, "coin", 3, key, "test")
+	HouseholdPlanner.plan_all(w)
+	w.clock.tick = w.clock.day_index() * SimClock.TICKS_PER_DAY + 9 * SimClock.TICKS_PER_HOUR
+	var offer := MarketJobs.Shopping.new().offer(_ctx(buyer))
+	assert_false(offer.is_empty())
+	assert_eq(_run(buyer, offer["actions"]), "", "bought")
+	assert_eq(_pots(farm).size(), 1)
+	assert_eq(farm.stores.count("coin", key), 0, "for its 3 coin, the price rounded")
+	assert_eq(w.ledger_problems.size(), 0)
+
+
+## A household with no pot but grain and fuel cooks gruel, and doesn't bid for bread on that
+## account (the review of #8).
+func test_no_bread_bid_for_want_of_a_pot() -> void:
+	_village()
+	var smith: Household = h["smith"]
+	var key := smith.owner_key()
+	for pot in _pots(smith):
+		w.destroy_items(smith.stores, pot, 1, "test")
+	w.create_items(smith.stores, "grain", 60 * KG, key, "test")
+	smith.plan = HouseholdPlanner.plan_household(w, smith)
+	assert_false(bool(smith.plan["pot"]))
+	var bread := 0
+	for o: Dictionary in smith.plan["orders"]["buy"]:
+		if o["item"] == "bread":
+			bread += int(o["qty"])
+	assert_eq(bread, 0, "grain enough, cooked as gruel")
 
 
 ## Without a pot, grain is cooked as gruel (D51): half the meals a kilo, so a household with grain

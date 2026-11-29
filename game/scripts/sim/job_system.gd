@@ -534,10 +534,13 @@ static func _work_tool(world: WorldState, p: Pawn, tool_id: String) -> ItemStack
 	var h: Household = world.households.get(p.household_id)
 	if h == null or not h.is_at_home(p.tile):
 		return null
+	# The most worn usable one first (a shop's best are kept for sale: the smith cooks in its old pot).
+	var best: ItemStack = null
 	for stack in h.stores.stacks:
 		if stack.item_id == tool_id and stack.durability > 0 and stack.owner == h.owner_key():
-			return stack
-	return null
+			if best == null or stack.durability < best.durability or (stack.durability == best.durability and stack.id < best.id):
+				best = stack
+	return best
 
 
 static func _repair_target(world: WorldState, p: Pawn, a: Dictionary) -> ItemStack:

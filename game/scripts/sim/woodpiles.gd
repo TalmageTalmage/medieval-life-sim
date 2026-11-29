@@ -93,19 +93,27 @@ static func _on_cart(world: WorldState, h: Household) -> int:
 	return n
 
 
-## The households with a woodpile by the stop a cart stands at, near enough to load from, by id.
-static func _at_stop(world: WorldState, cart: Cart) -> Array[Household]:
+## The households with a woodpile in the settlement a cart stands in, by id: all of them as it
+## leaves (the carter takes on what's waiting as he goes, even when he leaves from a seller's
+## door), or, `near` set, those whose woodpile is within reach of where it stands (to set down).
+static func _at_stop(world: WorldState, cart: Cart, near: bool = true) -> Array[Household]:
 	var out: Array[Household] = []
-	if cart.at == "" or Vector2(cart.tile).distance_to(Vector2(cart.stops.get(cart.at, cart.tile))) > Market.CART_REACH_TILES:
+	if cart.at == "":
 		return out
 	var ids := world.households.keys()
 	ids.sort()
 	for household_id in ids:
 		var h: Household = world.households[household_id]
 		var s := pile_in(world, h, cart.at)
-		if s != null and Vector2(cart.tile).distance_to(Vector2(s.tile)) <= Market.CART_REACH_TILES:
+		if s != null and (not near or Vector2(cart.tile).distance_to(Vector2(s.tile)) <= Market.CART_REACH_TILES):
 			out.append(h)
 	return out
+
+
+## Firewood a household has at its woodpiles away from home (not offered on its own board).
+static func away_stock(world: WorldState, h: Household) -> int:
+	var town := away(world, h)
+	return pile_in(world, h, town).pile.count(ITEM, h.owner_key()) if town != "" else 0
 
 
 ## As a cart leaves for `to`: loads the firewood waiting on the woodpiles of households that
@@ -113,7 +121,7 @@ static func _at_stop(world: WorldState, cart: Cart) -> Array[Household]:
 ## (less what they owe the carter).
 static func load_cart(world: WorldState, cart: Cart, to: String) -> void:
 	var db := world.content
-	for h in _at_stop(world, cart):
+	for h in _at_stop(world, cart, false):
 		var dest := pile_in(world, h, to)
 		if dest == null:
 			continue
@@ -141,18 +149,17 @@ static func load_cart(world: WorldState, cart: Cart, to: String) -> void:
 			world.move_items(pile, cart.inventory, "coin", coin - paid, key)
 
 
-## As a cart stands at a stop: sets down what it carries for households with a woodpile there
-## (firewood, takings), and those living here hear the news of their woodpile's other board.
-static func unload_cart(world: WorldState, cart: Cart) -> void:
+## As a cart comes to a stand: sets down what it carries for households with a woodpile within
+## reach (firewood, takings), and, when it has come from the other stop (`from`), those living
+## here hear the news of their woodpile's board there.
+static func unload_cart(world: WorldState, cart: Cart, from: String = "") -> void:
 	for h in _at_stop(world, cart):
 		var key := h.owner_key()
 		var pile := pile_in(world, h, cart.at).pile
 		for item_id in [ITEM, "coin"]:
 			world.move_items(cart.inventory, pile, item_id, cart.inventory.count(item_id, key), key)
-		if cart.at == h.settlement:
-			var town := away(world, h)
-			if town != "":
-				h.known_boards[town] = {"day": world.clock.day_index(), "offered": world.market.offered_items(town)}
+		if cart.at == h.settlement and from != "" and from == away(world, h):
+			h.known_boards[from] = {"day": world.clock.day_index(), "offered": world.market.offered_items(from)}
 
 
 ## Asks on the woodpile's board for the firewood waiting there, priced as any seller's on that
