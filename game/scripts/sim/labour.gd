@@ -34,6 +34,7 @@ const PAY_HOUR := 17.0
 const SOW_MINUTES := 6.0
 const HARVEST_MINUTES := 9.0
 const THRESH_MINUTES := 5.0
+const HAND_THRESH_TIMES := 4.0
 const NOT_WORKERS := ["manor", "reeve", "carter", "inn"]
 const LITTLE_WORK_BELOW := 0.3
 ## The woodward hires when its firewood is this far behind its target (the agenda's priority).
@@ -115,8 +116,10 @@ static func _farm_request(world: WorldState, h: Household) -> Dictionary:
 				minutes += SOW_MINUTES
 		elif world.is_ripe(world.crops[tile]):
 			minutes += HARVEST_MINUTES
+	# Without a flail its sheaves are beaten out by hand, four times as slow (D52).
+	var thresh_minutes := THRESH_MINUTES * (1.0 if HouseholdPlanner._has_item(world, h, "flail") else HAND_THRESH_TIMES)
 	for s in world.stations_of("threshing_floor"):
-		minutes += s.pile.count("wheat_sheaf", key) * THRESH_MINUTES
+		minutes += s.pile.count("wheat_sheaf", key) * thresh_minutes
 	var own := _adults(world, h) * DAY_HOURS * 60.0
 	if minutes <= own:
 		return {}

@@ -244,13 +244,17 @@ class Farmer extends JobGiver:
 				and ctx.is_free("thresh:%d" % hid):
 			var flail: Variant = ctx.fetch_tool("flail")
 			var barn := ctx.barn()
-			if flail != null and barn != null:
-				var n := mini(floor_station.pile.count("wheat_sheaf", ctx.household.owner_key()), 10)
+			if barn != null:
+				# Without a flail, beaten out by hand, four times as slow (D52): a harvest isn't lost
+				# for want of one (it's still bought first, HouseholdPlanner.KIT).
+				var r := ctx.db.recipe("thresh" if flail != null else "thresh_by_hand")
+				var n := mini(floor_station.pile.count("wheat_sheaf", ctx.household.owner_key()), 10 if flail != null else 3)
 				var actions: Array = []
-				actions.append_array(flail)
+				if flail != null:
+					actions.append_array(flail)
 				actions.append(JobScripts.go(floor_station.tile))
-				actions.append({"type": "work", "recipe": "thresh", "station": floor_station.id, "count": n})
-				actions.append(JobScripts.take("station:%d" % floor_station.id, "grain", n * int(ctx.db.recipe("thresh").outputs["grain"])))
+				actions.append({"type": "work", "recipe": r.id, "station": floor_station.id, "count": n})
+				actions.append(JobScripts.take("station:%d" % floor_station.id, "grain", n * int(r.outputs["grain"])))
 				actions.append(JobScripts.go(barn.tile))
 				var into_barn := JobScripts.drop("station:%d" % barn.id, "grain")
 				into_barn["share"] = true  # the lord's tenth becomes his as it goes in (GDD §25)

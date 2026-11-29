@@ -17,7 +17,7 @@ func test_content_loads_and_validates() -> void:
 	assert_eq(problems.size(), 0, str(problems))
 	assert_eq(db.skills.size(), 19)
 	assert_eq(db.items.size(), 50)
-	assert_eq(db.recipes.size(), 43)
+	assert_eq(db.recipes.size(), 44)
 	assert_eq(db.workstations.size(), 25)
 	assert_eq(db.plants.size(), 3)
 	assert_eq(db.animals.size(), 2)

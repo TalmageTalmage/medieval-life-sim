@@ -283,6 +283,44 @@ func test_gruel_without_a_pot() -> void:
 	assert_eq(w.ledger_problems.size(), 0)
 
 
+
+## Without a flail a farm threshes by hand, four times as slow (D52): seed 15's famine came from a
+## broke farm whose harvest lay unthreshed for want of one.
+func test_threshing_by_hand_without_a_flail() -> void:
+	_village()
+	var farm: Household = h["t_farm_b"]
+	var key := farm.owner_key()
+	assert_eq(ContentDB.shared().recipe("thresh_by_hand").tool, "", "no flail")
+	assert_near(ContentDB.shared().recipe("thresh_by_hand").work_minutes, 4.0 * ContentDB.shared().recipe("thresh").work_minutes, 0.001,
+		"four times as slow")
+	for inv in HouseholdPlanner._household_inventories(w, farm):
+		for stack: ItemStack in inv.stacks.duplicate():
+			if stack.item_id == "flail" and stack.owner == key:
+				w.destroy_items(inv, stack, 1, "test")
+	var floor_station: Station = null
+	for s in w.stations_of("threshing_floor"):
+		if w.settlement_at(s.tile) == farm.settlement:
+			floor_station = s
+	w.create_items(floor_station.pile, "wheat_sheaf", 5, key, "test")
+	var barn := HouseholdPlanner.settlement_barn(w, farm.settlement)
+	var before := barn.pile.count("grain", key)
+	var thresher: Pawn = people["t_farm_b"][0]
+	var offer := TradeJobs.Farmer.new().offer(_ctx(thresher))
+	assert_eq(str(offer.get("tag", "")), "thresh:%d" % farm.id, "it threshes without a flail")
+	var work: Dictionary = {}
+	for a: Dictionary in offer["actions"]:
+		if a["type"] == "work":
+			work = a
+	assert_eq(str(work["recipe"]), "thresh_by_hand")
+	var n := int(work["count"])  # the action counts down as it works
+	assert_eq(_run(thresher, offer["actions"]), "")
+	check(barn.pile.count("grain", key) > before, "the grain in the barn: %d g more" % (barn.pile.count("grain", key) - before))
+	assert_eq(floor_station.pile.count("wheat_sheaf", key), 5 - n)
+	farm.plan = HouseholdPlanner.plan_household(w, farm)
+	assert_true((farm.plan["missing"] as Array).has("flail"), "it still buys a flail first")
+	assert_eq(w.ledger_problems.size(), 0)
+
+
 ## A tool it can't do without and has none of is bought first (seed 3: a fire took the hamlet
 ## farm's only flail and its harvest spoiled unthreshed); one at the smith's for repair isn't missing.
 func test_a_lost_flail_is_bought_again() -> void:
