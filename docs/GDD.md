@@ -365,7 +365,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
     - it can't buy any
     - it believes no one can see it
   - **Desperation**: at Hunger ≤ 5 it steals even when watched.
-  - **(deferred)**: a fuller system that varies the threshold per NPC and adds willingness to steal without being hungry.
+  - **(deferred)**: a fuller system that varies the threshold per NPC and adds willingness to steal without being hungry. Phase 1 keeps one rule for everyone (D54); the options weighed were an Honest / Unscrupulous trait pair setting the threshold, a threshold that rises with each day a household goes short, and theft without hunger by trait and by opinion of the victim.
 
 ## 18. Ambitions, death and legacy
 - **Ambitions**: optional goals kept in a journal.
@@ -999,7 +999,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Consequences**:
   - **Opinion**: for a theft (food, the lord's deer or trees, someone's harvest), each witness's opinion of you −15 at once, or −40 for a witness who was robbed. Once it's reported, those robbed who didn't see it learn who did it: −40. For goods of the lord's, the one robbed is the lord.
   - **Faction reputation**: −10 with the Barony once the report is made (poaching −15, stealing timber −10; any other crime, such as arson, −10). A bad name has no other effect yet in Phase 1.
-- **NPC food theft**: the rule in §17, with a threshold of 15 for everyone. It's built but switched off until the balance pass (D28), so the rest of the economy is built and balanced without it. In Phase 1 (D26):
+- **NPC food theft**: the rule in §17, with a threshold of 15 for everyone (D54: no morality trait or building desperation yet). It was built in 9a and switched off (D28) so the rest of the economy was built and balanced without it; it's on since the balance pass's 14e3 (D50; `WorldState.npc_theft`, the console's `theft off`, the sim's and survey's `--no-theft`). In Phase 1 (D26):
   - **No food**: under a meal the household can eat now: ready food, or, if it can cook (its hearth lit, or fuel for it at home), ready food, grain and raw meat together. Food bought and not yet carried home counts, since it's coming.
   - **No alms**: the household has none to ask for today (§33): given already, or none to be had.
   - **Can't buy any**: its coin, less what it owes on open deals, is under the cheapest meal for sale in its settlement: a meal at the inn (2f), a meal of ready food at a counter or stall, or the smallest lot of food on the board (grain only if it can cook).
