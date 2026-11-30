@@ -134,9 +134,11 @@ static func plan_lines(world: WorldState, h: Household) -> PackedStringArray:
 	var food: Dictionary = plan["food"]
 	var fuel: Dictionary = plan["fuel"]
 	var coin: Dictionary = plan["coin"]
-	out.append("  Plan (day %d): food %.1f days (%s ration, until day %d)   fuel %.1f days%s   coin %df, saving for %.0ff" % [
+	var above := float(coin.get("wants_above", coin["savings_target"]))
+	out.append("  Plan (day %d): food %.1f days (%s ration, until day %d)   fuel %.1f days%s   coin %df, saving for %.0ff%s" % [
 		int(plan["day"]) + 1, food["days"], food["ration"], int(plan["day"]) + int(food["horizon_days"]) + 1,
-		fuel["days"], " (rationing)" if fuel["ration"] else "", coin["have"], coin["savings_target"]])
+		fuel["days"], " (rationing)" if fuel["ration"] else "", coin["have"], coin["savings_target"],
+		", wants beyond %.0ff" % above if world.wants else ""])
 	var hunt: Dictionary = plan.get("hunt", {})
 	if not hunt.is_empty():
 		out.append("  Hunting: the lord's herd %d (hunts above %d), venison %.1f of %.1f kg wanted" % [int(hunt["herd"]),

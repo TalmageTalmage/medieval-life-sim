@@ -74,6 +74,11 @@ var npc_theft := false
 ## with it off, pots are still made, sold and worn, but a household without one still cooks.
 ## The console's `pots off` turns it off.
 var pots_needed := true
+## Whether households keep §C3's wants (D30; on since the balance pass's 14e2, D50): a savings
+## target of 4 days of food, tools mended or replaced at 40% once it's met, and spending above
+## twice it. Off, they keep Phase 1's comforts (a half year's coin costs saved first). The
+## console's `wants off` turns it off.
+var wants := true
 ## Every crime (Law.record): crime id -> {"id", "crime", "pawn", "tile", "tick", "subject", "victim",
 ## "witnesses", "reporters" (the witnesses who'd tell), "reported": {} or {"tick", "by", "to"},
 ## and any details}. Kept for good: reports, and later the chronicle, need them.
@@ -697,6 +702,7 @@ func get_hash_state() -> Dictionary:
 		"crimes": crimes,
 		"npc_theft": npc_theft,
 		"pots_needed": pots_needed,
+		"wants": wants,
 		"loans": loans,
 		"hires": hires,
 	}
@@ -812,6 +818,7 @@ func _load_state(s: Dictionary) -> void:
 	crimes = s.get("crimes", {})  # not in saves before 9b
 	npc_theft = bool(s.get("npc_theft", false))
 	pots_needed = bool(s.get("pots_needed", true))  # saves before 12c: on, as in a new world
+	wants = bool(s.get("wants", true))  # saves before 14e2: on, as in a new world
 	loans = s.get("loans", {})  # not in saves before 10a
 	hires = s.get("hires", {})  # not in saves before 11a
 	unreported.clear()

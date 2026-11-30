@@ -78,6 +78,7 @@ func drop_off(world: WorldState, p: Pawn, stack_id: int, provider: Household) ->
 	var order_id := world.ids.next("repair")
 	repairs[order_id] = {"id": order_id, "customer": stack.owner, "provider": provider.id, "forge": forge.id,
 		"stack": stack.id, "item": stack.item_id, "day": world.clock.day_index(), "done": false}
+	Shops.count_sale(world, "repair", 1)
 	return ""
 
 

@@ -43,6 +43,7 @@ const HELP := {
 	"hash": "hash: the world's state hash now",
 	"theft": "theft [on|off]: whether NPCs steal food when starving (GDD §17; off until the balance pass, D28)",
 	"pots": "pots [on|off]: whether pottage needs a pot (D39; on since the balance pass, D50)",
+	"wants": "wants [on|off]: whether households keep §C3's wants (D30; on since the balance pass, D50) or Phase 1's comforts",
 }
 
 
@@ -113,6 +114,13 @@ static func run(world: WorldState, line: String, context: Dictionary = {}) -> Di
 				return _usage("pots")
 			world.pots_needed = args[0].to_lower() == "on"
 			return _ok("Pots needed: %s." % ("on" if world.pots_needed else "off"))
+		"wants":
+			if args.is_empty():
+				return _ok("Wants: %s." % ("on" if world.wants else "off (the comforts)"))
+			if args.size() != 1 or not args[0].to_lower() in ["on", "off"]:
+				return _usage("wants")
+			world.wants = args[0].to_lower() == "on"
+			return _ok("Wants: %s." % ("on" if world.wants else "off (the comforts)"))
 		"hash":
 			return _ok("State hash %s at %s %s" % [StateHash.short(world.compute_hash()), world.clock.date_string(), world.clock.time_string()])
 	return _fail("No command '%s'. Type help for the list." % command)
