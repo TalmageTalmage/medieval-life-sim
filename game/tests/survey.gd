@@ -9,7 +9,7 @@ extends SceneTree
 ##   --every=N         print the alive count every N days (default 10)
 ##   --no-dry-loss     summer dry spells cost the wheat nothing (for comparing with and without)
 ##   --deaths          list every death (default: the first 6 of each seed)
-##   --theft           NPCs steal food when starving (off by default until the balance pass, D28)
+##   --no-theft        NPCs never steal food (they do when starving by default since 14e3, D50)
 ##   --no-pots         pottage needs no pot (it does by default since 14e, D50)
 ##   --no-wants        households keep Phase 1's comforts, not §C3's wants (on by default since 14e2, D50)
 ##   --credit-opinion=N  the opinion a lender needs of a borrower (default 10, D31)
@@ -19,7 +19,7 @@ extends SceneTree
 const STAPLES := ["grain", "bread", "firewood"]
 const DEATHS_SHOWN := 6
 
-var _theft := false
+var _theft := true
 var _pots := true
 var _wants := true
 
@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var days := str(args.get("days", "60")).to_int()
 	var every := maxi(1, str(args.get("every", "10")).to_int())
 	var all_deaths := args.has("deaths")
-	_theft = args.has("theft")
+	_theft = not args.has("no-theft")
 	_pots = not args.has("no-pots")
 	_wants = not args.has("no-wants")
 	Labour.enabled = not args.has("no-labour")
@@ -41,7 +41,7 @@ func _initialize() -> void:
 			(ContentDB.shared().plant(str(plant_id)) as PlantDef).dry_spell_yield_loss = 0.0
 
 	print("Survey: seeds %s, %d days each%s%s%s, credit at opinion %d+" % [", ".join(seeds.map(func(s): return str(s))), days,
-		", no dry-spell losses" if args.has("no-dry-loss") else "", ", NPCs steal food" if _theft else "",
+		", no dry-spell losses" if args.has("no-dry-loss") else "", ", no NPC theft" if not _theft else "",
 		", pottage needs no pot" if not _pots else "", Credit.min_opinion])
 	if not _wants:
 		print("  households keep the comforts, not wants")

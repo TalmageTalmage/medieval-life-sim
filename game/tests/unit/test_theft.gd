@@ -15,7 +15,7 @@ func _village() -> void:
 	h = StartingVillage.build(w)
 	people = StartingPeople.populate(w, h)
 	w.clock.tick = 10 * SimClock.TICKS_PER_HOUR  # 10:00 on day 1, in daylight
-	w.npc_theft = true  # off by default until the balance pass (D28)
+	w.npc_theft = true  # on by default since the balance pass's 14e3 (D50)
 	for pawn_id in w.people_ids():
 		var p: Pawn = w.people[pawn_id]
 		p.ai_enabled = false
@@ -255,7 +255,12 @@ func test_switched_off_nobody_steals_and_the_switch_is_saved() -> void:
 	w.npc_theft = false
 	assert_false(Theft.wants_to_steal(w, edmund), "switched off: not even when desperate")
 	assert_true(NeedsJobs.Steal.new().offer(AIContext.new(w, edmund, w.clock.tick, {}, {})).is_empty())
-	assert_false(WorldState.new(2).npc_theft, "off in a new world")
-	w.npc_theft = true
+	assert_true(WorldState.new(2).npc_theft, "on in a new world (D50)")
 	var loaded := SaveManager.from_bytes(SaveManager.to_bytes(w))
-	assert_true((loaded["world"] as WorldState).npc_theft, "kept in the save")
+	assert_false((loaded["world"] as WorldState).npc_theft, "kept in the save")
+	w.npc_theft = true
+	loaded = SaveManager.from_bytes(SaveManager.to_bytes(w))
+	assert_true((loaded["world"] as WorldState).npc_theft)
+	var old := w.get_save_state()
+	old.erase("npc_theft")
+	assert_true(WorldState.from_save_state(old).npc_theft, "a save from before 9a: on, as in a new world")

@@ -41,7 +41,7 @@ const HELP := {
 	"overlay": "overlay <fertility|ownership|fire|light|paths|reputation|off>: show a map overlay (F4 steps through them)",
 	"dashboard": "dashboard [hamlet|town]: open or close the economy dashboard (F6), or open it on a settlement",
 	"hash": "hash: the world's state hash now",
-	"theft": "theft [on|off]: whether NPCs steal food when starving (GDD §17; off until the balance pass, D28)",
+	"theft": "theft [on|off]: whether NPCs steal food when starving (GDD §17; on since the balance pass, D50)",
 	"pots": "pots [on|off]: whether pottage needs a pot (D39; on since the balance pass, D50)",
 	"wants": "wants [on|off]: whether households keep §C3's wants (D30; on since the balance pass, D50) or Phase 1's comforts",
 }

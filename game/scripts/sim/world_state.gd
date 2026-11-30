@@ -67,9 +67,10 @@ var loans: Dictionary = {}
 ## Today's hires (Labour): hire id -> {"id", "day", "settlement", "employer" (household id),
 ## "worker" (pawn id), "task", "wage_f", "worked", "paid", "grants" (the day's rights)}.
 var hires: Dictionary = {}
-## Whether NPCs steal food by the rule of GDD §17 (Theft). Off until the balance pass (D28): the
-## economy is built and balanced without it first. The console's `theft on` turns it on.
-var npc_theft := false
+## Whether NPCs steal food by the rule of GDD §17 (Theft). On since the balance pass's 14e3 (D50;
+## it was off from D28, so the economy was built and balanced without it first), with the same
+## rule for everyone (D54). The console's `theft off` turns it off.
+var npc_theft := true
 ## Whether pottage needs a pot (D39). On since the balance pass's 14e (D50; it was off from D40):
 ## with it off, pots are still made, sold and worn, but a household without one still cooks.
 ## The console's `pots off` turns it off.
@@ -816,7 +817,7 @@ func _load_state(s: Dictionary) -> void:
 	soaked = s["soaked"]
 	events.assign(s["events"])
 	crimes = s.get("crimes", {})  # not in saves before 9b
-	npc_theft = bool(s.get("npc_theft", false))
+	npc_theft = bool(s.get("npc_theft", true))  # saves before 9a: on, as in a new world
 	pots_needed = bool(s.get("pots_needed", true))  # saves before 12c: on, as in a new world
 	wants = bool(s.get("wants", true))  # saves before 14e2: on, as in a new world
 	loans = s.get("loans", {})  # not in saves before 10a

@@ -244,12 +244,12 @@ func test_set_health_to_nothing_kills() -> void:
 
 func test_theft_switch() -> void:
 	var world := _village(1)
-	assert_false(world.npc_theft)
-	assert_true(str(_run(world, "theft")["text"]).contains("off"))
-	assert_true(_run(world, "theft on")["ok"])
-	assert_true(world.npc_theft)
+	assert_true(world.npc_theft, "on since the balance pass (D50)")
+	assert_true(str(_run(world, "theft")["text"]).contains("on"))
 	assert_true(_run(world, "theft off")["ok"])
 	assert_false(world.npc_theft)
+	assert_true(_run(world, "theft on")["ok"])
+	assert_true(world.npc_theft)
 	assert_false(_run(world, "theft maybe")["ok"])
 
 
