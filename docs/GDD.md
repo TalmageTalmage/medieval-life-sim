@@ -169,7 +169,7 @@ Roughly 1300–1450, Europe-inspired, low-fantasy, with no magic. The technology
     - Asking prices shift ±5% with opinion.
     - Credit needs +20 or higher (Phase 2).
 - **Traits and allegiance**:
-  - Traits shape AI weights. Each person has 1–2. Phase 1 traits: **Greedy** (asks 15% more, saves twice as much), **Industrious / Lazy** (works about 2 hours a day more / less), **Frugal / Spendthrift** (spends half / twice as much spare coin on comforts), **Quick / Slow learner** (skill XP ×1.25 / ×0.8), **Big / Light eater** (Hunger drains ×1.25 / ×0.8).
+  - Traits shape AI weights. Each person has 1–2. Phase 1 traits: **Greedy** (asks 15% more, saves twice as much), **Industrious / Lazy** (works about 2 hours a day more / less), **Frugal / Spendthrift** (spends half / twice as much spare coin on wants), **Quick / Slow learner** (skill XP ×1.25 / ×0.8), **Big / Light eater** (Hunger drains ×1.25 / ×0.8).
   - Local standing works as a modifier on top of Faction Reputation.
   - Each person has a status, **free** or **serf** (§9.5), and a rank in their faction.
 
@@ -248,7 +248,7 @@ Roughly 1300–1450, Europe-inspired, low-fantasy, with no magic. The technology
 
 **When these arrive**:
 - **Phase 1**: specialists, shops and the bulk board, services, the lord's dues and licences, deadwood rights, two settlements and a cart route.
-- **Phase 2**: credit, planner wants.
+- **Phase 2**: credit, planner wants (both brought forward to Phase 1c: credit in step 10a, wants in 14e2).
 - **Phase 4**: the full trade network (merchants, peddlers, caravans, guards), tolls and tariffs, price laws, serf labor days, the Church's tithe, summary settlements.
 
 ## 10. Household planner
@@ -261,10 +261,10 @@ Utility AI decides what to do *right now*. The planner gives each household fore
 
 | Tier | Target |
 |---|---|
-| Needs | food (meals × margin), seed for its fields, fuel through the next winter, tools (replace below 20% durability) |
+| Needs | food (meals × margin), seed for its fields, fuel through the next winter, tools (mend or replace below 20% durability) |
 | Obligations | the lord's share at harvest; rent, fees, licences and debts due within the horizon |
-| Comforts *(Phase 1, until wants arrive)* | coin above a savings target is spent on replacing worn clothes, meals at the inn and better tools (§33) |
-| Wants *(Phase 2)* | savings, better tools and clothes, status goods; sized by traits |
+| Wants *(brought forward to Phase 1c's balance pass, 14e2; D30, §C3)* | savings of 4 days of food; tools mended or replaced at 40% once they're met; above twice that, clothes, meals at the inn, a better tool and a better table (§33); sized by traits. Status goods come later |
+| Comforts *(Phase 1's stand-in, kept behind a switch)* | coin above a savings target of half a year's coin costs is spent the same way (§33) |
 
 - **Producing for sale**: beyond its own targets, a specialist household keeps working its trade while the expected profit (known price minus input costs) beats idling. It slows down when buy requests dry up or prices fall below cost.
 - **Outputs**:
@@ -496,7 +496,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
   - **The hamlet baker**:
     - **Going**: rides the 10:00 cart in with up to 24 loaves and keeps a stall until the 14:00 cart home.
     - **If the cart is missing**: walks both ways and stays until 15:00.
-  - **Shoppers**: hamlet households with spare coin come to buy their comforts (§33). The woodward's firewood and the farmers' grain reach town through the carter and the board, not stalls.
+  - **Shoppers**: hamlet households with spare coin come to buy their wants (§33). The woodward's firewood and the farmers' grain reach town through the carter and the board, not stalls.
 - **The lord's standing rule**: keep a coffer target of **300d** and spend anything above it on food, fuel and goods for the household. The steward runs the town barn reserve the same way the reeve does in the hamlet.
 
 ### 24.1 The cart route
@@ -845,12 +845,14 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 ## 33. Household planner (Phase 1 numbers)
 - **Targets**: food = meals over the horizon × 1.15; seed = 0.25 kg × field tiles; fuel = burning until the end of next winter × 1.1, with the winter portion in stock by the start of winter.
 - **Surplus**: anything above target × 1.1 is offered in bulk lots.
-- **Comforts** (Phase 1 stand-in for wants): a household keeps a savings target of half a year's expected coin costs. On each market day it spends up to half of any coin above that, in this order: replacing worn-out clothes, meals at the inn, a better tool. This keeps coin circulating to the shop, the inn and the smith instead of piling up with whoever earns most.
-- **Clothing and tools wear out**: clothes lose 1 durability per day worn (a tunic lasts 80 days, shoes 48); worn-out clothes can still be worn until Warmth and Mood exist, so replacing them is a comfort, not a need. Each tool repair lowers the tool's maximum durability by 20%, so tools are eventually replaced. A worn tool isn't replaced while the household has a good one of the kind besides. A cooking pot loses 1 for each batch of pottage and breaks at 0 (D39).
+- **Wants** (§C3, D30; step 14e2, D50; on by default, `WorldState.wants`): a household keeps a savings target of 4 days of its food spending (two meals a person a day at what it pays for them: grain as pottage, and half bread for those that buy their food; ×2 if its head is Greedy), with the dues due in the next 8 days and what it owes on loans on top. On each market day it spends up to half of any coin beyond twice the food part (and the rest of the target), in this order: replacing worn-out clothes, meals at the inn, a better tool, a better table. This keeps coin circulating to the shop, the inn, the smith, the bakers and the hunter instead of piling up with whoever earns most.
+  - **Tools once the savings are met**: a tool worn below 40% is mended at the smith's (or, past mending, replaced at the counter, the old one kept as a spare and worn out first), when the coin left after the day's bids, beyond the savings target and the dues it owes, covers the 4f fee or the price; one of each kind a day, the most worn first, unless it has one of the kind at least that good besides. Below 20% it's a need, coin or not. What they take is kept from the day's wants.
+  - **Comforts** (Phase 1's stand-in, behind the switch: the console's `wants off`, `--no-wants` for the sim, the survey and the budget): the savings target is half a year's expected coin costs, spending starts beyond the target itself, and tools wait for 20%. Wants were first built in 10b and taken out (D32): with the producers' trades losing coin, households spent their buffer and 223 of 288 were alive in 60 days against 279.
+- **Clothing and tools wear out**: clothes lose 1 durability per day worn (a tunic lasts 80 days, shoes 48); worn-out clothes can still be worn until Warmth and Mood exist, so replacing them is a want, not a need. Each tool repair lowers the tool's maximum durability by 20%, so tools are eventually replaced. A worn tool isn't replaced while the household has a good one of the kind besides. A cooking pot loses 1 for each batch of pottage and breaks at 0 (D39).
   - **Starting clothes**: last year's, with 15–100% of their life left.
   - **Changing**: someone whose clothes are worn out changes into new ones from the household's stores at home, and the old ones are thrown away.
-- **Comforts, in practice**:
-  - **The budget**: half the coin beyond the savings target and any dues owed, × the head's comfort spending (Frugal 0.5, Spendthrift 2).
+- **Wants (and comforts), in practice**:
+  - **The budget**: half the coin beyond twice the food part of the savings target (with the comforts, beyond the target), the rest of the target, any dues owed, the bids it still has open on the board and the tools it mends or replaces that day (with wants), × the head's comfort spending (Frugal 0.5, Spendthrift 2).
   - **What it buys**: 40% of the budget on clothes (worn-out ones first, then any below 60% of their life, one of each kind a market day), 40% on meals at the inn (one each, taken in town when hungry enough), and 20% put by toward a better tool: a new one for its trade (the farmers' sickle, the woodward's axe, everyone else's knife) once its best is below 75%, bought when enough is put by. What the clothes don't use goes to the meals.
   - **A better table**: what's left after those buys food at a shop in the household's own settlement: smoked venison if a shop there has it, otherwise bread, up to 2 days of the household's meals. Not for the hunter or the bakers, who have their own.
   - **The lord**: the steward hands the lord's household half the lord's coin beyond his 300d coffer target to spend the same way.
@@ -939,7 +941,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **The lord's reserve rule** (reeve and steward): sell the lord's grain above 2× base, and buy below 0.5× base.
   - **Selling**: the lord's grain in each barn beyond a 20 kg reserve is always offered (at 1.05×). Above 2× base the reserve goes too.
   - **Buying**: below 0.5× base they bid to refill the reserve.
-- **The lord's household**: each dawn the steward tops the manor's own purse up to 15d from the lord's coin, for its food and fuel. The 300d coffer target governs only the lord's spending beyond that (comforts, which come with market days).
+- **The lord's household**: each dawn the steward tops the manor's own purse up to 15d from the lord's coin, for its food and fuel. The 300d coffer target governs only the lord's spending beyond that (wants, which come with market days).
 - **Price knowledge**:
   - **The player**: you know a board's prices after visiting it that day. The carter knows both boards.
   - **NPC households**: they see their own settlement's board every day. They know the other board's prices as of the last time one of them stood at it. At the start, everyone knows both boards' opening prices.
@@ -1212,17 +1214,17 @@ These specs were written earlier and are kept for Phase 2.
   - **A trained fighter**: about 3 hits.
   - **A heavy axe blow to an unprotected head**: about 32, which can kill.
 
-## C3. Credit and wants (credit brought forward to Phase 1c, step 10a; wants tried in 10b and left for the balance pass, D32)
+## C3. Credit and wants (brought forward to Phase 1c: credit in step 10a; wants tried in 10b, taken out (D32) and built again in the balance pass, 14e2)
 - **Credit**: up to 8d to someone whose opinion is +20 or higher, due within 4 days. Unpaid debts stay as claims, and the creditor's opinion drops by 10 per overdue day. Built in Phase 1c (step 10a, D29):
   - **Who borrows**: a household short of coin, at the dawn plan, for something it needs: food or fuel it bids for urgently (urgency 0.5 or more), a pot or a trade's tool it has none of (D39), or its trade's inputs (the smith's charcoal and planks, the bakers' grain and firewood, the inn's grain, the carter's straw).
   - **Who lends**: the other households of its settlement whose head thinks +10 or better of its head (D31: a neighbour in good standing; Phase 1's opinions stay near the +10 neighbours start at, so the +20 above comes back with Phase 2), the one with the most to spare first. Each lends what it can spare: its coin at home beyond its savings target, its own bids and the dues it owes. A household owes at most 8d in all.
   - **The coin**: set aside at the lender's home at once, the borrower's from then on; the household plans its bids again with it, the morning's board counts it as the household's (so the bids it was borrowed for can fill that dawn), and someone fetches it that morning, before asking for alms or paying for the day's deals. Credit comes before alms.
   - **Repaying**: from the first coin left after the day's bids and the dues it owes, oldest loan first, never on the day it was lent; someone carries it to the lender's home.
   - **Overdue**: due 4 days after it was lent; each day after, the lender's head thinks 10 worse of the borrower's head (so one overdue day takes a neighbour at +10 below it). An unpaid loan stays as the lender's claim; enforcing debts is deferred.
-- **Wants**:
-  - **Savings target**: 4 days of food spending (×2 if Greedy).
-  - **Once savings are met**: replace tools at 40% durability.
-  - **With coin over 2× the savings target**: buy better clothing or a spare tool.
+- **Wants** (built in Phase 1c, 14e2, D30; the numbers in §33):
+  - **Savings target**: 4 days of food spending (×2 if Greedy), with dues due in 8 days and loans owed on top.
+  - **Once savings are met**: mend or replace tools at 40% durability.
+  - **With coin over 2× the savings target**: buy better clothing or a spare tool, and (kept from Phase 1's comforts) meals at the inn and a better table, so coin still reaches the inn, the bakers and the hunter.
 
 ## C4. Rumors
 - **How they spread**: when two people meet (at a meal, the well, the board or the inn), each rumor has a 30% base chance to pass, modified by Speech and opinion.
