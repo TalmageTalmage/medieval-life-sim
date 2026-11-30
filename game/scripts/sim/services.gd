@@ -41,10 +41,24 @@ static func is_going(world: WorldState, h: Household) -> bool:
 	return false
 
 
-## Whether a repair order can still be done: its provider's household is going.
+## A tool left at the forge this many days unmended is taken back (the smith has no charcoal).
+const REPAIR_WAIT_DAYS := 2
+
+
+## Whether a repair order can still be done: its provider's household is going, and it hasn't
+## waited REPAIR_WAIT_DAYS days unmended.
 static func can_be_done(world: WorldState, order: Dictionary) -> bool:
 	var provider: Household = world.households.get(int(order["provider"]))
-	return provider != null and is_going(world, provider)
+	if provider == null or not is_going(world, provider):
+		return false
+	return bool(order["done"]) or world.clock.day_index() - int(order["day"]) < REPAIR_WAIT_DAYS
+
+
+## Whether the smith could mend a tool now: it has charcoal of its own at its forge or at home.
+static func ready_to_repair(world: WorldState, provider: Household) -> bool:
+	var key := provider.owner_key()
+	var forge := JobScripts.household_station(world, provider.id, "forge")
+	return provider.stores.count("charcoal", key) + (forge.pile.count("charcoal", key) if forge != null else 0) > 0
 
 
 static func any_repairer(world: WorldState, prefer_settlement: String) -> Household:

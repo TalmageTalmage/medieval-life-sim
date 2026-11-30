@@ -1,7 +1,8 @@
 extends TestCase
 ## Wants (GDD §C3, D30; step 14e2): a savings target of 4 days of food spending (x2 if Greedy)
 ## with the dues due in 8 days and loans owed on top, tools mended or replaced at 40% once it's
-## met, and spending on wants beyond twice its food part. With wants off, Phase 1's comforts.
+## met (a mend when a smith could do it now, D53), and spending on wants beyond twice its food
+## part. With wants off, Phase 1's comforts.
 
 var w: WorldState
 var h: Dictionary
@@ -35,6 +36,19 @@ func _set_coin(household: Household, coin: int) -> void:
 func _food_part(household: Household, plan: Dictionary) -> float:
 	return HouseholdPlanner.SAVINGS_FOOD_DAYS * int(plan["members"]) * Labour.day_food_f(w, household) \
 		* HouseholdPlanner._head_multiplier(w, household, "savings_mult")
+
+
+## Leaves the smith exactly `n` charcoal of its own, on its forge (none at home).
+func _smith_charcoal(n: int) -> void:
+	var smith: Household = h["smith"]
+	var key := smith.owner_key()
+	var forge := JobScripts.household_station(w, smith.id, "forge")
+	for inv: Inventory in [smith.stores, forge.pile]:
+		for stack: ItemStack in inv.stacks.duplicate():
+			if stack.owner == key and stack.item_id == "charcoal":
+				w.destroy_items(inv, stack, stack.quantity, "test")
+	if n > 0:
+		w.create_items(forge.pile, "charcoal", n, key, "test")
 
 
 ## The household's own stacks of a tool, at home and on its people.
@@ -141,6 +155,7 @@ func test_tools_are_mended_at_forty_percent_once_savings_are_met() -> void:
 		if stack.id < worst.id:
 			worst = stack  # of equals, the lowest id first
 	_set_coin(farm, 2000)
+	_smith_charcoal(1)  # a smith who could mend it now (D53)
 	var plan := HouseholdPlanner.plan_household(w, farm)
 	var tool := _tool_entry(plan, worst)
 	assert_true(bool(tool["replace"]), "at 35%, with coin beyond its savings: mended")
@@ -169,6 +184,43 @@ func test_tools_are_mended_at_forty_percent_once_savings_are_met() -> void:
 	assert_false(bool(_tool_entry(plan, worst)["replace"]), "comforts: kept until 20%")
 
 
+## D53 a: a want waits until a smith could mend the tool now (charcoal at its forge or home); a
+## need (below 20%) goes anyway, and a tool past mending is bought, smith's charcoal or not.
+func test_a_wanted_mend_waits_for_a_smith_with_charcoal() -> void:
+	_village()
+	var farm: Household = h["h_farmer"]
+	var sickles := _tools(farm, "sickle")
+	var max_d := w.content.item("sickle").max_durability
+	for stack in sickles:
+		stack.durability = roundi(max_d * 0.35)
+	_set_coin(farm, 2000)
+	_smith_charcoal(0)
+	var smith: Household = h["smith"]
+	assert_false(Services.ready_to_repair(w, smith), "no charcoal at the forge or at home")
+	var plan := HouseholdPlanner.plan_household(w, farm)
+	for tool: Dictionary in plan["tools"]:
+		if tool["item"] == "sickle":
+			assert_false(bool(tool["replace"]), "the want waits")
+	assert_near(float(plan["coin"].get("tools_f", 0.0)), 0.0, 0.001, "nothing kept for it")
+	w.create_items(smith.stores, "charcoal", 1, smith.owner_key(), "test")
+	assert_true(Services.ready_to_repair(w, smith), "a bundle at home will do")
+	plan = HouseholdPlanner.plan_household(w, farm)
+	var mended := 0
+	for tool: Dictionary in plan["tools"]:
+		if tool["item"] == "sickle" and bool(tool["replace"]):
+			mended += 1
+	assert_eq(mended, 1, "now it goes")
+	_smith_charcoal(0)
+	for stack in sickles:
+		stack.durability = roundi(max_d * 0.15)
+	plan = HouseholdPlanner.plan_household(w, farm)
+	mended = 0
+	for tool: Dictionary in plan["tools"]:
+		if tool["item"] == "sickle" and bool(tool["replace"]):
+			mended += 1
+	check(mended > 0, "below 20% it's a need: it goes, charcoal or not")
+
+
 func test_a_tool_past_mending_is_replaced_at_forty_percent() -> void:
 	_village()
 	var farm: Household = h["h_farmer"]
@@ -178,6 +230,7 @@ func test_a_tool_past_mending_is_replaced_at_forty_percent() -> void:
 		stack.max_durability = roundi(max_d * 0.45)  # repaired too often: past mending
 		stack.durability = roundi(max_d * 0.35)
 	_set_coin(farm, 2000)
+	_smith_charcoal(0)  # a new one is bought, whether or not the smith could mend
 	farm.plan = HouseholdPlanner.plan_household(w, farm)
 	HouseholdPlanner.plan_shopping(w, farm)
 	var bought := 0

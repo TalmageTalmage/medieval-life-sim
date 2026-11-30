@@ -631,6 +631,10 @@ static func _tools_wanted(world: WorldState, h: Household, plan: Dictionary) -> 
 		var item_id := str(tool["item"])
 		if done.has(item_id) or float(tool["left"]) >= TOOL_WANTED_BELOW or float(best[item_id]) >= TOOL_WANTED_BELOW:
 			continue
+		if bool(tool["repairable"]):
+			var smith := Services.any_repairer(world, h.settlement)
+			if smith == null or not Services.ready_to_repair(world, smith):
+				continue  # a want waits for a smith who can mend it now
 		var cost := float(Services.REPAIR_FEE_F) if bool(tool["repairable"]) \
 			else world.price_of(item_id, h.settlement) * Shops.RETAIL_MARKUP * 1.2
 		if spent + cost > spare:
