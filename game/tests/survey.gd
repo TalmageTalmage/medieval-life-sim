@@ -67,6 +67,22 @@ func _initialize() -> void:
 			" ".join(r["winter_marks"])])
 		if not (r["ledger"] as Array).is_empty():
 			failed = true
+	var all_hires: Array = []
+	var fuel_short := {}
+	var cold := [0, 0]
+	for r in results:
+		cold = [int(cold[0]) + int(r["cold"][0]), int(cold[1]) + int(r["cold"][1])]
+		all_hires.append_array(r["hire_rows"] as Array)
+		for label: String in r["fuel_short"]:
+			var mine: Array = r["fuel_short"][label]
+			var tally: Array = fuel_short.get(label, [0, 0])
+			fuel_short[label] = [int(tally[0]) + int(mine[0]), int(tally[1]) + int(mine[1])]
+	if not all_hires.is_empty():
+		print("  hires over all seeds:")
+		for line in _hires_text(all_hires):
+			print("    " + line)
+	print("  " + _fuel_short_text(fuel_short))
+	print("  winter days rationing fuel: %d of %d household-days" % [int(cold[0]), int(cold[1])])
 	var alive_total := 0
 	for r in results:
 		alive_total += int(r["alive"])
@@ -90,8 +106,28 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 	var prices := {}  # "settlement|item" -> [min, max] per display unit
 	var winters := PackedStringArray()  # the planner's check at the start of each winter
 	var winter_marks := PackedStringArray()  # households ready, each winter
+	var fuel_short := {}  # household -> [winters short of fuel, winters checked]
+	var hires: Array[Dictionary] = []  # each day's hires, as they stood at the day's end
+	var cold := [0, 0]  # household-days in winter rationing fuel (the hearth let go out between meals), of all
 	for d in days:
+		var winter_day := world.clock.season() == SimClock.Season.WINTER
 		world.run_ticks(world.ticks_until_next_day())
+		if winter_day:
+			for household_id in world.households:
+				var h: Household = world.households[household_id]
+				if not h.plan.is_empty() and h.plan.has("fuel") and _living(world, h):
+					cold[1] = int(cold[1]) + 1
+					if bool(h.plan["fuel"]["ration"]):
+						cold[0] = int(cold[0]) + 1
+		var hire_ids := world.hires.keys()
+		hire_ids.sort()
+		for hire_id in hire_ids:
+			var hire: Dictionary = world.hires[hire_id]
+			if int(hire["day"]) == d:
+				var worker: Pawn = world.people.get(int(hire["worker"]))
+				hires.append({"task": str(hire["task"]), "employer": _label(world.households.get(int(hire["employer"]))),
+					"worker": _label(world.households.get(worker.household_id) if worker != null else null),
+					"wage_f": int(hire["wage_f"]), "worked": bool(hire["worked"]), "paid": bool(hire["paid"])})
 		var alive := 0
 		for pawn_id in world.people_ids():
 			var p: Pawn = world.people[pawn_id]
@@ -109,6 +145,9 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 			for row in rows:
 				if int(row["seed_g"]) >= int(row["seed_need_g"]) and float(row["fuel"]) >= float(row["fuel_need"]):
 					ready += 1
+				var label := "%s (%s)" % [row["name"], row["role"]] if str(row["name"]) != "" else str(row["role"])
+				var tally: Array = fuel_short.get(label, [0, 0])
+				fuel_short[label] = [int(tally[0]) + (1 if float(row["fuel"]) < float(row["fuel_need"]) else 0), int(tally[1]) + 1]
 			winter_marks.append("%d/%d" % [ready, rows.size()])
 		if (d + 1) % every == 0 or d == days - 1:
 			alive_by_day.append(alive)
@@ -125,7 +164,8 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 	var coin := []
 	for household_id in world.households:
 		var h: Household = world.households[household_id]
-		coin.append([h.name if h.name != "" else h.role, Market.coin_held(world, h.owner_key())])
+		if _living(world, h):
+			coin.append([h.name if h.name != "" else h.role, Market.coin_held(world, h.owner_key())])
 	coin.sort_custom(func(a, b): return a[1] > b[1] or (a[1] == b[1] and str(a[0]) < str(b[0])))
 	var alive_now := 0
 	for pawn_id in world.people_ids():
@@ -144,6 +184,7 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 		"overdue_f": _overdue_f(world), "hires": int(world.stats.get("hires", 0)), "wages_f": int(world.stats.get("wages_f", 0)),
 		"hires_by_task": world.stats.get("hires_by_task", {}),
 		"wages_owed_f": int(world.stats.get("wages_owed_f", 0)),
+		"hire_rows": hires, "fuel_short": fuel_short, "cold": cold,
 		"sales": world.stats.get("counter_sales", {}),
 		"seconds": (Time.get_ticks_usec() - t0) / 1000000.0}
 
@@ -173,10 +214,13 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 	print("  prices: " + ", ".join(price_parts))
 	for line in r["winters"]:
 		print("  winter " + str(line))
+	print("  winter days rationing fuel: %d of %d household-days" % [int(r["cold"][0]), int(r["cold"][1])])
 	print("  spoiled: " + ("nothing" if str(r["spoiled"]) == "" else str(r["spoiled"])))
 	print("  alms given %d times; food thefts %d (%d seen, %d reported)" % [r["alms"], r["thefts"], r["thefts_seen"], r["reported"]])
 	print("  credit: %d loans, %df lent, %df repaid, %df overdue at the end" % [r["loans"], r["lent_f"], r["repaid_f"], r["overdue_f"]])
 	print("  labour: %d hires %s, %df paid in wages, %df owed unpaid" % [r["hires"], str(r["hires_by_task"]), r["wages_f"], r["wages_owed_f"]])
+	for line in _hires_text(r["hire_rows"] as Array):
+		print("    " + line)
 	var made: Dictionary = r["made"]
 	print("  leather: %d tanned, %d pairs of shoes and %d packs made, %.0f kg of bark stripped" % [int(made.get("leather", 0)),
 		int(made.get("shoes", 0)), int(made.get("pack", 0)), int(made.get("bark", 0)) / 1000.0])
@@ -189,6 +233,10 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 	for i in mini(5, coin.size()):
 		coin_parts.append("%s %d" % [coin[i][0], coin[i][1]])
 	print("  most coin: " + ", ".join(coin_parts))
+	var least := PackedStringArray()
+	for i in range(coin.size() - 1, maxi(coin.size() - 5, -1), -1):
+		least.append("%s %d" % [coin[i][0], coin[i][1]])
+	print("  least coin: " + ", ".join(least))
 	for problem in r["ledger"]:
 		print("  LEDGER: %s" % problem)
 
@@ -208,6 +256,97 @@ static func _sales_text(sales: Dictionary) -> String:
 		parts.append("%s %s" % [group, ", ".join(bits) if not bits.is_empty() else "none"])
 	return "counters: %s; %d repairs, %d tools taken back unmended; %d inn meals" % ["; ".join(parts), int(sales.get("repair", 0)),
 		int(sales.get("repair_taken_back", 0)), int(sales.get("inn_meal", 0))]
+
+
+static func _living(world: WorldState, h: Household) -> bool:
+	for pawn_id in h.member_ids:
+		if (world.people[pawn_id] as Pawn).alive:
+			return true
+	return false
+
+
+## A household's name for the survey's tables: "Bond (farmer)", or its role.
+static func _label(h: Household) -> String:
+	if h == null:
+		return "?"
+	return "%s (%s)" % [h.name, h.role] if h.name != "" else h.role
+
+
+## The hires, by employer and by worker: who took on hands (for which tasks, and the wages they
+## paid) and whose people worked for others (and what they earned), with the days never started
+## and the days worked but not paid by the day's end.
+static func _hires_text(rows: Array) -> PackedStringArray:
+	var by_employer := {}
+	var by_worker := {}
+	var idle := 0
+	var unpaid := 0
+	for row: Dictionary in rows:
+		var e: Dictionary = by_employer.get(row["employer"], {"n": 0, "f": 0, "tasks": {}})
+		e["n"] = int(e["n"]) + 1
+		(e["tasks"] as Dictionary)[row["task"]] = int((e["tasks"] as Dictionary).get(row["task"], 0)) + 1
+		var wk: Dictionary = by_worker.get(row["worker"], {"n": 0, "f": 0, "tasks": {}})
+		wk["n"] = int(wk["n"]) + 1
+		(wk["tasks"] as Dictionary)[row["task"]] = int((wk["tasks"] as Dictionary).get(row["task"], 0)) + 1
+		if bool(row["paid"]) and bool(row["worked"]):
+			e["f"] = int(e["f"]) + int(row["wage_f"])
+			wk["f"] = int(wk["f"]) + int(row["wage_f"])
+		if not bool(row["worked"]):
+			idle += 1
+		elif not bool(row["paid"]):
+			unpaid += 1
+		by_employer[row["employer"]] = e
+		by_worker[row["worker"]] = wk
+	var wages := {}  # task -> the day's wages
+	for row: Dictionary in rows:
+		var list: Array = wages.get(row["task"], [])
+		list.append(int(row["wage_f"]))
+		wages[row["task"]] = list
+	var tasks := wages.keys()
+	tasks.sort()
+	var spans := PackedStringArray()
+	for task: String in tasks:
+		var list: Array = wages[task]
+		list.sort()
+		spans.append("%s %d-%df (median %d)" % [task, int(list[0]), int(list[-1]), int(list[list.size() / 2])])
+	return PackedStringArray(["took on hands: " + _tally_text(by_employer), "worked for others: " + _tally_text(by_worker),
+		"a day's wage: " + (", ".join(spans) if not spans.is_empty() else "none"),
+		"%d hired days never started, %d worked but unpaid at the day's end" % [idle, unpaid]])
+
+
+## "Bond (farmer) 5 (farm 4, haul 1) 21f, ..." most hires first.
+static func _tally_text(tally: Dictionary) -> String:
+	var labels := tally.keys()
+	labels.sort_custom(func(a: String, b: String) -> bool:
+		return int(tally[a]["n"]) > int(tally[b]["n"]) or (int(tally[a]["n"]) == int(tally[b]["n"]) and a < b))
+	var parts := PackedStringArray()
+	for label: String in labels:
+		var t: Dictionary = tally[label]
+		var tasks := PackedStringArray()
+		var names := (t["tasks"] as Dictionary).keys()
+		names.sort()
+		for task: String in names:
+			tasks.append("%s %d" % [task, int(t["tasks"][task])])
+		parts.append("%s %d (%s) %df" % [label, int(t["n"]), ", ".join(tasks), int(t["f"])])
+	return ", ".join(parts) if not parts.is_empty() else "none"
+
+
+## Winter fuel (GDD §42) over every winter checked: the share in, and who was short how often.
+static func _fuel_short_text(tally: Dictionary) -> String:
+	var short := 0
+	var total := 0
+	var labels := tally.keys()
+	labels.sort_custom(func(a: String, b: String) -> bool:
+		return int(tally[a][0]) > int(tally[b][0]) or (int(tally[a][0]) == int(tally[b][0]) and a < b))
+	var parts := PackedStringArray()
+	for label: String in labels:
+		short += int(tally[label][0])
+		total += int(tally[label][1])
+		if int(tally[label][0]) > 0:
+			parts.append("%s %d of %d" % [label, int(tally[label][0]), int(tally[label][1])])
+	if total == 0:
+		return "winter fuel: no winter checked"
+	return "winter fuel in for %d of %d household-winters (%.0f%%); short: %s" % [total - short, total,
+		100.0 * (total - short) / total, ", ".join(parts) if not parts.is_empty() else "none"]
 
 
 ## Coin owed on loans past their due day.

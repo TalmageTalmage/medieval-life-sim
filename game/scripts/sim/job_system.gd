@@ -899,6 +899,8 @@ func _trade(world: WorldState, p: Pawn, a: Dictionary) -> int:
 	h.known_boards[settlement] = {"day": world.clock.day_index(), "offered": market.offered_items(settlement)}
 	if h.plan.has("trip"):
 		h.plan["trip"]["done"] = true
+	if a.has("hire"):  # a hauler's trip is the day's work, paid like any other (Labour.pay)
+		Labour.note_work(world, int(a["hire"]))
 	var purse := p.inventory.count("coin", key)
 	var follow_up := []
 	for order in a.get("buy", []):
