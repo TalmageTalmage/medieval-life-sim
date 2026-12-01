@@ -897,6 +897,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   3. A walk or ride to the other settlement, if fewer than 2 days of supply are left.
 - **Trips to the other board**:
   - **When**: food or firewood with urgency ≥ 0.5 that the household's own board didn't fill that morning.
+  - **Winter fuel** (D57): in summer and autumn, firewood toward winter's stock that the household's own board didn't fill that morning, at any urgency, so a town household lays in its winter fuel at the hamlet when it's cheaper there with the walk (and the hamlet's from the town's woodpile, the other way round). A hand on the labour board can make the trip for it (§34). Tried in 14f: winter fuel in for 78% of household-winters (74% without), 576 of 576 alive in 60 days on 16 seeds (573), and the town's poorest earn about three times the wages, as haulers.
   - **Where**: the other board, if the price the household knows there × 1.1 is within its bid and it hasn't seen that board without sellers of it in the last 2 days.
   - **The trip**: one adult takes the coin, sets off by 14:00, bids at the board, then pays for and carries home what they bought.
 
@@ -953,7 +954,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **NPC households**: they see their own settlement's board every day. They know the other board's prices as of the last time one of them stood at it. At the start, everyone knows both boards' opening prices.
   - **The carter brings news** (until rumors, Phase 2): whenever he stands at the other settlement's board, the households of his own settlement know it as he saw it: its prices, and what's offered there.
 
-- **Hired labour** (D33, D34, steps 11a and 11b): a day's work is posted and taken on each settlement's board at dawn, after the households plan, like a good, at one wage for the day.
+- **Hired labour** (D33, D34, steps 11a and 11b; kept as it stands after 14f's judgement, D56): a day's work is posted and taken on each settlement's board at dawn, after the households plan, like a good, at one wage for the day.
   - **Employers**: a household with pressing work asks for hands, bidding up to what a hand's day of it is worth, within the coin it can spare beyond its savings target, the dues it owes, its own bids and its trip:
     - **A farm** whose sowing, reaping and threshing today is more than its own adults can do in an 11-hour day: up to 2 hands. A hand's day is reckoned at 6 minutes a tile sown, 9 a tile reaped and 5 a sheaf threshed, walking and carrying included, and is worth the grain it brings in (a sheaf's grain, 1.15 kg, a tile reaped, at its board's price).
     - **The woodward**, with its firewood below half its target and an axe to spare: one hand, worth the firewood a day of felling and splitting makes (a bundle every 20 minutes).
@@ -1150,7 +1151,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 ## 42. Phase 1 acceptance tests
 - **Determinism**: two headless runs from the same seed give identical daily hashes.
 - **Ledger**: zero unexplained item or coin changes.
-- **Stability**: a 60-day run with no player. Both settlements survive, prices stay in bounds, the deer stay above 4, and the forest isn't cut bare.
+- **Stability**: a 60-day run with no player. Both settlements survive, prices stay in bounds, the deer stay above 4, and the forest isn't cut bare. The survey checks these and the trade checks below on each seed (14g): "in bounds" as never at the 4x price cap, the forest as at least half its trees standing all along, the grain prices with up to 3 days of 60 beyond 1.3x.
 - **Planner**: in a normal year every household keeps its seed and has its winter fuel in stock by the start of winter (fuel bought and waiting to be fetched counts; the 10% margin doesn't). The headless sim and the survey check this at the start of each winter.
 - **Trade**:
   - The hamlet sells grain to the town and buys tools and salt.

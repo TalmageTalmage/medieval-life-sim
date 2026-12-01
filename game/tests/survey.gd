@@ -17,6 +17,15 @@ extends SceneTree
 ## Exit code 1 if any seed's ledger finds unexplained changes.
 
 const STAPLES := ["grain", "bread", "firewood"]
+## GDD §42's checks the survey makes, and their thresholds.
+const CHECK_NAMES := ["both settle", "grain within 1.3x", "coin within 30%", "deer above 4", "forest", "never at the cap",
+	"hamlet grain to town", "tools and salt to hamlet"]
+const GRAIN_RATIO := 1.3
+const GRAIN_RATIO_DAYS_OUT := 3  # "about": up to 3 days of 60 outside
+const COIN_DRIFT := 0.3
+const DEER_ABOVE := 4
+const FOREST_KEPT := 0.5  # "not cut bare": at least half the trees standing all along
+const TOOLS := ["axe", "sickle", "knife", "flail", "pot"]
 const DEATHS_SHOWN := 6
 
 var _theft := true
@@ -82,6 +91,23 @@ func _initialize() -> void:
 		for line in _hires_text(all_hires):
 			print("    " + line)
 	print("  " + _fuel_short_text(fuel_short))
+	var passes := {}
+	for r in results:
+		var marks: Dictionary = r["check"]["pass"]
+		for name: String in marks:
+			var row: Array = passes.get(name, [0, PackedStringArray()])
+			if bool(marks[name]):
+				row[0] = int(row[0]) + 1
+			else:
+				(row[1] as PackedStringArray).append(str(r["seed"]))
+			passes[name] = row
+	var pass_parts := PackedStringArray()
+	for name: String in CHECK_NAMES:
+		if passes.has(name):
+			var row: Array = passes[name]
+			pass_parts.append("%s %d of %d%s" % [name, int(row[0]), results.size(),
+				"" if (row[1] as PackedStringArray).is_empty() else " (not seeds %s)" % ", ".join(row[1])])
+	print("  GDD §42: " + "; ".join(pass_parts))
 	print("  winter days rationing fuel: %d of %d household-days" % [int(cold[0]), int(cold[1])])
 	var alive_total := 0
 	for r in results:
@@ -109,6 +135,11 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 	var fuel_short := {}  # household -> [winters short of fuel, winters checked]
 	var hires: Array[Dictionary] = []  # each day's hires, as they stood at the day's end
 	var cold := [0, 0]  # household-days in winter rationing fuel (the hearth let go out between meals), of all
+	# GDD §42's stability and trade checks.
+	var coin_start := _coin_by_settlement(world)
+	var trees_start := world.trees.size()
+	var check := {"trees_low": trees_start, "deer_low": world.herd("deer").size(), "ratio_out": 0, "ratio_max": 1.0,
+		"at_cap": {}}
 	for d in days:
 		var winter_day := world.clock.season() == SimClock.Season.WINTER
 		world.run_ticks(world.ticks_until_next_day())
@@ -128,6 +159,21 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 				hires.append({"task": str(hire["task"]), "employer": _label(world.households.get(int(hire["employer"]))),
 					"worker": _label(world.households.get(worker.household_id) if worker != null else null),
 					"wage_f": int(hire["wage_f"]), "worked": bool(hire["worked"]), "paid": bool(hire["paid"])})
+		check["trees_low"] = mini(int(check["trees_low"]), world.trees.size())
+		check["deer_low"] = mini(int(check["deer_low"]), world.herd("deer").size())
+		var grain_prices: Array[float] = []
+		for settlement in world.market.settlements():
+			grain_prices.append(world.market.ref_price(str(settlement), "grain"))
+			for item_id in STAPLES:
+				var cap := world.content.item(item_id).base_price_per_unit() * Market.MAX_MULT
+				if world.market.ref_price(str(settlement), item_id) >= cap - 0.000001:
+					var k := "%s %s" % [settlement, item_id]
+					(check["at_cap"] as Dictionary)[k] = int((check["at_cap"] as Dictionary).get(k, 0)) + 1
+		if grain_prices.size() == 2:
+			var ratio := maxf(grain_prices[0], grain_prices[1]) / maxf(minf(grain_prices[0], grain_prices[1]), 0.000001)
+			check["ratio_max"] = maxf(float(check["ratio_max"]), ratio)
+			if ratio > GRAIN_RATIO + 0.000001:
+				check["ratio_out"] = int(check["ratio_out"]) + 1
 		var alive := 0
 		for pawn_id in world.people_ids():
 			var p: Pawn = world.people[pawn_id]
@@ -185,6 +231,7 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 		"hires_by_task": world.stats.get("hires_by_task", {}),
 		"wages_owed_f": int(world.stats.get("wages_owed_f", 0)),
 		"hire_rows": hires, "fuel_short": fuel_short, "cold": cold,
+		"check": _checks(world, check, coin_start, trees_start, days),
 		"sales": world.stats.get("counter_sales", {}),
 		"seconds": (Time.get_ticks_usec() - t0) / 1000000.0}
 
@@ -215,6 +262,8 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 	for line in r["winters"]:
 		print("  winter " + str(line))
 	print("  winter days rationing fuel: %d of %d household-days" % [int(r["cold"][0]), int(r["cold"][1])])
+	for line in (r["check"]["lines"] as PackedStringArray):
+		print("  " + line)
 	print("  spoiled: " + ("nothing" if str(r["spoiled"]) == "" else str(r["spoiled"])))
 	print("  alms given %d times; food thefts %d (%d seen, %d reported)" % [r["alms"], r["thefts"], r["thefts_seen"], r["reported"]])
 	print("  credit: %d loans, %df lent, %df repaid, %df overdue at the end" % [r["loans"], r["lent_f"], r["repaid_f"], r["overdue_f"]])
@@ -256,6 +305,79 @@ static func _sales_text(sales: Dictionary) -> String:
 		parts.append("%s %s" % [group, ", ".join(bits) if not bits.is_empty() else "none"])
 	return "counters: %s; %d repairs, %d tools taken back unmended; %d inn meals" % ["; ".join(parts), int(sales.get("repair", 0)),
 		int(sales.get("repair_taken_back", 0)), int(sales.get("inn_meal", 0))]
+
+
+## Each settlement's households' coin.
+static func _coin_by_settlement(world: WorldState) -> Dictionary:
+	var out := {}
+	for household_id in world.households:
+		var h: Household = world.households[household_id]
+		out[h.settlement] = int(out.get(h.settlement, 0)) + Market.coin_held(world, h.owner_key())
+	return out
+
+
+## GDD §42's stability and trade checks over a run: {"lines": what to print, "pass": name -> bool}.
+## The settlements' coin is their households' (the lord's own is apart).
+static func _checks(world: WorldState, check: Dictionary, coin_start: Dictionary, trees_start: int, days: int) -> Dictionary:
+	var lines := PackedStringArray()
+	var marks := {}
+	var alive_by := {}
+	for pawn_id in world.people_ids():
+		var p: Pawn = world.people[pawn_id]
+		var h: Household = world.households.get(p.household_id)
+		if h != null and p.alive:
+			alive_by[h.settlement] = int(alive_by.get(h.settlement, 0)) + 1
+	var coin_end := _coin_by_settlement(world)
+	var settlements := coin_start.keys()
+	settlements.sort()
+	var coin_parts := PackedStringArray()
+	var coin_ok := true
+	var settled := true
+	for settlement: String in settlements:
+		var a := int(coin_start[settlement])
+		var b := int(coin_end.get(settlement, 0))
+		var drift := float(b - a) / maxf(a, 1.0)
+		coin_ok = coin_ok and absf(drift) <= COIN_DRIFT
+		settled = settled and int(alive_by.get(settlement, 0)) > 0
+		coin_parts.append("%s %d → %df (%+.0f%%), %d alive" % [settlement, a, b, drift * 100.0, int(alive_by.get(settlement, 0))])
+	marks["both settle"] = settled
+	marks["coin within 30%"] = coin_ok
+	lines.append("§42 settlements: " + "; ".join(coin_parts))
+	marks["grain within 1.3x"] = int(check["ratio_out"]) <= GRAIN_RATIO_DAYS_OUT
+	marks["deer above 4"] = int(check["deer_low"]) > DEER_ABOVE
+	marks["forest"] = int(check["trees_low"]) >= trees_start * FOREST_KEPT
+	var cap_parts := PackedStringArray()
+	var at_cap: Dictionary = check["at_cap"]
+	var cap_keys := at_cap.keys()
+	cap_keys.sort()
+	for k: String in cap_keys:
+		cap_parts.append("%s %d" % [k, int(at_cap[k])])
+	marks["never at the cap"] = at_cap.is_empty()
+	lines.append("§42 prices: grain on the two boards beyond 1.3x of each other on %d of %d days (widest %.2fx); days at the 4x cap: %s" % [
+		int(check["ratio_out"]), days, float(check["ratio_max"]), ", ".join(cap_parts) if not cap_parts.is_empty() else "none"])
+	lines.append("§42 nature: deer at least %d; trees at least %d of %d (%.0f%%)" % [int(check["deer_low"]), int(check["trees_low"]),
+		trees_start, 100.0 * int(check["trees_low"]) / maxf(trees_start, 1.0)])
+	var between: Dictionary = world.stats.get("between", {})
+	var to_town: Dictionary = between.get("hamlet>hale_market", {})
+	var to_hamlet: Dictionary = between.get("hale_market>hamlet", {})
+	var tools := 0
+	for item_id: String in TOOLS:
+		tools += int(to_hamlet.get(item_id, 0))
+	marks["hamlet grain to town"] = int(to_town.get("grain", 0)) > 0
+	marks["tools and salt to hamlet"] = tools > 0 and int(to_hamlet.get("salt", 0)) > 0
+	lines.append("§42 trade: the town bought %s at the hamlet; the hamlet bought %s in town" % [_between_text(world, to_town),
+		_between_text(world, to_hamlet)])
+	return {"lines": lines, "pass": marks}
+
+
+## "120.0 kg grain, 3 axe" for goods bought across the settlements.
+static func _between_text(world: WorldState, items: Dictionary) -> String:
+	var ids := items.keys()
+	ids.sort()
+	var parts := PackedStringArray()
+	for item_id: String in ids:
+		parts.append("%s %s" % [world.content.item(item_id).format_quantity(int(items[item_id])), item_id])
+	return ", ".join(parts) if not parts.is_empty() else "nothing"
 
 
 static func _living(world: WorldState, h: Household) -> bool:

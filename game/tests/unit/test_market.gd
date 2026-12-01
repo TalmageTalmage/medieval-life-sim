@@ -252,6 +252,41 @@ func test_an_urgent_need_sends_someone_to_the_other_board() -> void:
 	assert_eq(w.ledger_problems.size(), 0, str(w.ledger_problems))
 
 
+## D57: in summer and autumn, firewood toward winter that the household's own board didn't fill
+## is sought at the other board when it's cheaper there with the walk, at any urgency; in
+## spring, only an urgent need sends anyone.
+func test_winter_fuel_is_laid_in_at_the_other_board() -> void:
+	var w := WorldState.new(1)
+	var h := StartingVillage.build(w)
+	StartingPeople.populate(w, h)
+	var smith: Household = h["smith"]
+	var key := smith.owner_key()
+	for s in smith.stores.take("firewood", 1000, w.ids):
+		w.ledger.consumed("firewood", s.quantity, "test")
+	w.create_items(smith.stores, "firewood", 7, key, "test")  # nearly 3 days: short, not urgent
+	JobScripts.household_station(w, smith.id, "hearth").fuel_hours = 0.0
+	(w.market.boards["hale_market"]["reference"] as Dictionary)["firewood"] = 0.5  # dear in town
+	var spring := w.clock.day_index()
+	smith.known_boards["hamlet"] = {"day": spring, "offered": {"firewood": true}}
+	HouseholdPlanner.plan_all(w)
+	check(float(smith.plan["fuel"]["urgency"]) < HouseholdPlanner.TRIP_URGENCY, "not urgent: %.2f" % float(smith.plan["fuel"]["urgency"]))
+	check(w.market.open_qty("hale_market", key, "firewood", "bid") > 0, "a bid left open in town")
+	assert_true(smith.plan.get("trip", {}).is_empty(), "spring: no trip for fuel that isn't urgent")
+	w.clock.tick = (2 * SimClock.DAYS_PER_SEASON - 1) * SimClock.TICKS_PER_DAY + 5 * SimClock.TICKS_PER_HOUR  # summer's last day
+	assert_eq(w.clock.season(), SimClock.Season.SUMMER)
+	smith.known_boards["hamlet"] = {"day": w.clock.day_index(), "offered": {"firewood": true}}
+	(w.market.boards["hale_market"]["reference"] as Dictionary)["firewood"] = 0.5
+	HouseholdPlanner.plan_all(w)
+	check(float(smith.plan["fuel"]["urgency"]) < HouseholdPlanner.TRIP_URGENCY, "still not urgent")
+	var trip: Dictionary = smith.plan.get("trip", {})
+	assert_false(trip.is_empty(), "summer: winter's fuel from the hamlet, cheaper there with the walk")
+	assert_eq(trip.get("to", ""), "hamlet")
+	assert_eq(str(trip["buy"][0]["item"]), "firewood")
+	smith.known_boards["hamlet"] = {"day": w.clock.day_index(), "offered": {}}  # seen with none for sale
+	HouseholdPlanner.plan_all(w)
+	assert_true(smith.plan.get("trip", {}).is_empty(), "not to a board seen without firewood")
+
+
 func test_a_household_short_of_coin_bids_what_it_has() -> void:
 	var w := WorldState.new(1)
 	var h := StartingVillage.build(w)

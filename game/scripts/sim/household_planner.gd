@@ -450,7 +450,9 @@ static func post_orders(world: WorldState, h: Household) -> void:
 
 ## After the morning's matching: food or fuel still wanted urgently is sought at the
 ## other settlement's board, if the household knows it sells it there at a price
-## within its bid (x1.1 for the walk).
+## within its bid (x1.1 for the walk). In summer and autumn, so is firewood toward winter's
+## stock at any urgency (D57): a town household lays in its winter fuel at the hamlet when it's
+## cheaper there with the walk.
 static func plan_trip(world: WorldState, h: Household) -> void:
 	var plan := h.plan
 	if not plan.has("orders"):
@@ -465,7 +467,8 @@ static func plan_trip(world: WorldState, h: Household) -> void:
 			continue
 		var u := float(plan["fuel"]["urgency"]) if item_id == "firewood" else float(plan["food"]["urgency"])
 		var open := market.open_qty(h.settlement, key, item_id, "bid")
-		if u < TRIP_URGENCY or open <= 0 or Shops.stock_in(world, h.settlement, item_id) > 0:
+		var for_winter := item_id == "firewood" and winter_stock(world, 1.0) > 0.0  # D57
+		if (u < TRIP_URGENCY and not for_winter) or open <= 0 or Shops.stock_in(world, h.settlement, item_id) > 0:
 			continue  # not urgent, bought already, or a shop at home has some to try first
 		for settlement in market.settlements():
 			if settlement == h.settlement or (to != "" and settlement != to):

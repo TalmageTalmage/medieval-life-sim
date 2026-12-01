@@ -247,6 +247,9 @@ static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: 
 	var day := world.clock.day_index()
 	h.note_sold(item_id, n, day, day - HouseholdPlanner.SALES_DAYS)
 	count_sale(world, item_id, n)
+	var buyer_home: Household = world.households.get(p.household_id)
+	if buyer_home != null:
+		Market.note_between(world, settlement, buyer_home.owner_key(), item_id, n)
 	var head := Market.head(world, h.owner_key())
 	if head != null:
 		OpinionSystem.record_fair_trade(world, head, p)
