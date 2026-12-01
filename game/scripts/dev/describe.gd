@@ -172,7 +172,8 @@ static func plan_lines(world: WorldState, h: Household) -> PackedStringArray:
 		errands.append("%s %s%s" % [world.content.item(entry["item"]).format_quantity(int(entry["qty"])), entry["item"],
 			" (done)" if entry.get("done", false) else ""])
 	for order in world.services.orders_of(h.owner_key()):
-		errands.append("%s at the smith's (%s)" % [order["item"], "ready" if order["done"] else "waiting"])
+		var state := "ready" if order["done"] else ("waiting" if Services.can_be_done(world, order) else "to take back unmended")
+		errands.append("%s at the smith's (%s)" % [order["item"], state])
 	for stack_id in plan.get("repairs", []):
 		errands.append("take a worn tool to the smith")
 	if not errands.is_empty():

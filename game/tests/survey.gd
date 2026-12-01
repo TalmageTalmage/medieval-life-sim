@@ -206,7 +206,8 @@ static func _sales_text(sales: Dictionary) -> String:
 			if int(sales.get(item_id, 0)) > 0:
 				bits.append("%d %s" % [int(sales[item_id]), item_id])
 		parts.append("%s %s" % [group, ", ".join(bits) if not bits.is_empty() else "none"])
-	return "counters: %s; %d repairs; %d inn meals" % ["; ".join(parts), int(sales.get("repair", 0)), int(sales.get("inn_meal", 0))]
+	return "counters: %s; %d repairs, %d tools taken back unmended; %d inn meals" % ["; ".join(parts), int(sales.get("repair", 0)),
+		int(sales.get("repair_taken_back", 0)), int(sales.get("inn_meal", 0))]
 
 
 ## Coin owed on loans past their due day.

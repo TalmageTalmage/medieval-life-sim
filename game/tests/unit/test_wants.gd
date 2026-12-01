@@ -64,6 +64,17 @@ func _tools(household: Household, item_id: String) -> Array[ItemStack]:
 	return out
 
 
+## Destroys one of the household's stacks, wherever it's kept (at home or on its people).
+func _destroy(household: Household, stack: ItemStack) -> void:
+	var inventories: Array[Inventory] = [household.stores]
+	for pawn_id in household.member_ids:
+		inventories.append((w.people[pawn_id] as Pawn).inventory)
+	for inv in inventories:
+		if inv.find(stack.id) != null:
+			w.destroy_items(inv, stack, stack.quantity, "test")
+			return
+
+
 func _tool_entry(plan: Dictionary, stack: ItemStack) -> Dictionary:
 	for tool: Dictionary in plan["tools"]:
 		if int(tool["stack"]) == stack.id:
@@ -184,8 +195,8 @@ func test_tools_are_mended_at_forty_percent_once_savings_are_met() -> void:
 	assert_false(bool(_tool_entry(plan, worst)["replace"]), "comforts: kept until 20%")
 
 
-## D53 a: a want waits until a smith could mend the tool now (charcoal at its forge or home); a
-## need (below 20%) goes anyway, and a tool past mending is bought, smith's charcoal or not.
+## D53 a: a want waits until a smith could mend the tool now (charcoal at its forge or home); so
+## does a need (D55 a), staying at home in use; a tool past mending is bought, charcoal or not.
 func test_a_wanted_mend_waits_for_a_smith_with_charcoal() -> void:
 	_village()
 	var farm: Household = h["h_farmer"]
@@ -213,12 +224,13 @@ func test_a_wanted_mend_waits_for_a_smith_with_charcoal() -> void:
 	_smith_charcoal(0)
 	for stack in sickles:
 		stack.durability = roundi(max_d * 0.15)
-	plan = HouseholdPlanner.plan_household(w, farm)
-	mended = 0
-	for tool: Dictionary in plan["tools"]:
-		if tool["item"] == "sickle" and bool(tool["replace"]):
-			mended += 1
-	check(mended > 0, "below 20% it's a need: it goes, charcoal or not")
+	farm.plan = HouseholdPlanner.plan_household(w, farm)
+	HouseholdPlanner.plan_shopping(w, farm)
+	assert_true((farm.plan["repairs"] as Array).is_empty(), "below 20% it's a need, but it waits at home too (D55)")
+	_smith_charcoal(1)
+	farm.plan = HouseholdPlanner.plan_household(w, farm)
+	HouseholdPlanner.plan_shopping(w, farm)
+	assert_eq((farm.plan["repairs"] as Array).size(), 1, "one goes once the smith has a bundle for it")
 
 
 func test_a_tool_past_mending_is_replaced_at_forty_percent() -> void:
@@ -256,3 +268,111 @@ func test_wants_switch_kept_in_the_save() -> void:
 	var old := w.get_save_state()
 	old.erase("wants")
 	assert_true(WorldState.from_save_state(old).wants, "a save from before 14e2: on, as in a new world")
+
+
+## The review of #9, finding 2: a worn-out tool kept as a spare (past mending) doesn't stop the
+## working one being mended at 40%, and a mend is chosen over a new tool.
+func test_a_worn_out_spare_doesnt_block_the_mend() -> void:
+	_village()
+	var farm: Household = h["h_farmer"]
+	var sickles := _tools(farm, "sickle")
+	assert_eq(sickles.size(), 2, "the farm keeps two sickles")
+	var max_d := w.content.item("sickle").max_durability
+	var old := sickles[0] if sickles[0].id < sickles[1].id else sickles[1]
+	var working := sickles[1] if old == sickles[0] else sickles[0]
+	old.max_durability = roundi(max_d * 0.45)  # past mending
+	old.durability = 0
+	working.durability = roundi(max_d * 0.35)
+	_set_coin(farm, 2000)
+	_smith_charcoal(2)
+	farm.plan = HouseholdPlanner.plan_household(w, farm)
+	HouseholdPlanner.plan_shopping(w, farm)
+	assert_true((farm.plan["repairs"] as Array).has(working.id), "the working sickle is mended")
+	for entry: Dictionary in farm.plan["shopping"]:
+		check(entry["item"] != "sickle", "and no new one bought")
+	# Equally worn, the old one past mending: still a mend, not a new sickle.
+	old.durability = roundi(max_d * 0.39)
+	working.durability = roundi(max_d * 0.395)
+	farm.plan = HouseholdPlanner.plan_household(w, farm)
+	HouseholdPlanner.plan_shopping(w, farm)
+	assert_true((farm.plan["repairs"] as Array).has(working.id), "the mendable one is mended")
+	for entry: Dictionary in farm.plan["shopping"]:
+		check(entry["item"] != "sickle", "4f, not a new sickle")
+
+
+## Finding 3: what a needed tool will cost is kept from the wants.
+func test_a_needed_tool_is_paid_for_before_the_wants() -> void:
+	_village()
+	var farm: Household = h["h_farmer"]
+	var sickles := _tools(farm, "sickle")
+	var max_d := w.content.item("sickle").max_durability
+	for i in range(1, sickles.size()):
+		_destroy(farm, sickles[i])
+	var only := sickles[0]
+	only.max_durability = roundi(max_d * 0.45)  # past mending
+	only.durability = roundi(max_d * 0.1)
+	_set_coin(farm, 2000)
+	w.market.cancel(farm.settlement, farm.owner_key())
+	var plan := HouseholdPlanner.plan_household(w, farm)
+	var price := w.price_of("sickle", farm.settlement) * Shops.RETAIL_MARKUP * 1.2
+	assert_near(float(plan["coin"]["tools_f"]), price, 0.01, "the new sickle's price kept back")
+	farm.plan = plan
+	farm.plan["orders"]["buy"] = []
+	HouseholdPlanner.plan_comforts(w, farm)
+	var with_need := float(farm.plan["comforts"]["budget"])
+	farm.plan["coin"]["tools_f"] = 0.0
+	HouseholdPlanner.plan_comforts(w, farm)
+	assert_near(float(farm.plan["comforts"]["budget"]) - with_need,
+		price * HouseholdPlanner.COMFORT_SHARE * HouseholdPlanner._head_multiplier(w, farm, "comfort_spend_mult"), 0.01,
+		"the wants spend that much less")
+
+
+## Finding 4: a mend that would leave the tool's maximum below half a new one's isn't a want: it
+## waits for the need at 20%, and nothing is bought.
+func test_a_last_mend_waits_for_the_need() -> void:
+	_village()
+	var farm: Household = h["h_farmer"]
+	var sickles := _tools(farm, "sickle")
+	var max_d := w.content.item("sickle").max_durability
+	for stack in sickles:
+		stack.max_durability = roundi(max_d * 0.6)  # mended to 0.48 of a new one's
+		stack.durability = roundi(max_d * 0.35)
+	_set_coin(farm, 2000)
+	_smith_charcoal(4)
+	farm.plan = HouseholdPlanner.plan_household(w, farm)
+	HouseholdPlanner.plan_shopping(w, farm)
+	assert_true((farm.plan["repairs"] as Array).is_empty(), "no mend for a few uses")
+	for entry: Dictionary in farm.plan["shopping"]:
+		check(entry["item"] != "sickle", "and no new sickle")
+	for stack in sickles:
+		stack.max_durability = roundi(max_d * 0.7)  # mended to 0.56: worth it
+	farm.plan = HouseholdPlanner.plan_household(w, farm)
+	HouseholdPlanner.plan_shopping(w, farm)
+	assert_eq((farm.plan["repairs"] as Array).size(), 1, "a mend that leaves room is still a want")
+
+
+## Finding 6: what tools take is kept from what a household lends and pays in wages.
+func test_tool_coin_isnt_lent() -> void:
+	_village()
+	var smith: Household = h["smith"]
+	_set_coin(smith, 2000)
+	smith.plan = HouseholdPlanner.plan_household(w, smith)
+	smith.plan["coin"]["tools_f"] = 0.0
+	var lendable := Credit.lendable_f(w, smith)
+	var wages := Labour._spare_f(w, smith)
+	smith.plan["coin"]["tools_f"] = 60.0
+	assert_eq(Credit.lendable_f(w, smith), lendable - 60, "not lent")
+	assert_near(Labour._spare_f(w, smith), wages - 60.0, 0.001, "nor paid in wages")
+
+
+## Finding 7: a due on its day is owed (plan["owed"]), not counted again in the savings target.
+func test_a_due_today_is_counted_once() -> void:
+	_village()
+	var smith: Household = h["smith"]
+	var day := w.clock.day_index()
+	smith.dues = []
+	var food := float(HouseholdPlanner.plan_household(w, smith)["coin"]["savings_target"]) - Credit.owed_f(w, smith)
+	smith.dues = [{"what": "Rent", "amount_f": 16, "due_day_of_year": day % SimClock.DAYS_PER_YEAR + 1, "to": "steward"}]
+	var plan := HouseholdPlanner.plan_household(w, smith)
+	assert_eq((plan["owed"] as Array).size(), 1, "owed from its day")
+	assert_near(float(plan["coin"]["savings_target"]) - Credit.owed_f(w, smith), food, 0.001, "and not in the savings target too")

@@ -147,13 +147,13 @@ static func lenders(world: WorldState, h: Household) -> Array[Household]:
 	return out
 
 
-## Coin a household can lend now: what it keeps at home, less its savings target, its own bids
-## and the dues it owes (all from its plan).
+## Coin a household can lend now: what it keeps at home, less its savings target, the coin its
+## tools take today (wants), its own bids and the dues it owes (all from its plan).
 static func lendable_f(world: WorldState, h: Household) -> int:
 	if h.plan.is_empty() or not h.plan.has("coin"):
 		return 0
 	var key := h.owner_key()
-	var keep := float(h.plan["coin"]["savings_target"])
+	var keep := float(h.plan["coin"]["savings_target"]) + float(h.plan["coin"].get("tools_f", 0.0))
 	for o: Dictionary in h.plan["orders"]["buy"]:
 		keep += int(o["qty"]) * float(o["price"])
 	for due: Dictionary in h.plan.get("owed", []):

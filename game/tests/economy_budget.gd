@@ -623,16 +623,18 @@ func _woodward_work() -> void:
 
 ## A tool's life as the planner keeps it: [its uses as a share of a new one's, its repairs]. It's
 ## mended when worn below the threshold (HouseholdPlanner: 40% with wants, once the savings are
-## met, as in a steady year; 20% with the comforts) while its maximum is at least half a new
-## one's (Services.REPAIRABLE_ABOVE); each repair lowers the maximum 20% and restores half the new
+## met, as in a steady year, unless the mend would leave its maximum below half a new one's, when
+## it waits for 20%; 20% with the comforts) while its maximum is at least half a new one's
+## (Services.REPAIRABLE_ABOVE); each repair lowers the maximum 20% and restores half the new
 ## maximum, up to it. Past mending, a new one is bought and the old one worn out first.
 func _tool_life() -> Array:
-	var t := HouseholdPlanner.TOOL_WANTED_BELOW if wants else HouseholdPlanner.TOOL_REPLACE_BELOW
 	var life := 1.0
 	var top := 1.0
 	var repairs := 0
 	while top >= Services.REPAIRABLE_ABOVE and repairs < 20:
 		top *= 1.0 - REPAIR_MAX_LOSS
+		var t := HouseholdPlanner.TOOL_WANTED_BELOW if wants and top >= HouseholdPlanner.MEND_LEAVES \
+			else HouseholdPlanner.TOOL_REPLACE_BELOW
 		life += maxf(minf(t + REPAIR_RESTORES * top, top) - t, 0.0)
 		repairs += 1
 	return [life, repairs]
@@ -944,7 +946,7 @@ func _report(base: Dictionary, today: Dictionary) -> String:
 	out.append("- %d deer a year; the hunter eats 16 meals of it fresh, salts a quarter of the rest and smokes the remainder, and tans every hide with 2 kg of the woodward's bark. 2 arrows lost per deer." % int(DEER_PER_YEAR))
 	out.append("- Tools are mended when worn below %d%% (%s), while their maximum is at least half a new one's: each repair lowers the maximum 20%% and restores half of it, so a tool is mended %d times and does %.2f times a new one's work. Every batch of pottage wears a pot (60 batches); pots are bought at the smith's counter, made from free clay and fired with a bundle of firewood for two." % [
 		roundi((HouseholdPlanner.TOOL_WANTED_BELOW if wants else HouseholdPlanner.TOOL_REPLACE_BELOW) * 100),
-		"wants, once the savings are met" if wants else "the comforts", int(_tool_life()[1]), float(_tool_life()[0])])
+		"wants, once the savings are met; a last mend that would leave the maximum below half a new one's waits for 20%" if wants else "the comforts", int(_tool_life()[1]), float(_tool_life()[0])])
 	out.append("- Each farm grows a 25-tile flax plot (5 kg of fibre); the shop buys what its clothes take.")
 	out.append("- %d hamlet folk (farmer, woodward, hunter in turn) go to each market day: they ride the cart both ways, rent a stall and eat at the inn. The inn's meals are pottage from grain off the board." % VISITORS_PER_MARKET_DAY)
 	out.append("- %s (GDD §33, §C3): every household spends its yearly surplus, %d%% on clothes, %d%% on inn meals and %d%% on a better tool. The clothes are made in the mix people wear them out (tunics, hoods, shoes, cloaks), from the farms' fibre and the hunter's leather while they last, and from stock." % [

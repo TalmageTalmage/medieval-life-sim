@@ -191,7 +191,8 @@ class Repair extends JobGiver:
 		var orders := world.services.orders_of(key)
 		for order in orders:
 			var tag := "repair:%d" % order["id"]
-			# Mended, or never to be (the smith's household is gone): fetch it back.
+			# Mended, or never to be (the smith's household is gone, or it has waited 2 days unmended,
+			# D53): fetch it back.
 			if (order["done"] or not Services.can_be_done(world, order)) and ctx.is_free(tag):
 				var forge: Station = world.stations[int(order["forge"])]
 				var put_away := JobScripts.drop(home, str(order["item"]), 1)

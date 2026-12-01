@@ -3,9 +3,11 @@ extends RefCounted
 ## Paid services other than shops and the board (GDD §9.1, §25, §34).
 ##
 ## Repairs: the owner pays the smith 4f at his home and leaves the tool on his forge.
-## The smith repairs it when he's free (+50% durability; the tool's maximum drops 20%),
-## and the owner collects it from the forge. If the smith's household is gone (nobody of it
-## left alive), the owner takes the tool back unmended: it's still theirs.
+## The smith repairs it when he's free (+50% durability; the tool's maximum drops 20%; a bundle
+## of charcoal), and the owner collects it from the forge. A tool goes only while the smith has
+## room for it (charcoal beyond the tools already waiting, D53, D55). If the smith's household
+## is gone (nobody of it left alive), or the tool has waited REPAIR_WAIT_DAYS unmended, the owner
+## takes it back unmended: it's still theirs, and the fee stays paid.
 ##
 ## The lord's mills and ovens: anyone in the settlement may use them. When someone
 ## other than the tenant baker does, the baker keeps 1/16 of the flour milled and one
@@ -54,11 +56,18 @@ static func can_be_done(world: WorldState, order: Dictionary) -> bool:
 	return bool(order["done"]) or world.clock.day_index() - int(order["day"]) < REPAIR_WAIT_DAYS
 
 
-## Whether the smith could mend a tool now: it has charcoal of its own at its forge or at home.
-static func ready_to_repair(world: WorldState, provider: Household) -> bool:
+## How many more tools the smith could mend now (D53, D55): his charcoal at his forge and at
+## home, a bundle a repair, less the tools already waiting at his forge.
+static func repair_room(world: WorldState, provider: Household) -> int:
 	var key := provider.owner_key()
 	var forge := JobScripts.household_station(world, provider.id, "forge")
-	return provider.stores.count("charcoal", key) + (forge.pile.count("charcoal", key) if forge != null else 0) > 0
+	var charcoal := provider.stores.count("charcoal", key) + (forge.pile.count("charcoal", key) if forge != null else 0)
+	return charcoal - world.services.waiting_for(provider.id).size()
+
+
+## Whether the smith could mend one more tool now.
+static func ready_to_repair(world: WorldState, provider: Household) -> bool:
+	return repair_room(world, provider) > 0
 
 
 static func any_repairer(world: WorldState, prefer_settlement: String) -> Household:
@@ -92,7 +101,6 @@ func drop_off(world: WorldState, p: Pawn, stack_id: int, provider: Household) ->
 	var order_id := world.ids.next("repair")
 	repairs[order_id] = {"id": order_id, "customer": stack.owner, "provider": provider.id, "forge": forge.id,
 		"stack": stack.id, "item": stack.item_id, "day": world.clock.day_index(), "done": false}
-	Shops.count_sale(world, "repair", 1)
 	return ""
 
 
@@ -137,6 +145,8 @@ func collect(world: WorldState, p: Pawn, order_id: int) -> String:
 		return "not their tool"
 	forge.pile.remove_stack(stack)
 	p.inventory.add(stack)
+	if not order["done"]:
+		Shops.count_sale(world, "repair_taken_back", 1)  # a dev count for the survey
 	repairs.erase(order_id)
 	return ""
 
