@@ -10,8 +10,9 @@ extends SceneTree
 ##   --churn      add a test system that changes random tiles every in-game hour
 ##   --empty      skip the starting village (households, stations, trees, stores)
 ##   --csv=path   write one row of stats per day
-##   --theft      NPCs steal food when starving (off by default until the balance pass, D28)
+##   --no-theft   NPCs never steal food (they do when starving by default since 14e3, D50)
 ##   --no-pots    pottage needs no pot (it does by default since 14e, D50)
+##   --no-wants   households keep Phase 1's comforts, not §C3's wants (on by default since 14e2, D50)
 ##   --credit-opinion=N  the opinion a lender needs of a borrower (default 10, D31)
 ##   --no-labour  nobody hires (to compare with and without the labour board)
 ##   --reload     save the world to a file and load it back halfway through every day, then go on
@@ -24,8 +25,9 @@ const TileChurnSystem := preload("res://tests/support/tile_churn_system.gd")
 ## The --reload save file: one per run (seed and process), removed at the end, so runs side
 ## by side don't load each other's worlds.
 var _reload_path := ""
-var _theft := false
+var _theft := true
 var _pots := true
+var _wants := true
 
 
 func _initialize() -> void:
@@ -37,8 +39,9 @@ func _initialize() -> void:
 	var empty := args.has("empty")
 	var csv_path := str(args.get("csv", ""))
 	var reload := args.has("reload")
-	_theft = args.has("theft")
+	_theft = not args.has("no-theft")
 	_pots = not args.has("no-pots")
+	_wants = not args.has("no-wants")
 	Labour.enabled = not args.has("no-labour")
 	if args.has("credit-opinion"):
 		Credit.min_opinion = str(args["credit-opinion"]).to_int()
@@ -200,12 +203,14 @@ func _reload(world: WorldState, churn: bool, failures: PackedStringArray) -> Dic
 
 func _make_world(seed_value: int, churn: bool, empty: bool) -> WorldState:
 	var world := WorldState.new(seed_value)
+	# The switches first: the households make their first plan as the world is made.
+	world.npc_theft = _theft
+	world.pots_needed = _pots
+	world.wants = _wants
 	if not empty:
 		StartingPeople.populate(world, StartingVillage.build(world))
 	if churn:
 		_add_churn(world)
-	world.npc_theft = _theft
-	world.pots_needed = _pots
 	return world
 
 

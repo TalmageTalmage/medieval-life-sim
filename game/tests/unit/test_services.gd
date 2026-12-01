@@ -175,6 +175,79 @@ func test_a_tool_left_with_a_smith_who_is_gone_is_taken_back() -> void:
 	assert_eq(w.services.repairs.size(), 0)
 
 
+## A smith who can't mend it (no charcoal, D53): after 2 days the owner takes it back unmended,
+## as from a smith whose household is gone; the fee stays paid.
+func test_a_tool_left_unmended_two_days_is_taken_back() -> void:
+	_village()
+	var smith: Household = h["smith"]
+	var forge := JobScripts.household_station(w, smith.id, "forge")
+	var farm: Household = h["t_farm_a"]
+	var robert: Pawn = people["t_farm_a"][0]
+	_hold(robert)
+	var sickle := w.create_items(robert.inventory, "sickle", 1, farm.owner_key(), "test")[0]
+	sickle.durability = 60
+	robert.tile = forge.tile + Vector2i(0, 1)
+	assert_eq(w.services.drop_off(w, robert, sickle.id, smith), "")
+	var order: Dictionary = w.services.orders_of(farm.owner_key())[0]
+	var MarketJobs := preload("res://scripts/ai/job_givers/market_jobs.gd")
+	w.clock.tick += (Services.REPAIR_WAIT_DAYS - 1) * SimClock.TICKS_PER_DAY
+	assert_true(Services.can_be_done(w, order), "a day later it still waits")
+	var offer := MarketJobs.Repair.new().offer(AIContext.new(w, robert, w.clock.tick, {}, {}))
+	assert_true(offer.is_empty() or str(offer.get("tag", "")).begins_with("repair:stack"), "waiting for the smith")
+	w.clock.tick += SimClock.TICKS_PER_DAY
+	assert_false(Services.can_be_done(w, order), "2 days unmended")
+	assert_true(Services.repairer(w, smith.settlement) != null, "though the smith's household is still going")
+	offer = MarketJobs.Repair.new().offer(AIContext.new(w, robert, w.clock.tick, {}, {}))
+	assert_eq(str(offer.get("tag", "")), "repair:%d" % order["id"], "the owner goes to take it back")
+	assert_eq(_run(robert, offer["actions"]), "")
+	assert_true(farm.stores.find(sickle.id) != null, "back in the farm's stores, unmended")
+	assert_eq(sickle.durability, 60)
+	assert_eq(w.services.repairs.size(), 0)
+	order["done"] = true
+	assert_true(Services.can_be_done(w, order), "a mended tool is collected, however long it waited")
+	assert_eq(w.ledger_problems.size(), 0)
+
+
+## D55 a: a tool below 20% goes to the smith only while he has room for it (charcoal beyond the
+## tools waiting at his forge and those planned before it today); until then it stays at home.
+## The review of #9, finding 5: two households don't count on the same bundle.
+func test_a_needed_mend_waits_for_a_smith_with_room() -> void:
+	_village()
+	var smith: Household = h["smith"]
+	var forge := JobScripts.household_station(w, smith.id, "forge")
+	var key := smith.owner_key()
+	var farms: Array[Household] = [h["t_farm_a"], h["t_farm_b"]]
+	var worn := {}
+	for farm in farms:
+		for stack in farm.stores.stacks:
+			if stack.item_id == "sickle" and not worn.has(farm.id):
+				stack.durability = 50  # under 20%
+				worn[farm.id] = stack.id
+	assert_eq(worn.size(), 2, "both farms have a sickle at home")
+	for inv: Inventory in [smith.stores, forge.pile]:
+		for stack: ItemStack in inv.stacks.duplicate():
+			if stack.owner == key and stack.item_id == "charcoal":
+				w.destroy_items(inv, stack, stack.quantity, "test")
+	assert_eq(Services.repair_room(w, smith), 0, "no charcoal: no room")
+	HouseholdPlanner.plan_all(w)
+	for farm in farms:
+		assert_false((farm.plan["repairs"] as Array).has(worn[farm.id]), "it stays at home, in use")
+	w.create_items(forge.pile, "charcoal", 1, key, "test")
+	assert_eq(Services.repair_room(w, smith), 1)
+	HouseholdPlanner.plan_all(w)
+	var going := 0
+	for farm in farms:
+		going += (farm.plan["repairs"] as Array).size()
+	assert_eq(going, 1, "one bundle: one of the two sickles goes")
+	var robert: Pawn = people["t_farm_a"][0]
+	_hold(robert)
+	var sickle := w.create_items(robert.inventory, "sickle", 1, h["t_farm_a"].owner_key(), "test")[0]
+	sickle.durability = 60
+	robert.tile = forge.tile + Vector2i(0, 1)
+	assert_eq(w.services.drop_off(w, robert, sickle.id, smith), "")
+	assert_eq(Services.repair_room(w, smith), 0, "a tool waiting at the forge takes the bundle")
+
+
 func test_a_household_with_no_food_and_no_coin_is_given_alms() -> void:
 	_village()
 	var smith: Household = h["smith"]

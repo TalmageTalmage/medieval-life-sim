@@ -8,9 +8,11 @@ extends SimSystem
 ##   seed    grain kept for sowing (eaten only by the starving, when nothing else is left)
 ##   fuel    days of fuel left, need through the end of next winter, and fuel
 ##           rationing (let the hearth go out between meals) below 2 days
-##   tools   tools worn below 20%, to replace
-##   coin    dues coming up (GDD §25), the savings target (a year's coin costs, x2 if
-##           Greedy) and spare coin for comforts
+##   tools   tools worn below 20%, to mend or replace (with wants, below 40% when the coin
+##           beyond the savings target covers it)
+##   coin    dues coming up (GDD §25), the savings target (with wants, D30: 4 days of food
+##           spending, x2 if Greedy, with the dues due in 8 days and loans owed on top; with the
+##           comforts: half a year's coin costs) and spare coin for wants or comforts
 ##   targets for a trade, the stock it keeps: its own use plus its stock space while it
 ##           has seen buyers on the boards (one lot if not), while making it pays
 ##   agenda  tasks with a priority 0-1, which add up to 50% to the job scores of matching work
@@ -135,16 +137,27 @@ const MANOR_KEEP_F := 60
 const LORD_COFFER_TARGET_F := 1200
 
 
-## Comforts (GDD §33), on market days: a household spends up to half its coin beyond its
-## savings target (half a year's coin costs) and dues owed, x its head's comfort spending
-## (Frugal 0.5, Spendthrift 2): 40% on clothes (worn-out ones first, then any below 60% of
-## their life), 40% on meals at the inn (one each), 20% put toward a better tool, a new one
+## Comforts (GDD §33) or wants (§C3, D30), on market days: a household spends up to half its
+## coin beyond its savings target (with the comforts, half a year's coin costs; with wants, twice
+## its 4 days of food, D30), the dues it owes and, with wants, its bids still open and the tools
+## it mends or replaces today, x its head's comfort spending (Frugal 0.5, Spendthrift 2): 40% on
+## clothes (worn-out ones first, then any below 60% of their life), 40% on meals at the inn
+## (one each), 20% put toward a better tool, a new one
 ## for its trade when its best is below 75% (saved up over market days until it can be
 ## bought). What those don't spend goes on a better table: tasty food (smoked venison) from
 ## a shop in its settlement, or bread where there's none, up to TABLE_DAYS days of the
 ## household's meals. The lord's household spends half the lord's coin beyond his coffer
 ## target, handed to it by the steward.
 const COMFORT_SHARE := 0.5
+## Wants (§C3, D30; 14e2), when WorldState.wants is on: the savings target is SAVINGS_FOOD_DAYS
+## days of the household's food spending (x2 if Greedy), with the dues due in the next
+## DUES_AHEAD_DAYS days and what it owes on loans on top; it spends on wants (the same clothes,
+## inn meals, better tool and better table as the comforts) only beyond WANTS_ABOVE x the food
+## part. Once its savings are met it mends or replaces a tool below TOOL_WANTED_BELOW.
+const SAVINGS_FOOD_DAYS := 4.0
+const DUES_AHEAD_DAYS := 8
+const WANTS_ABOVE := 2.0
+const TOOL_WANTED_BELOW := 0.4
 const TABLE_DAYS := 2
 ## The savings target: this much of a year's expected coin costs.
 const SAVINGS_YEAR_SHARE := 0.5
@@ -175,7 +188,12 @@ static func plan_comforts(world: WorldState, h: Household) -> void:
 		var owed := 0
 		for o in plan.get("owed", []):
 			owed += int(o["amount_f"])
-		var spare := float(world.market.free_coin(world, key)) - float(plan["coin"]["savings_target"]) - owed
+		var spare := float(world.market.free_coin(world, key)) - float(plan["coin"].get("wants_above", plan["coin"]["savings_target"])) \
+			- owed - float(plan["coin"].get("tools_f", 0.0))
+		if world.wants:  # and what its bids still open on the board would take, each at its price
+			for o: Dictionary in world.market.orders(h.settlement):
+				if o["owner"] == key and o["side"] == "bid":
+					spare -= int(o["qty"]) * float(o["price"])
 		budget = maxf(spare, 0.0) * COMFORT_SHARE * _head_multiplier(world, h, "comfort_spend_mult")
 	var shopping: Array = plan.get("shopping", [])
 	# A better tool: is one wanted? If so its share is saved toward it.
@@ -315,7 +333,9 @@ const ARROWS_WANTED := 20
 ## food or fuel still wanted urgently that a shop sells (at up to the bid x1.25): in the
 ## settlement first, before anyone sets off for the other settlement; else at a shop in the
 ## other settlement, unless its board is known to sell it within the bid (a trip goes there
-## instead, plan_trip). Worn tools still worth mending go to the smith instead.
+## instead, plan_trip). Worn tools still worth mending go to the smith instead, while he has room
+## for them (D55: charcoal beyond the tools waiting at his forge and those others plan to take him
+## today); until then they stay at home in use.
 static func plan_shopping(world: WorldState, h: Household) -> void:
 	var plan := h.plan
 	if not plan.has("orders"):
@@ -323,11 +343,17 @@ static func plan_shopping(world: WorldState, h: Household) -> void:
 	var key := h.owner_key()
 	var shopping := []
 	var repairs := []
+	var smith := Services.any_repairer(world, h.settlement)
+	var room := Services.repair_room(world, smith) - repairs_planned(world, smith, h) if smith != null else 0
 	for tool in plan["tools"]:
 		if not tool["replace"]:
 			continue
 		if tool["repairable"]:
-			repairs.append(tool["stack"])
+			if room > 0:
+				repairs.append(tool["stack"])
+				room -= 1
+			elif bool(tool.get("fee_kept", false)) and plan.has("coin"):  # its fee needn't be kept from the wants
+				plan["coin"]["tools_f"] = maxf(float(plan["coin"].get("tools_f", 0.0)) - Services.REPAIR_FEE_F, 0.0)
 		elif not bool(tool.get("spare", false)):
 			var unit := world.price_of(str(tool["item"]), h.settlement) * Shops.RETAIL_MARKUP * 1.2
 			shopping.append({"item": tool["item"], "qty": 1, "max": unit, "urgency": 0.0})
@@ -509,7 +535,8 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 			if stack.max_durability > 0 and stack.owner == key and world.content.item(stack.item_id).category == ItemDef.Category.TOOL:
 				var left := float(stack.durability) / world.content.item(stack.item_id).max_durability
 				best[stack.item_id] = maxf(float(best.get(stack.item_id, 0.0)), left)
-				tools.append({"item": stack.item_id, "stack": stack.id, "left": left, "repairable": Services.repairable(world, stack)})
+				tools.append({"item": stack.item_id, "stack": stack.id, "left": left, "repairable": Services.repairable(world, stack),
+					"top": float(stack.max_durability) / world.content.item(stack.item_id).max_durability})
 	for tool: Dictionary in tools:
 		tool["replace"] = float(tool["left"]) < TOOL_REPLACE_BELOW
 		tool["spare"] = float(best[tool["item"]]) >= TOOL_REPLACE_BELOW
@@ -537,9 +564,18 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	if h.role != "woodward":
 		yearly += hearths * StationSystem.HEARTH_HOURS_PER_DAY / per_unit * 20.0 * world.price_of("firewood", h.settlement)  # 16 days, winter counted double
 	var savings := yearly * SAVINGS_YEAR_SHARE * _head_multiplier(world, h, "savings_mult")
+	var wants_above := savings
+	if world.wants:  # §C3's savings target (D30)
+		var food_f := SAVINGS_FOOD_DAYS * members * Labour.day_food_f(world, h) * _head_multiplier(world, h, "savings_mult")
+		var aside := float(Credit.owed_f(world, h))
+		for due: Dictionary in dues:
+			if int(due["in_days"]) > 0 and int(due["in_days"]) <= DUES_AHEAD_DAYS:  # on its day it's owed (plan["owed"])
+				aside += int(due["amount_f"])
+		savings = food_f + aside
+		wants_above = food_f * WANTS_ABOVE + aside
 	var committed := world.market.committed_coin(key)
 	plan["coin"] = {"have": coin, "committed": committed, "dues": dues, "savings_target": savings,
-		"spare": maxf(coin - committed - savings, 0.0)}
+		"wants_above": wants_above, "spare": maxf(coin - committed - savings, 0.0)}
 
 	# What the trade makes for sale: its own use plus the demand it has seen.
 	var targets := {}
@@ -568,9 +604,117 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	plan["ship"] = Woodpiles.to_ship(world, h, plan)  # firewood for the town's woodpile (D45)
 	plan["long_days"] = long_days(world, h)  # the woodward's (D47)
 	plan["orders"] = _orders(world, h, plan, seed_g, need)
+	if world.wants:
+		_tools_wanted(world, h, plan)
 	plan["credit"] = Credit.plan(world, h, plan)
 	plan["alms"] = alms_wanted(world, h, plan)
 	return plan
+
+
+## Wants (§C3, D30) and the coin tools take. First the needs (below TOOL_REPLACE_BELOW): a mend
+## while the smith has room (D55), or a new tool when one is past mending with no good one
+## besides; their cost is kept back from the wants. Then, once its savings are met, each kind of
+## tool worn below TOOL_WANTED_BELOW (with none of the kind at least that good) is seen to, the
+## most worn first: a mend if one of the kind can be mended and the smith has room (D53); else,
+## if none of the kind is worth mending, a new one, the old ones kept and worn out first. A mend
+## that would leave the tool's maximum below MEND_LEAVES of a new one's is left for the need, at
+## 20% (it would win a few uses). A worn-out tool kept as a spare blocks nothing. Each is done
+## only while the coin left after its bids, beyond its savings target, the dues it owes and the
+## needs, covers the fee or the counter price. All this is kept from the wants ("tools_f"), and
+## from what it lends and pays in wages.
+const MEND_LEAVES := 0.5
+
+
+static func _tools_wanted(world: WorldState, h: Household, plan: Dictionary) -> void:
+	var spare := float(plan["orders"]["left_f"]) - float(plan["coin"]["savings_target"])
+	for due: Dictionary in plan.get("owed", []):
+		spare -= int(due["amount_f"])
+	var smith := Services.any_repairer(world, h.settlement)
+	var room := Services.repair_room(world, smith) if smith != null else 0
+	var tools: Array = plan["tools"]
+	var worn := tools.duplicate()
+	worn.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["left"]) < float(b["left"]) or (float(a["left"]) == float(b["left"]) and int(a["stack"]) < int(b["stack"])))
+	var best := {}
+	var spent := 0.0
+	var needed := {}
+	for tool: Dictionary in worn:
+		var item_id := str(tool["item"])
+		best[item_id] = maxf(float(best.get(item_id, 0.0)), float(tool["left"]))
+		if not bool(tool["replace"]):
+			continue
+		if bool(tool["repairable"]):
+			if room > 0:
+				room -= 1
+				spent += Services.REPAIR_FEE_F
+				tool["fee_kept"] = true
+				needed[item_id] = true
+		elif not bool(tool.get("spare", false)):
+			spent += _counter_price(world, h, item_id)
+			needed[item_id] = true
+	var kinds: Array[String] = []
+	var mend := {}
+	var buy := {}
+	var wait := {}
+	for tool: Dictionary in worn:
+		var item_id := str(tool["item"])
+		if needed.has(item_id) or bool(tool["replace"]) or float(tool["left"]) >= TOOL_WANTED_BELOW \
+				or float(best[item_id]) >= TOOL_WANTED_BELOW:
+			continue  # needed already, worn out and kept as a spare, not worn enough, or a good one besides
+		if not kinds.has(item_id):
+			kinds.append(item_id)
+		if bool(tool["repairable"]):
+			if float(tool["top"]) * (1.0 - JobSystem.REPAIR_MAX_LOSS) >= MEND_LEAVES:
+				if not mend.has(item_id):
+					mend[item_id] = tool
+			else:
+				wait[item_id] = true  # its last mend waits for the need
+		elif not buy.has(item_id):
+			buy[item_id] = tool
+	for item_id in kinds:
+		var pick: Dictionary = mend.get(item_id, {})
+		if pick.is_empty() and not wait.has(item_id):
+			pick = buy.get(item_id, {})
+		if pick.is_empty():
+			continue
+		var mending := bool(pick["repairable"])
+		if mending and room <= 0:
+			continue  # a want waits for a smith who could mend it now
+		var cost := float(Services.REPAIR_FEE_F) if mending else _counter_price(world, h, item_id)
+		if spent + cost > spare:
+			continue
+		pick["replace"] = true
+		pick["spare"] = false
+		pick["wanted"] = true
+		if mending:
+			pick["fee_kept"] = true
+			room -= 1
+		spent += cost
+	plan["coin"]["tools_f"] = spent
+
+
+## What a household will pay at a counter for a worn tool (as plan_shopping bids it).
+static func _counter_price(world: WorldState, h: Household, item_id: String) -> float:
+	return world.price_of(item_id, h.settlement) * Shops.RETAIL_MARKUP * 1.2
+
+
+## Tools other households have planned today to take to a smith (plan["repairs"]), not yet at his
+## forge. At dawn the households planned before this one have theirs; the rest have none yet.
+static func repairs_planned(world: WorldState, smith: Household, except: Household = null) -> int:
+	var at_forge := {}
+	for order: Dictionary in world.services.waiting_for(smith.id):
+		at_forge[int(order["stack"])] = true
+	var n := 0
+	var ids := world.households.keys()
+	ids.sort()
+	for household_id in ids:
+		var other: Household = world.households[household_id]
+		if other == except or other.plan.get("repairs", []).is_empty() or Services.any_repairer(world, other.settlement) != smith:
+			continue
+		for stack_id in other.plan["repairs"]:
+			if not at_forge.has(int(stack_id)):
+				n += 1
+	return n
 
 
 ## The tools a household can't do without: a cooking pot (D39), and its trade's (a farm's

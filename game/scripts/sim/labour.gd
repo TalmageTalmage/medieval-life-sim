@@ -90,10 +90,11 @@ static func request(world: WorldState, h: Household) -> Dictionary:
 	return all[0] if not all.is_empty() else {}
 
 
-## Coin the household can spare for wages: its free coin beyond its savings target, the dues
-## it owes, its own bids and the coin its planned trip takes.
+## Coin the household can spare for wages: its free coin beyond its savings target, the coin its
+## tools take today (wants), the dues it owes, its own bids and the coin its planned trip takes.
 static func _spare_f(world: WorldState, h: Household) -> float:
-	var spare := float(world.market.free_coin(world, h.owner_key())) - float(h.plan["coin"]["savings_target"])
+	var spare := float(world.market.free_coin(world, h.owner_key())) - float(h.plan["coin"]["savings_target"]) \
+		- float(h.plan["coin"].get("tools_f", 0.0))
 	for o: Dictionary in h.plan["orders"]["buy"]:
 		spare -= int(o["qty"]) * float(o["price"])
 	for due: Dictionary in h.plan.get("owed", []):

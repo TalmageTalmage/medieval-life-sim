@@ -134,9 +134,11 @@ static func plan_lines(world: WorldState, h: Household) -> PackedStringArray:
 	var food: Dictionary = plan["food"]
 	var fuel: Dictionary = plan["fuel"]
 	var coin: Dictionary = plan["coin"]
-	out.append("  Plan (day %d): food %.1f days (%s ration, until day %d)   fuel %.1f days%s   coin %df, saving for %.0ff" % [
+	var above := float(coin.get("wants_above", coin["savings_target"]))
+	out.append("  Plan (day %d): food %.1f days (%s ration, until day %d)   fuel %.1f days%s   coin %df, saving for %.0ff%s" % [
 		int(plan["day"]) + 1, food["days"], food["ration"], int(plan["day"]) + int(food["horizon_days"]) + 1,
-		fuel["days"], " (rationing)" if fuel["ration"] else "", coin["have"], coin["savings_target"]])
+		fuel["days"], " (rationing)" if fuel["ration"] else "", coin["have"], coin["savings_target"],
+		", wants beyond %.0ff" % above if world.wants else ""])
 	var hunt: Dictionary = plan.get("hunt", {})
 	if not hunt.is_empty():
 		out.append("  Hunting: the lord's herd %d (hunts above %d), venison %.1f of %.1f kg wanted" % [int(hunt["herd"]),
@@ -170,7 +172,8 @@ static func plan_lines(world: WorldState, h: Household) -> PackedStringArray:
 		errands.append("%s %s%s" % [world.content.item(entry["item"]).format_quantity(int(entry["qty"])), entry["item"],
 			" (done)" if entry.get("done", false) else ""])
 	for order in world.services.orders_of(h.owner_key()):
-		errands.append("%s at the smith's (%s)" % [order["item"], "ready" if order["done"] else "waiting"])
+		var state := "ready" if order["done"] else ("waiting" if Services.can_be_done(world, order) else "to take back unmended")
+		errands.append("%s at the smith's (%s)" % [order["item"], state])
 	for stack_id in plan.get("repairs", []):
 		errands.append("take a worn tool to the smith")
 	if not errands.is_empty():

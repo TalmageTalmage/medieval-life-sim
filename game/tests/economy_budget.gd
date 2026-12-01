@@ -18,7 +18,9 @@ extends SceneTree
 ##   --observe-days=32         days each of those runs (default 32: two years)
 ##   --base-only               base prices only (no runs; quick)
 ##   --price=firewood:0.25     try other base values (farthings per piece or per kg)
-##   --no-comforts             leave out comfort spending (GDD §33)
+##   --no-comforts             leave out the spending on wants or comforts (GDD §33, §C3)
+##   --no-wants                Phase 1's comforts in place of wants: tools mended at 20%, not 40%
+##                             (D30), and the runs for today's prices with the comforts
 ##   --summary                 print only the tables and the economy notes
 
 # --- Assumptions -------------------------------------------------------------
@@ -55,9 +57,9 @@ const REEVE_GRAIN_KG := 5.0
 const LORDS_RESERVE_KG := 20.0
 const SUSTAINABLE_TREES := 120.0  # GDD §31
 const TREES := 250.0
-## How comfort spending is split (GDD §33 order: clothes, inn meals, a better tool).
+## How the spending on wants (or comforts) is split (GDD §33 order: clothes, inn meals, a better tool).
 const COMFORT_SHARES := {"shop": 0.4, "inn": 0.4, "smith": 0.2}
-const COMFORT_LABELS := {"shop": "Comforts: clothes", "inn": "Comforts: inn meals", "smith": "Comforts: a better tool"}
+const COMFORT_LABELS := {"shop": "clothes", "inn": "inn meals", "smith": "a better tool"}
 ## Clothes a person wears out in a year (GDD §28: a tunic lasts 80 days, a hood 96, shoes 48, a
 ## cloak 160), which sets what the shop's clothes money buys. Cloaks are imported (from stock).
 const CLOTHES := {"tunic": 80.0, "hood": 96.0, "shoes": 48.0, "cloak": 160.0}
@@ -82,6 +84,8 @@ var wood_out := {}
 var tool_uses := {}
 var stock_used := {}
 var comforts := true
+## Wants (§C3, D30) or Phase 1's comforts (--no-wants): which tools are mended when, and the label.
+var wants := true
 var scenario := PackedStringArray()
 ## "base" or "observed": which prices the model uses.
 var price_mode := "base"
@@ -107,8 +111,11 @@ func _initialize() -> void:
 		else:
 			print("Ignoring --price entry '%s' (use item_id:value)" % pair)
 	comforts = not args.has("no-comforts")
+	wants = not args.has("no-wants")
+	if not wants:
+		scenario.append("the comforts in place of wants")
 	if not comforts:
-		scenario.append("no comfort spending")
+		scenario.append("no spending on %s" % _spend_word())
 	if not args.has("base-only"):
 		_observe(_parse_seeds(str(args.get("observe", "1-4"))), str(args.get("observe-days", "32")).to_int())
 	var base := _model("base")
@@ -147,6 +154,7 @@ func _observe(seeds: Array[int], days: int) -> void:
 	var t0 := Time.get_ticks_msec()
 	for seed_value in seeds:
 		var w := WorldState.new(seed_value)
+		w.wants = wants  # before its households' first plan
 		StartingPeople.populate(w, StartingVillage.build(w))
 		for d in days:
 			w.run_ticks(w.ticks_until_next_day())
@@ -613,13 +621,28 @@ func _woodward_work() -> void:
 
 # --- The smith: new tools, repairs, pots -----------------------------------------
 
-## Repairs worth making before buying new: repair k restores REPAIR_RESTORES x 0.8^k
-## of the original durability for REPAIR_F, which must cost less per use than a new tool.
-func _repairs_worth_making(new_price: float) -> int:
-	var k := 0
-	while k < 20 and REPAIR_F / (REPAIR_RESTORES * pow(1.0 - REPAIR_MAX_LOSS, k + 1)) <= new_price:
-		k += 1
-	return k
+## A tool's life as the planner keeps it: [its uses as a share of a new one's, its repairs]. It's
+## mended when worn below the threshold (HouseholdPlanner: 40% with wants, once the savings are
+## met, as in a steady year, unless the mend would leave its maximum below half a new one's, when
+## it waits for 20%; 20% with the comforts) while its maximum is at least half a new one's
+## (Services.REPAIRABLE_ABOVE); each repair lowers the maximum 20% and restores half the new
+## maximum, up to it. Past mending, a new one is bought and the old one worn out first.
+func _tool_life() -> Array:
+	var life := 1.0
+	var top := 1.0
+	var repairs := 0
+	while top >= Services.REPAIRABLE_ABOVE and repairs < 20:
+		top *= 1.0 - REPAIR_MAX_LOSS
+		var t := HouseholdPlanner.TOOL_WANTED_BELOW if wants and top >= HouseholdPlanner.MEND_LEAVES \
+			else HouseholdPlanner.TOOL_REPLACE_BELOW
+		life += maxf(minf(t + REPAIR_RESTORES * top, top) - t, 0.0)
+		repairs += 1
+	return [life, repairs]
+
+
+## "wants" or "comforts".
+func _spend_word() -> String:
+	return "wants" if wants else "comforts"
 
 
 func _smithing(woodward_pass: Dictionary) -> void:
@@ -632,11 +655,9 @@ func _smithing(woodward_pass: Dictionary) -> void:
 		var d: ItemDef = db.item(tool_id)
 		var r: RecipeDef = db.recipe(forge[tool_id])
 		var per_batch: float = r.outputs[tool_id]
-		var repairs_each := _repairs_worth_making(_price(tool_id, "town") * RETAIL)
-		var life := 1.0
-		for k in range(1, repairs_each + 1):
-			life += REPAIR_RESTORES * pow(1.0 - REPAIR_MAX_LOSS, k)
-		var life_uses := d.max_durability * life
+		var tool_life := _tool_life()
+		var repairs_each := int(tool_life[1])
+		var life_uses := d.max_durability * float(tool_life[0])
 		var uses: Dictionary = tool_uses.get(tool_id, {})
 		var total_new := 0.0
 		var total_repairs := 0.0
@@ -748,7 +769,7 @@ func _comforts() -> void:
 			for dest in shares:
 				var amount: float = surplus * shares[dest] / share_total
 				var seller: Dictionary = by_id[dest]
-				_pay(h, seller, amount, COMFORT_LABELS[dest], COMFORT_LABELS[dest].replace("Comforts: ", "Sold: "))
+				_pay(h, seller, amount, "%s: %s" % [_spend_word().capitalize(), COMFORT_LABELS[dest]], "Sold: " + str(COMFORT_LABELS[dest]))
 				if dest == "shop":
 					clothes_value += amount
 					_make_clothes(seller, amount, wear)
@@ -767,8 +788,8 @@ func _comforts() -> void:
 				deficits_reached = false
 		if spent_this_round < 0.01 or (deficits_reached and round_index > 2):
 			break
-	facts.append("Comforts: households spend their surplus on %.0ff of clothes, %.0f inn meals and %.1f better tools a year." % [
-		clothes_value, meals, tools])
+	facts.append("%s: households spend their surplus on %.0ff of clothes, %.0f inn meals and %.1f better tools a year." % [
+		_spend_word().capitalize(), clothes_value, meals, tools])
 
 
 ## The shop makes the clothes `amount` (at the counter) buys, in the mix people wear them out,
@@ -835,6 +856,7 @@ func _sum(table: Dictionary) -> float:
 
 
 func _report(base: Dictionary, today: Dictionary) -> String:
+	var word := _spend_word()
 	var main: Dictionary = today if not today.is_empty() else base
 	var out := PackedStringArray()
 	out.append("# Household budgets for one normal year")
@@ -842,7 +864,7 @@ func _report(base: Dictionary, today: Dictionary) -> String:
 	out.append("Generated by `tools\\budget.cmd` (`game/tests/economy_budget.gd`) from the content data and the households in GDD §23-26, with the rules the planner follows today (step 14a, D42). Amounts are in farthings (4f = 1d). It counts coin only: food a household grows or bakes for itself isn't income or cost. Work hours compare with about %d hours a year per person (10 a day)." % int(WORK_HOURS_PER_PERSON))
 	out.append("")
 	if not today.is_empty():
-		out.append("**Two sets of prices**: base prices (the economy as designed) and today's: %s, with the labour board on and theft and pots off. The detailed sections below use today's prices." % observe_note)
+		out.append("**Two sets of prices**: base prices (the economy as designed) and today's: %s, as in a new world: the labour board on, NPC theft on, pots needed and %s. The detailed sections below use today's prices." % [observe_note, word])
 	else:
 		out.append("**Prices**: base prices only.")
 	out.append("")
@@ -852,7 +874,7 @@ func _report(base: Dictionary, today: Dictionary) -> String:
 	var base_by := {}
 	for h: Dictionary in base["households"]:
 		base_by[h["id"]] = h
-	out.append("| Household | People | Net at base prices, before / after comforts | Net at today's prices, before / after comforts | Coin at start | Years until broke (today) | Work hours per person |")
+	out.append("| Household | People | Net at base prices, before / after %s | Net at today's prices, before / after %s | Coin at start | Years until broke (today) | Work hours per person |" % [word, word])
 	out.append("|---|---|---|---|---|---|---|")
 	var net_total := 0.0
 	var cant_pay := PackedStringArray()
@@ -866,7 +888,7 @@ func _report(base: Dictionary, today: Dictionary) -> String:
 		out.append("| %s | %d | %+.0f / %+.0f | %s | %.0f | %s | %.0f |" % [h["name"], h["people"], b["net_before"], _net(b),
 			today_cell, h["coin"], years, hours])
 		if float(h["net_before"]) < -0.5:
-			cant_pay.append("%s (%+.0ff a year before comforts, %+.0ff after)" % [h["name"], h["net_before"], net])
+			cant_pay.append("%s (%+.0ff a year before %s, %+.0ff after)" % [h["name"], h["net_before"], word, net])
 	out.append("")
 	out.append("Check: all households together net %+.2ff (should be 0, since every coin paid is someone's income)." % net_total)
 	out.append("")
@@ -922,11 +944,13 @@ func _report(base: Dictionary, today: Dictionary) -> String:
 	out.append("- Grain, firewood, charcoal, planks, bark, leather and flax fibre are bought in bulk at the seller's board price; bread, venison, tools, pots, salt and arrows at the counter (1.25x). Goods crossing between the settlements pay the carter 1f per 20 kg.")
 	out.append("- Each hearth burns %.0f bundles a year (banked at night). Fallen deadwood is gathered by the hamlet households other than the woodward." % main["hearth"])
 	out.append("- %d deer a year; the hunter eats 16 meals of it fresh, salts a quarter of the rest and smokes the remainder, and tans every hide with 2 kg of the woodward's bark. 2 arrows lost per deer." % int(DEER_PER_YEAR))
-	out.append("- Tools are repaired while a repair costs less per use than a new tool; each repair restores half the original durability times 0.8 per earlier repair. Every batch of pottage wears a pot (60 batches); pots are bought at the smith's counter, made from free clay and fired with a bundle of firewood for two.")
+	out.append("- Tools are mended when worn below %d%% (%s), while their maximum is at least half a new one's: each repair lowers the maximum 20%% and restores half of it, so a tool is mended %d times and does %.2f times a new one's work. Every batch of pottage wears a pot (60 batches); pots are bought at the smith's counter, made from free clay and fired with a bundle of firewood for two." % [
+		roundi((HouseholdPlanner.TOOL_WANTED_BELOW if wants else HouseholdPlanner.TOOL_REPLACE_BELOW) * 100),
+		"wants, once the savings are met; a last mend that would leave the maximum below half a new one's waits for 20%" if wants else "the comforts", int(_tool_life()[1]), float(_tool_life()[0])])
 	out.append("- Each farm grows a 25-tile flax plot (5 kg of fibre); the shop buys what its clothes take.")
 	out.append("- %d hamlet folk (farmer, woodward, hunter in turn) go to each market day: they ride the cart both ways, rent a stall and eat at the inn. The inn's meals are pottage from grain off the board." % VISITORS_PER_MARKET_DAY)
-	out.append("- Comforts (GDD §33): every household spends its yearly surplus, %d%% on clothes, %d%% on inn meals and %d%% on a better tool. The clothes are made in the mix people wear them out (tunics, hoods, shoes, cloaks), from the farms' fibre and the hunter's leather while they last, and from stock." % [
-		int(COMFORT_SHARES["shop"] * 100), int(COMFORT_SHARES["inn"] * 100), int(COMFORT_SHARES["smith"] * 100)])
+	out.append("- %s (GDD §33, §C3): every household spends its yearly surplus, %d%% on clothes, %d%% on inn meals and %d%% on a better tool. The clothes are made in the mix people wear them out (tunics, hoods, shoes, cloaks), from the farms' fibre and the hunter's leather while they last, and from stock." % [
+		word.capitalize(), int(COMFORT_SHARES["shop"] * 100), int(COMFORT_SHARES["inn"] * 100), int(COMFORT_SHARES["smith"] * 100)])
 	out.append("- Not modelled: the labour board's wages, loans, alms, theft, the carter's own trading, and the lord's reserve rule; the player (the lodger) is left out.")
 	return "\n".join(out) + "\n"
 

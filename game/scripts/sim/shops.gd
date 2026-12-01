@@ -246,6 +246,7 @@ static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: 
 		_hand_over(world, stock_inv, p.inventory, item_id, n, h.owner_key(), buyer)
 	var day := world.clock.day_index()
 	h.note_sold(item_id, n, day, day - HouseholdPlanner.SALES_DAYS)
+	count_sale(world, item_id, n)
 	var head := Market.head(world, h.owner_key())
 	if head != null:
 		OpinionSystem.record_fair_trade(world, head, p)
@@ -337,8 +338,17 @@ static func serve_meal(world: WorldState, p: Pawn, inn: Household) -> String:
 			_hand_over(world, p.inventory, inn.stores, "coin", MEAL_PRICE_F, p.owner_key(), inn.owner_key())
 			world.consume_items(inn.stores, stack, portion, "eaten")
 			p.eat_meals(d.meals_in(portion))
+			count_sale(world, "inn_meal", 1)
 			return ""
 	return "the inn has no meals"
+
+
+## A dev count of what's sold at counters and served at the inn (world.stats["counter_sales"]:
+## item id or "inn_meal" -> how many), for the survey.
+static func count_sale(world: WorldState, item_id: String, n: int) -> void:
+	var sales: Dictionary = world.stats.get("counter_sales", {})
+	sales[item_id] = int(sales.get(item_id, 0)) + n
+	world.stats["counter_sales"] = sales
 
 
 ## Moves qty of an owner's item from one inventory to another, giving it to a new owner.

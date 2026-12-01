@@ -9,8 +9,9 @@ extends SceneTree
 ##   --every=N         print the alive count every N days (default 10)
 ##   --no-dry-loss     summer dry spells cost the wheat nothing (for comparing with and without)
 ##   --deaths          list every death (default: the first 6 of each seed)
-##   --theft           NPCs steal food when starving (off by default until the balance pass, D28)
+##   --no-theft        NPCs never steal food (they do when starving by default since 14e3, D50)
 ##   --no-pots         pottage needs no pot (it does by default since 14e, D50)
+##   --no-wants        households keep Phase 1's comforts, not §C3's wants (on by default since 14e2, D50)
 ##   --credit-opinion=N  the opinion a lender needs of a borrower (default 10, D31)
 ##   --no-labour       nobody hires (to compare with and without the labour board)
 ## Exit code 1 if any seed's ledger finds unexplained changes.
@@ -18,8 +19,9 @@ extends SceneTree
 const STAPLES := ["grain", "bread", "firewood"]
 const DEATHS_SHOWN := 6
 
-var _theft := false
+var _theft := true
 var _pots := true
+var _wants := true
 
 
 func _initialize() -> void:
@@ -28,8 +30,9 @@ func _initialize() -> void:
 	var days := str(args.get("days", "60")).to_int()
 	var every := maxi(1, str(args.get("every", "10")).to_int())
 	var all_deaths := args.has("deaths")
-	_theft = args.has("theft")
+	_theft = not args.has("no-theft")
 	_pots = not args.has("no-pots")
+	_wants = not args.has("no-wants")
 	Labour.enabled = not args.has("no-labour")
 	if args.has("credit-opinion"):
 		Credit.min_opinion = str(args["credit-opinion"]).to_int()
@@ -38,8 +41,10 @@ func _initialize() -> void:
 			(ContentDB.shared().plant(str(plant_id)) as PlantDef).dry_spell_yield_loss = 0.0
 
 	print("Survey: seeds %s, %d days each%s%s%s, credit at opinion %d+" % [", ".join(seeds.map(func(s): return str(s))), days,
-		", no dry-spell losses" if args.has("no-dry-loss") else "", ", NPCs steal food" if _theft else "",
+		", no dry-spell losses" if args.has("no-dry-loss") else "", ", no NPC theft" if not _theft else "",
 		", pottage needs no pot" if not _pots else "", Credit.min_opinion])
+	if not _wants:
+		print("  households keep the comforts, not wants")
 	var started := Time.get_ticks_usec()
 	var results: Array[Dictionary] = []
 	for seed_value in seeds:
@@ -73,9 +78,11 @@ func _initialize() -> void:
 ## One seed's run, gathered into a dictionary for printing.
 func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 	var world := WorldState.new(seed_value)
-	StartingPeople.populate(world, StartingVillage.build(world))
+	# The switches first: the households make their first plan as the world is made.
 	world.npc_theft = _theft
 	world.pots_needed = _pots
+	world.wants = _wants
+	StartingPeople.populate(world, StartingVillage.build(world))
 	var t0 := Time.get_ticks_usec()
 	var alive_by_day := PackedInt32Array()
 	var deaths: Array[Dictionary] = []
@@ -137,6 +144,7 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 		"overdue_f": _overdue_f(world), "hires": int(world.stats.get("hires", 0)), "wages_f": int(world.stats.get("wages_f", 0)),
 		"hires_by_task": world.stats.get("hires_by_task", {}),
 		"wages_owed_f": int(world.stats.get("wages_owed_f", 0)),
+		"sales": world.stats.get("counter_sales", {}),
 		"seconds": (Time.get_ticks_usec() - t0) / 1000000.0}
 
 
@@ -175,6 +183,7 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 	print("  linen: %.1f kg of flax fibre scutched, %d bolts woven, %d tunics and %d hoods sewn" % [int(made.get("flax_fibre", 0)) / 1000.0,
 		int(made.get("linen", 0)), int(made.get("tunic", 0)), int(made.get("hood", 0))])
 	print("  pots: %d fired, %d broken" % [int(made.get("pot", 0)), int(r["pots_broken"])])
+	print("  " + _sales_text(r["sales"]))
 	var coin_parts := PackedStringArray()
 	var coin: Array = r["coin"]
 	for i in mini(5, coin.size()):
@@ -182,6 +191,23 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 	print("  most coin: " + ", ".join(coin_parts))
 	for problem in r["ledger"]:
 		print("  LEDGER: %s" % problem)
+
+
+## What the counters sold and the inn served (Shops.count_sale): the tools, the clothes, the
+## repairs and the inn's meals, where the comforts or wants spend.
+const SALES_SHOWN := {"tools": ["axe", "sickle", "knife", "flail", "pot"], "clothes": ["tunic", "hood", "shoes", "cloak", "pack"]}
+
+
+static func _sales_text(sales: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for group: String in SALES_SHOWN:
+		var bits := PackedStringArray()
+		for item_id: String in SALES_SHOWN[group]:
+			if int(sales.get(item_id, 0)) > 0:
+				bits.append("%d %s" % [int(sales[item_id]), item_id])
+		parts.append("%s %s" % [group, ", ".join(bits) if not bits.is_empty() else "none"])
+	return "counters: %s; %d repairs, %d tools taken back unmended; %d inn meals" % ["; ".join(parts), int(sales.get("repair", 0)),
+		int(sales.get("repair_taken_back", 0)), int(sales.get("inn_meal", 0))]
 
 
 ## Coin owed on loans past their due day.

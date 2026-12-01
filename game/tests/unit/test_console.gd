@@ -244,12 +244,12 @@ func test_set_health_to_nothing_kills() -> void:
 
 func test_theft_switch() -> void:
 	var world := _village(1)
-	assert_false(world.npc_theft)
-	assert_true(str(_run(world, "theft")["text"]).contains("off"))
-	assert_true(_run(world, "theft on")["ok"])
-	assert_true(world.npc_theft)
+	assert_true(world.npc_theft, "on since the balance pass (D50)")
+	assert_true(str(_run(world, "theft")["text"]).contains("on"))
 	assert_true(_run(world, "theft off")["ok"])
 	assert_false(world.npc_theft)
+	assert_true(_run(world, "theft on")["ok"])
+	assert_true(world.npc_theft)
 	assert_false(_run(world, "theft maybe")["ok"])
 
 
@@ -262,3 +262,15 @@ func test_pots_switch() -> void:
 	assert_true(_run(world, "pots on")["ok"])
 	assert_true(world.pots_needed)
 	assert_false(_run(world, "pots maybe")["ok"])
+
+
+func test_wants_switch() -> void:
+	var world := _village(1)
+	assert_true(world.wants, "on since the balance pass (D50)")
+	assert_true(str(_run(world, "wants")["text"]).contains("on"))
+	assert_true(_run(world, "wants off")["ok"])
+	assert_false(world.wants)
+	assert_true(str(_run(world, "wants")["text"]).contains("comforts"))
+	assert_true(_run(world, "wants on")["ok"])
+	assert_true(world.wants)
+	assert_false(_run(world, "wants maybe")["ok"])

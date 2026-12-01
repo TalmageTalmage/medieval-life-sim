@@ -663,6 +663,7 @@ static func _apply_effect(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDe
 			target.max_durability = roundi(target.max_durability * (1.0 - REPAIR_MAX_LOSS))
 			target.durability = mini(target.durability + roundi(target.max_durability * REPAIR_RESTORES), target.max_durability)
 			world.services.repaired(target.id)
+			Shops.count_sale(world, "repair", 1)  # a dev count for the survey
 
 
 # --- Carrying, eating, sleeping, fuelling ---------------------------------------------------
