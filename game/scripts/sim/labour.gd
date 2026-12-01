@@ -11,7 +11,10 @@ extends RefCounted
 ##   - the woodward with its firewood below half its target and an axe to spare: one hand, worth
 ##     the firewood a day of felling and splitting makes;
 ##   - a household that planned a trip to the other board: one hand makes it, worth what buying
-##     there saves on its own bid.
+##     there saves on its own bid;
+##   - the woodward, with firewood the town pays more than twice the hamlet's price for (D62,
+##     Woodpiles.to_carry): one hand carries it to his town woodpile, worth what the town pays more
+##     for a day's loads.
 ## Workers: adults of households short of coin (less than their savings target) or with little
 ##   work of their own (nothing pressing on their agenda), all but one of the household's
 ##   adults; not the lord's household, the reeve, the carter or the inn. They ask at least a
@@ -71,7 +74,7 @@ static func requests(world: WorldState, h: Household) -> Array[Dictionary]:
 	if h.plan.is_empty() or not h.plan.has("coin"):
 		return out
 	var spare := _spare_f(world, h)
-	for wanted: Dictionary in [_farm_request(world, h), _woodward_request(world, h), _haul_request(world, h)]:
+	for wanted: Dictionary in [_farm_request(world, h), _woodward_request(world, h), _carry_request(world, h), _haul_request(world, h)]:
 		if wanted.is_empty():
 			continue
 		var hands := int(wanted["hands"])
@@ -150,6 +153,19 @@ static func _woodward_request(world: WorldState, h: Household) -> Dictionary:
 	if axes < 2:
 		return {}
 	return {"task": "fell", "hands": 1, "value_f": DAY_HOURS * 60.0 / FIREWOOD_MINUTES * world.price_of("firewood", h.settlement)}
+
+
+## The woodward's carrier (D62): firewood to take to his town woodpile, where it fetches more than
+## twice the hamlet's price. One hand, worth what the town pays more for a day's loads.
+static func _carry_request(world: WorldState, h: Household) -> Dictionary:
+	if h.role != "woodward":
+		return {}
+	var n := mini(Woodpiles.to_carry(world, h, h.plan), Woodpiles.CARRY_DAY_BUNDLES)
+	if n <= 0:
+		return {}
+	var town := Woodpiles.away(world, h)
+	var gain := world.market.known_price(h, town, Woodpiles.ITEM) - world.price_of(Woodpiles.ITEM, h.settlement)
+	return {"task": "carry", "hands": 1, "value_f": n * gain}
 
 
 ## A trip to the other board planned (HouseholdPlanner.plan_trip): a hand makes it, so none of

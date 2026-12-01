@@ -2,6 +2,7 @@ extends TestCase
 ## The cart route, market days and comforts (GDD §24, §24.1, §33).
 
 const KG := 1000
+const NeedsJobs := preload("res://scripts/ai/job_givers/needs_jobs.gd")
 
 var w: WorldState
 var h: Dictionary
@@ -164,6 +165,53 @@ func test_clothes_wear_out_and_are_replaced() -> void:
 	w.step()
 	assert_true(avice.worn_clothing().has(new_shoes), "wearing the new shoes")
 	assert_true(avice.inventory.find(shoes.id) == null, "the old ones thrown away")
+	assert_eq(w.ledger_problems.size(), 0)
+
+
+## D60: a hamlet household's market-day meal at the inn is eaten at Hale Market's inn (the hamlet
+## has none): the coin from home, the walk there, the meal, home again; not setting out after 13:00.
+func test_a_wants_trip_to_the_inn_in_town() -> void:
+	_village()
+	var fowlers: Household = h["hunter"]
+	var hunter: Pawn = people["hunter"][0]
+	var inn: Household = h["inn"]
+	for pawn_id in w.people_ids():
+		_hold(w.people[pawn_id])  # only the hunter acts, so the inn's coin moves by the meal alone
+	assert_true(Shops.is_market_day(w), "day 1 is a market day")
+	w.clock.tick = SimClock.hours_to_ticks(9.0)
+	w.create_items(fowlers.stores, "coin", 10, fowlers.owner_key(), "test")
+	fowlers.plan["comforts"] = {"inn_meals": 1}
+	hunter.hunger = 60.0
+	hunter.tile = fowlers.home_tile
+	var eat := NeedsJobs.Eat.new()
+	var offer := eat.offer(AIContext.new(w, hunter, w.clock.tick, {}, {}))
+	assert_false(offer.is_empty(), "a meal at the town's inn")
+	var meal_at := -1
+	for i in (offer["actions"] as Array).size():
+		if offer["actions"][i]["type"] == "meal":
+			meal_at = i
+	check(meal_at >= 0 and int(offer["actions"][meal_at]["inn"]) == inn.id, "at Hale Market's inn")
+	var inn_coin := Market.coin_held(w, inn.owner_key())
+	var home_coin := Market.coin_held(w, fowlers.owner_key())
+	hunter.actions = offer["actions"]
+	for i in 30000:
+		w.step()
+		if hunter.actions.is_empty():
+			break
+	assert_eq(hunter.last_failure, "")
+	assert_eq(Market.coin_held(w, inn.owner_key()), inn_coin + Shops.MEAL_PRICE_F, "the inn is paid")
+	assert_eq(Market.coin_held(w, fowlers.owner_key()), home_coin - Shops.MEAL_PRICE_F)
+	assert_eq(int(fowlers.plan["comforts"]["inn_meals"]), 0)
+	check(hunter.hunger > 60.0, "fed: %.0f" % hunter.hunger)
+	check(w.near(hunter.tile, fowlers.home_tile), "and home again")
+	w.clock.tick = SimClock.TICKS_PER_DAY * 2 + SimClock.hours_to_ticks(14.0)  # the next market day, 14:00
+	fowlers.plan["comforts"] = {"inn_meals": 1}
+	hunter.hunger = 60.0
+	offer = eat.offer(AIContext.new(w, hunter, w.clock.tick, {}, {}))
+	var to_inn := false
+	for a: Dictionary in offer.get("actions", []):
+		to_inn = to_inn or a["type"] == "meal"
+	assert_false(to_inn, "too late to set out for town")
 	assert_eq(w.ledger_problems.size(), 0)
 
 

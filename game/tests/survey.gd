@@ -19,7 +19,7 @@ extends SceneTree
 const STAPLES := ["grain", "bread", "firewood"]
 ## GDD §42's checks the survey makes, and their thresholds.
 const CHECK_NAMES := ["both settle", "grain within 1.3x", "coin within 30%", "deer above 4", "forest", "never at the cap",
-	"hamlet grain to town", "tools and salt to hamlet"]
+	"hamlet grain to town", "tools to hamlet"]
 const GRAIN_RATIO := 1.3
 const GRAIN_RATIO_DAYS_OUT := 3  # "about": up to 3 days of 60 outside
 const COIN_DRIFT := 0.3
@@ -364,7 +364,7 @@ static func _checks(world: WorldState, check: Dictionary, coin_start: Dictionary
 	for item_id: String in TOOLS:
 		tools += int(to_hamlet.get(item_id, 0))
 	marks["hamlet grain to town"] = int(to_town.get("grain", 0)) > 0
-	marks["tools and salt to hamlet"] = tools > 0 and int(to_hamlet.get("salt", 0)) > 0
+	marks["tools to hamlet"] = tools > 0  # salt is left out until Phase 4 (D61)
 	lines.append("§42 trade: the town bought %s at the hamlet; the hamlet bought %s in town" % [_between_text(world, to_town),
 		_between_text(world, to_hamlet)])
 	return {"lines": lines, "pass": marks}

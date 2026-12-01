@@ -21,6 +21,18 @@ const MAX_TAB_F := 20
 const SHIP_DAYS := 2.0
 const CARTLOAD := 60
 const HOME_LOTS := 1
+## The woodward's carriers (D62): when the town's price, as he last heard it, is more than
+## CARRY_ABOVE times the hamlet's (and hamlet firewood no dearer than its base price: the
+## hamlet's buyers first), a hand hired on the labour board carries firewood from his stock at home
+## to his town woodpile, back and forth through the day: enough for CARRY_DAYS of the town's bids
+## beyond what the cart takes (what's on either woodpile or the cart, and the load being stacked
+## for it), out of what he has beyond his own use, that load and a day of the hamlet's bids (at
+## least a lot). The cart keeps its freight; the carriers carry what it can't.
+const CARRY_ABOVE := 2.0
+const CARRY_DAYS := 2.0
+## A carrier's day as the woodward reckons it for the wage he'd pay: about this many bundles (a load
+## of 8 or so, there and back several times).
+const CARRY_DAY_BUNDLES := 40
 
 
 ## A household's woodpile in a settlement, or null.
@@ -84,6 +96,28 @@ static func to_ship(world: WorldState, h: Household, plan: Dictionary) -> int:
 		- HouseholdPlanner.own_use(plan, ITEM) - HOME_LOTS * lot
 	var total := mini(mini(ceili(demand * SHIP_DAYS), CARTLOAD), going + maxi(spare, 0)) / lot * lot
 	return maxi(total - going, 0)
+
+
+## Firewood for a carrier to take to the town's woodpile now (see CARRY_ABOVE). 0 when it isn't
+## wanted there or doesn't pay.
+static func to_carry(world: WorldState, h: Household, plan: Dictionary) -> int:
+	var town := away(world, h)
+	if town == "" or not plan.has("fuel"):
+		return 0
+	var here := world.price_of(ITEM, h.settlement)
+	if here > world.content.item(ITEM).base_price_per_unit() + 0.000001:
+		return 0  # short at home: the hamlet's buyers first
+	var there := world.market.known_price(h, town, ITEM)
+	if there <= here * CARRY_ABOVE:
+		return 0
+	var seen: Dictionary = h.known_boards.get(town, {})
+	var demand := maxf(world.market.demand_per_day(town, ITEM, 2, int(seen.get("day", 0))), 0.0)
+	var for_cart := int(plan.get("ship", 0))
+	var wanted := ceili(demand * CARRY_DAYS) - under_way(world, h) - for_cart
+	var lot := maxi(world.content.item(ITEM).bulk_lot, 1)
+	var hamlet_day := ceili(maxf(world.market.demand_per_day(h.settlement, ITEM, 2), 0.0))
+	var at_home := h.stores.count(ITEM, h.owner_key())
+	return maxi(mini(wanted, at_home - HouseholdPlanner.own_use(plan, ITEM) - for_cart - maxi(HOME_LOTS * lot, hamlet_day)), 0)
 
 
 static func _on_cart(world: WorldState, h: Household) -> int:

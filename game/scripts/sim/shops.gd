@@ -302,6 +302,18 @@ static func open_inn_near(world: WorldState, from: Vector2i, max_tiles: int) -> 
 	return null
 
 
+## An open inn with a meal to spare in a settlement other than this one (D60's wants trip), or null.
+static func open_inn_elsewhere(world: WorldState, settlement: String) -> Household:
+	var ids := world.households.keys()
+	ids.sort()
+	for household_id in ids:
+		var h: Household = world.households[household_id]
+		if h.role == "inn" and h.settlement != settlement and is_open(world, h) \
+				and meals_for_sale(world, h) >= 1.0 + _diners_on_the_way(world, h):
+			return h
+	return null
+
+
 ## People already heading to the inn for a meal (so no more set off than it can feed).
 static func _diners_on_the_way(world: WorldState, inn: Household) -> int:
 	var n := 0

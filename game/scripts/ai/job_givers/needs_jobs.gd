@@ -37,9 +37,12 @@ class Eat extends JobGiver:
 			score = 80.0
 		elif ration == "normal" and ctx.is_mealtime() and hunger < AIContext.TOP_UP_BELOW:
 			score = 75.0
-		# A comfort on market day (GDD §33): a meal at the inn, while the plan's budget allows.
+		# A comfort on market day (GDD §33): a meal at the inn, while the plan's budget allows; at
+		# the other settlement's inn when its own has none (D60's wants trip).
 		if int(ctx.plan().get("comforts", {}).get("inn_meals", 0)) > 0 and hunger < AIContext.TOP_UP_BELOW:
 			var treat := _eat_out(ctx, maxf(score, 76.0))
+			if treat.is_empty():
+				treat = _wants_trip(ctx, maxf(score, 76.0))
 			if not treat.is_empty():
 				return treat
 		if score <= 0.0:
@@ -55,6 +58,26 @@ class Eat extends JobGiver:
 	## Nothing ready to eat at home or in hand: a meal at an open inn nearby, with coin
 	## carried or fetched from home in the same settlement.
 	const EAT_OUT_RANGE := 60
+	## The wants trip (D60): set out by this hour, so as to be home by dark.
+	const LAST_FAR_START := 13.0
+
+	## A wants trip (D60): the market day's meal at the inn its comfort budget allows, at an open
+	## inn in the other settlement when its own has none: the coin from home, the walk there, the
+	## meal, and home again. Not while the household is rationing its food.
+	func _wants_trip(ctx: AIContext, score: float) -> Dictionary:
+		if not ctx.has_home() or not ctx.is_daytime() or ctx.hour >= LAST_FAR_START or ctx.ration() != "normal":
+			return {}  # a household short of food doesn't walk to town for a treat
+		var inn := Shops.open_inn_elsewhere(ctx.world, ctx.household.settlement)
+		if inn == null:
+			return {}
+		var key := ctx.pawn.owner_key()
+		var actions: Array = []
+		if ctx.pawn.inventory.count("coin", key) < Shops.MEAL_PRICE_F:
+			if ctx.home_count("coin") < Shops.MEAL_PRICE_F:
+				return {}
+			actions.append_array([JobScripts.go(ctx.household.home_tile), JobScripts.take(home_ref(ctx), "coin", Shops.MEAL_PRICE_F, key)])
+		actions.append_array([JobScripts.go(inn.home_tile), {"type": "meal", "inn": inn.id}, JobScripts.go(ctx.household.home_tile)])
+		return job(score, "eat:%d" % ctx.pawn.id, actions)
 
 	func _eat_out(ctx: AIContext, score: float) -> Dictionary:
 		var inn := Shops.open_inn_near(ctx.world, ctx.pawn.tile, EAT_OUT_RANGE)

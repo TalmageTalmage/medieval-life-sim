@@ -81,7 +81,8 @@ func test_a_day_in_the_village() -> void:
 				eaten += int(summary["flows"][key])
 	check(eaten > 0, "people ate")
 	assert_eq(w.ledger_problems.size(), 0, str(w.ledger_problems))
-	check(w.ai.failure_counts.size() <= 3, "few failed jobs: %s" % w.ai.failure_counts)
+	# A one-person shop is shut while its keeper is out: the hunter at the inn in town on market day (D60).
+	check(w.ai.failure_counts.size() <= 4, "few failed jobs: %s" % w.ai.failure_counts)
 
 
 func test_everyone_is_in_bed_at_night() -> void:

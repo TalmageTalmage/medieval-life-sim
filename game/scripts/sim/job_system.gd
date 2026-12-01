@@ -720,6 +720,8 @@ func _drop(world: WorldState, p: Pawn, a: Dictionary) -> int:
 		qty = p.inventory.count(item_id, str(a.get("owner", "")))
 	var moved := world.move_items(p.inventory, to, item_id, qty, str(a.get("owner", "")))
 	p.forget_missing_equipment()
+	if moved > 0 and a.has("hire"):  # a carrier's load set down is the day's work (D62)
+		Labour.note_work(world, int(a["hire"]))
 	if moved > 0 and a.get("share", false):
 		Obligations.lords_share(world, p, place, moved, str(a.get("for", "")))
 	return DONE if moved > 0 else _fail(p, "carrying no " + item_id)
