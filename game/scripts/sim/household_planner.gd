@@ -194,6 +194,7 @@ static func plan_comforts(world: WorldState, h: Household) -> void:
 			for o: Dictionary in world.market.orders(h.settlement):
 				if o["owner"] == key and o["side"] == "bid":
 					spare -= int(o["qty"]) * float(o["price"])
+			spare -= winter_fuel_f(world, h, plan)  # needs before wants (D63)
 		budget = maxf(spare, 0.0) * COMFORT_SHARE * _head_multiplier(world, h, "comfort_spend_mult")
 	var shopping: Array = plan.get("shopping", [])
 	# A better tool: is one wanted? If so its share is saved toward it.
@@ -256,6 +257,20 @@ static func plan_comforts(world: WorldState, h: Household) -> void:
 			break
 	plan["shopping"] = shopping
 	plan["comforts"] = {"budget": budget, "inn_meals": meals, "clothes": clothes_spent, "tool_fund": h.tool_fund, "table": table}
+
+
+## Coin for the firewood still to buy toward winter, kept from the wants (D63: needs before
+## wants, as D55 for tools): in summer and autumn, all of winter's burn and 4 days' more, less
+## what the household has, at its board's price. Not the woodward's, who makes his own.
+static func winter_fuel_f(world: WorldState, h: Household, plan: Dictionary) -> float:
+	var season := world.clock.season()
+	var fuel: Dictionary = plan.get("fuel", {})
+	if h.role == "woodward" or float(fuel.get("daily", 0.0)) <= 0.0 \
+			or (season != SimClock.Season.SUMMER and season != SimClock.Season.AUTUMN):
+		return 0.0
+	var daily := float(fuel["daily"])
+	var still := daily * FUEL_BUY_DAYS + daily * 2.0 * SimClock.DAYS_PER_SEASON - float(fuel["have"])
+	return maxf(still, 0.0) * world.price_of("firewood", h.settlement)
 
 
 static func _has_spare(h: Household, item_id: String) -> bool:

@@ -58,14 +58,15 @@ class Eat extends JobGiver:
 	## Nothing ready to eat at home or in hand: a meal at an open inn nearby, with coin
 	## carried or fetched from home in the same settlement.
 	const EAT_OUT_RANGE := 60
-	## The wants trip (D60): set out by this hour, so as to be home by dark.
-	const LAST_FAR_START := 13.0
+	## The wants trip (D60, D63): set out after the work day and by this hour, so as to reach the
+	## inn before it closes (21:00) and be home by about 21:00.
+	const LAST_EVENING_START := 18.5
 
 	## A wants trip (D60): the market day's meal at the inn its comfort budget allows, at an open
 	## inn in the other settlement when its own has none: the coin from home, the walk there, the
-	## meal, and home again. Not while the household is rationing its food.
+	## meal, and home again. After the day's work (D63), and not while the household rations its food.
 	func _wants_trip(ctx: AIContext, score: float) -> Dictionary:
-		if not ctx.has_home() or not ctx.is_daytime() or ctx.hour >= LAST_FAR_START or ctx.ration() != "normal":
+		if not ctx.has_home() or ctx.hour < ctx.work_end() or ctx.hour >= LAST_EVENING_START or ctx.ration() != "normal":
 			return {}  # a household short of food doesn't walk to town for a treat
 		var inn := Shops.open_inn_elsewhere(ctx.world, ctx.household.settlement)
 		if inn == null:

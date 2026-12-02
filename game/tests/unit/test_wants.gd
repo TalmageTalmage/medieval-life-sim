@@ -327,6 +327,38 @@ func test_a_needed_tool_is_paid_for_before_the_wants() -> void:
 		"the wants spend that much less")
 
 
+## D63: in summer and autumn the coin for winter's firewood still to buy is kept from the wants
+## (needs before wants, as D55 for tools); not in spring, nor for the woodward, who makes his own.
+func test_winter_fuel_is_paid_for_before_the_wants() -> void:
+	_village()
+	var smith: Household = h["smith"]
+	var key := smith.owner_key()
+	_set_coin(smith, 2000)
+	w.market.cancel(smith.settlement, key)
+	smith.plan = HouseholdPlanner.plan_household(w, smith)
+	assert_near(HouseholdPlanner.winter_fuel_f(w, smith, smith.plan), 0.0, 0.0001, "spring: nothing kept for winter yet")
+	w.clock.tick = SimClock.DAYS_PER_SEASON * SimClock.TICKS_PER_DAY + 5 * SimClock.TICKS_PER_HOUR  # summer's first day
+	assert_true(Shops.is_market_day(w), "a market day")
+	smith.plan = HouseholdPlanner.plan_household(w, smith)
+	smith.plan["orders"]["buy"] = []
+	var fuel: Dictionary = smith.plan["fuel"]
+	var daily := float(fuel["daily"])
+	var want := (daily * HouseholdPlanner.FUEL_BUY_DAYS + daily * 2.0 * SimClock.DAYS_PER_SEASON - float(fuel["have"])) \
+		* w.price_of("firewood", smith.settlement)
+	check(want > 0.0, "short of winter's fuel: %.2ff" % want)
+	assert_near(HouseholdPlanner.winter_fuel_f(w, smith, smith.plan), want, 0.0001, "all of winter's still to buy")
+	HouseholdPlanner.plan_comforts(w, smith)
+	var with_need := float(smith.plan["comforts"]["budget"])
+	smith.plan["fuel"]["have"] = 1000.0  # winter's fuel in
+	assert_near(HouseholdPlanner.winter_fuel_f(w, smith, smith.plan), 0.0, 0.0001)
+	HouseholdPlanner.plan_comforts(w, smith)
+	assert_near(float(smith.plan["comforts"]["budget"]) - with_need,
+		want * HouseholdPlanner.COMFORT_SHARE * HouseholdPlanner._head_multiplier(w, smith, "comfort_spend_mult"), 0.01,
+		"the wants spend that much less")
+	var ww: Household = h["woodward"]
+	assert_near(HouseholdPlanner.winter_fuel_f(w, ww, HouseholdPlanner.plan_household(w, ww)), 0.0, 0.0001, "not the woodward")
+
+
 ## Finding 4: a mend that would leave the tool's maximum below half a new one's isn't a want: it
 ## waits for the need at 20%, and nothing is bought.
 func test_a_last_mend_waits_for_the_need() -> void:

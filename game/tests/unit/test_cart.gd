@@ -168,8 +168,9 @@ func test_clothes_wear_out_and_are_replaced() -> void:
 	assert_eq(w.ledger_problems.size(), 0)
 
 
-## D60: a hamlet household's market-day meal at the inn is eaten at Hale Market's inn (the hamlet
-## has none): the coin from home, the walk there, the meal, home again; not setting out after 13:00.
+## D60, D63: a hamlet household's market-day meal at the inn is eaten at Hale Market's inn (the
+## hamlet has none), after the day's work: the coin from home, the walk there, the meal, home
+## again; not during the work day, nor setting out after 18:30.
 func test_a_wants_trip_to_the_inn_in_town() -> void:
 	_village()
 	var fowlers: Household = h["hunter"]
@@ -185,7 +186,14 @@ func test_a_wants_trip_to_the_inn_in_town() -> void:
 	hunter.tile = fowlers.home_tile
 	var eat := NeedsJobs.Eat.new()
 	var offer := eat.offer(AIContext.new(w, hunter, w.clock.tick, {}, {}))
-	assert_false(offer.is_empty(), "a meal at the town's inn")
+	var to_inn := false
+	for a: Dictionary in offer.get("actions", []):
+		to_inn = to_inn or a["type"] == "meal"
+	assert_false(to_inn, "not in the work day")
+	var after_work := AIContext.new(w, hunter, w.clock.tick, {}, {}).work_end()
+	w.clock.tick = SimClock.hours_to_ticks(after_work + 0.1)
+	offer = eat.offer(AIContext.new(w, hunter, w.clock.tick, {}, {}))
+	assert_false(offer.is_empty(), "after work: a meal at the town's inn")
 	var meal_at := -1
 	for i in (offer["actions"] as Array).size():
 		if offer["actions"][i]["type"] == "meal":
@@ -204,11 +212,12 @@ func test_a_wants_trip_to_the_inn_in_town() -> void:
 	assert_eq(int(fowlers.plan["comforts"]["inn_meals"]), 0)
 	check(hunter.hunger > 60.0, "fed: %.0f" % hunter.hunger)
 	check(w.near(hunter.tile, fowlers.home_tile), "and home again")
-	w.clock.tick = SimClock.TICKS_PER_DAY * 2 + SimClock.hours_to_ticks(14.0)  # the next market day, 14:00
+	w.clock.tick = SimClock.TICKS_PER_DAY * 2 + SimClock.hours_to_ticks(19.0)  # the next market day, 19:00
 	fowlers.plan["comforts"] = {"inn_meals": 1}
 	hunter.hunger = 60.0
+	hunter.tile = fowlers.home_tile
 	offer = eat.offer(AIContext.new(w, hunter, w.clock.tick, {}, {}))
-	var to_inn := false
+	to_inn = false
 	for a: Dictionary in offer.get("actions", []):
 		to_inn = to_inn or a["type"] == "meal"
 	assert_false(to_inn, "too late to set out for town")
