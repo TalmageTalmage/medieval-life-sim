@@ -12,7 +12,7 @@ extends SceneTree
 ##   --no-theft        NPCs never steal food (they do when starving by default since 14e3, D50)
 ##   --no-pots         pottage needs no pot (it does by default since 14e, D50)
 ##   --no-wants        households keep Phase 1's comforts, not §C3's wants (on by default since 14e2, D50)
-##   --credit-opinion=N  the opinion a lender needs of a borrower (default 10, D31)
+##   --credit-opinion=N  the opinion a lender needs of a borrower (default 20 since step 13a, D64)
 ##   --no-labour       nobody hires (to compare with and without the labour board)
 ## Exit code 1 if any seed's ledger finds unexplained changes.
 
@@ -232,6 +232,7 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 		"wages_owed_f": int(world.stats.get("wages_owed_f", 0)),
 		"hire_rows": hires, "fuel_short": fuel_short, "cold": cold,
 		"check": _checks(world, check, coin_start, trees_start, days),
+		"evenings": int(world.stats.get("evenings", 0)), "friends": _friends(world),
 		"sales": world.stats.get("counter_sales", {}),
 		"seconds": (Time.get_ticks_usec() - t0) / 1000000.0}
 
@@ -267,6 +268,8 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 	print("  spoiled: " + ("nothing" if str(r["spoiled"]) == "" else str(r["spoiled"])))
 	print("  alms given %d times; food thefts %d (%d seen, %d reported)" % [r["alms"], r["thefts"], r["thefts_seen"], r["reported"]])
 	print("  credit: %d loans, %df lent, %df repaid, %df overdue at the end" % [r["loans"], r["lent_f"], r["repaid_f"], r["overdue_f"]])
+	print("  evenings: %d spent together; household heads at +%d or more of a neighbouring head at the end: %d of %d" % [
+		r["evenings"], Credit.min_opinion, int(r["friends"][0]), int(r["friends"][1])])
 	print("  labour: %d hires %s, %df paid in wages, %df owed unpaid" % [r["hires"], str(r["hires_by_task"]), r["wages_f"], r["wages_owed_f"]])
 	for line in _hires_text(r["hire_rows"] as Array):
 		print("    " + line)
@@ -385,6 +388,29 @@ static func _living(world: WorldState, h: Household) -> bool:
 		if (world.people[pawn_id] as Pawn).alive:
 			return true
 	return false
+
+
+## [heads at Credit.min_opinion or more of another head in their settlement, pairs] among the
+## living households' heads (each way counted).
+static func _friends(world: WorldState) -> Array:
+	var heads: Array[Pawn] = []
+	var ids := world.households.keys()
+	ids.sort()
+	for household_id in ids:
+		var h: Household = world.households[household_id]
+		var head := Market.head(world, h.owner_key())
+		if head != null and head.alive:
+			heads.append(head)
+	var good := 0
+	var pairs := 0
+	for a in heads:
+		for b in heads:
+			if a == b or (world.households[a.household_id] as Household).settlement != (world.households[b.household_id] as Household).settlement:
+				continue
+			pairs += 1
+			if OpinionSystem.opinion(world, a, b) >= Credit.min_opinion:
+				good += 1
+	return [good, pairs]
 
 
 ## A household's name for the survey's tables: "Bond (farmer)", or its role.

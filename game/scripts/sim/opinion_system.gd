@@ -24,6 +24,11 @@ const OVERDUE_DEBT_PER_DAY := -10
 const REFUSE_TRADE_AT := -40
 const PRICE_SHIFT := 0.05
 const DRIFT_PER_DAY := 1
+## An evening together (D64, step 13a): each one's opinion of each other one there rises by
+## EVENING (+1 a day net of the drift), while it's less than EVENING_CAP above where it started.
+const EVENING := 2
+const EVENING_CAP := 15
+const EVENING_RADIUS := 4.0
 
 
 func get_id() -> StringName:
@@ -88,6 +93,27 @@ static func record_fair_trade(world: WorldState, a: Pawn, b: Pawn) -> void:
 			continue
 		change(world, holder, other, FAIR_TRADE)
 		holder.trade_gains[other.id] = gained + FAIR_TRADE
+
+
+## The end of an evening at the gathering place by `spot` (JobSystem._gather): `p`'s opinion of
+## each other person there (still gathering, or just setting off home from the same evening)
+## rises by EVENING, up to EVENING_CAP above where it started. Returns how many were there.
+static func evening_together(world: WorldState, p: Pawn, until: int, spot: Vector2i) -> int:
+	var n := 0
+	for other_id in world.people_ids():
+		var o: Pawn = world.people[other_id]
+		if o == p or not o.alive or o.actions.is_empty():
+			continue
+		var oa: Dictionary = o.actions[0]
+		var there := (str(oa["type"]) == "gather" and int(oa["until"]) == until) or int(oa.get("after_gather", -1)) == until
+		if not there or Vector2(o.tile).distance_to(Vector2(spot)) > EVENING_RADIUS:
+			continue
+		n += 1
+		var room := EVENING_CAP - (opinion(world, p, o) - base_opinion(world, p, o))
+		if room > 0:
+			change(world, p, o, mini(EVENING, room))
+	world.stats["evenings"] = int(world.stats.get("evenings", 0)) + 1  # a dev count for the survey
+	return n
 
 
 static func will_trade(world: WorldState, a: Pawn, b: Pawn) -> bool:

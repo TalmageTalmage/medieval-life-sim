@@ -13,7 +13,7 @@ extends SceneTree
 ##   --no-theft   NPCs never steal food (they do when starving by default since 14e3, D50)
 ##   --no-pots    pottage needs no pot (it does by default since 14e, D50)
 ##   --no-wants   households keep Phase 1's comforts, not §C3's wants (on by default since 14e2, D50)
-##   --credit-opinion=N  the opinion a lender needs of a borrower (default 10, D31)
+##   --credit-opinion=N  the opinion a lender needs of a borrower (default 20 since step 13a, D64)
 ##   --no-labour  nobody hires (to compare with and without the labour board)
 ##   --reload     save the world to a file and load it back halfway through every day, then go on
 ##                with the loaded world (with --twin, the twin runs on unsaved: a saving check)

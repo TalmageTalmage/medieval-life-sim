@@ -275,7 +275,21 @@ func _step(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 				_hold(p, a, tick, int(a["ticks"]))
 				return CONTINUE
 			return DONE if tick >= int(a["end_tick"]) else CONTINUE
+		"gather":
+			return _gather(world, p, a, tick)
 	return _fail(p, "unknown action " + str(a["type"]))
+
+
+## An evening together (D64, HouseholdJobs.Evening): held at the gathering place until the
+## evening ends ("until"); then this person's opinion of each other one there rises.
+func _gather(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
+	if not a.has("end_tick"):
+		_hold(p, a, tick, maxi(int(a["until"]) - tick, 0))
+		return CONTINUE
+	if tick < int(a["end_tick"]):
+		return CONTINUE
+	OpinionSystem.evening_together(world, p, int(a["until"]), a["spot"])
+	return DONE
 
 
 ## Starts a timed action: it ends `ticks` from now, and the pawn isn't visited before then.

@@ -202,6 +202,34 @@ class Torches extends JobGiver:
 		return {}
 
 
+## Evenings (D64, step 13a): after supper and the day's work, an adult with nothing else to do
+## goes to the settlement's gathering place (the hamlet's cross, Hale Market's square) and spends
+## the rest of the evening there with whoever comes, until ENDS, then walks home to bed. An
+## evening together raises each one's opinion of the others (OpinionSystem.evening_together).
+## Not while the household rations its food to one meal a day.
+class Evening extends JobGiver:
+	const FROM := 18.5  # after supper (eaten from 17:30)
+	const LAST_START := 19.5
+	const ENDS := 20.25
+
+	func kind() -> String:
+		return "evening"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_adult() or not ctx.has_home() or ctx.ration() == "minimal":
+			return {}
+		if ctx.hour < maxf(FROM, ctx.work_end()) or ctx.hour >= LAST_START:
+			return {}
+		var settlement := ctx.household.settlement
+		if not ctx.world.market.has_board(settlement):
+			return {}
+		var spot := ctx.world.market.board_tile(ctx.world, settlement)
+		var until := ctx.world.clock.day_index() * SimClock.TICKS_PER_DAY + SimClock.hours_to_ticks(ENDS)
+		var home := JobScripts.go(ctx.household.home_tile)
+		home["after_gather"] = until  # still counted there as the others' evening ends (evening_together)
+		return job(3.0, "evening:%d" % ctx.pawn.id, [JobScripts.go(spot), {"type": "gather", "until": until, "spot": spot}, home])
+
+
 class Rest extends JobGiver:
 	func kind() -> String:
 		return "rest"

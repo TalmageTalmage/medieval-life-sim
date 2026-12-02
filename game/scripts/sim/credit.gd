@@ -22,7 +22,7 @@ extends RefCounted
 
 const LIMIT_F := 32  # 8d
 const DUE_DAYS := 4
-const MIN_OPINION := 10
+const MIN_OPINION := 20  # §C3's, since evenings raise opinions (D64; D31 had +10 until then)
 ## The opinion a lender needs of the borrower: MIN_OPINION, unless a survey compares another
 ## (the survey's and the sim's --credit-opinion).
 static var min_opinion := MIN_OPINION

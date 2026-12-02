@@ -32,7 +32,8 @@ var givers: Array[JobGiver] = [
 	HouseholdJobs.Dress.new(),
 	TradeJobs.Farmer.new(), TradeJobs.Woodward.new(), TradeJobs.Baker.new(), TradeJobs.Smith.new(),
 	TradeJobs.Innkeeper.new(), TradeJobs.Hunter.new(), TradeJobs.Leatherworker.new(), TradeJobs.Weaver.new(), TradeJobs.Potter.new(),
-	HouseholdJobs.Deadwood.new(), HouseholdJobs.Torches.new(), HouseholdJobs.PutAway.new(), HouseholdJobs.Rest.new(),
+	HouseholdJobs.Deadwood.new(), HouseholdJobs.Torches.new(), HouseholdJobs.PutAway.new(), HouseholdJobs.Evening.new(),
+	HouseholdJobs.Rest.new(),
 ]
 
 ## Someone hired for the day (Labour) doesn't work their own trade until it's over.
