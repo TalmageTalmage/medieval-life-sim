@@ -174,7 +174,8 @@ func choose(world: WorldState, p: Pawn, tick: int, claims: Dictionary, sites: Di
 ## Torches after dark (GDD §4): someone setting out from home when the sky is dark (light
 ## below 0.3) lights a torch first, at the household's lit hearth, if the household has
 ## one. It's kept burning for the next trip out (a torch burns 2 hours once lit) and put out
-## at home before bed, or once it's light.
+## at home before bed, or once it's light. Not for the evening's walk to the gathering place
+## (D65): a short walk within the settlement, and the torches for it burned the winter's fuel.
 static func with_torch(world: WorldState, p: Pawn, actions: Array, tick: int) -> Array:
 	var h: Household = world.households.get(p.household_id)
 	if h == null or h.home_tile.x < 0 or not h.is_at_home(p.tile):
@@ -194,6 +195,9 @@ static func with_torch(world: WorldState, p: Pawn, actions: Array, tick: int) ->
 		return [{"type": "douse_torch"}] + actions
 	if not leaves or not dark:
 		return actions
+	for a in actions:
+		if a["type"] == "gather":
+			return actions  # the evening's walk to the gathering place goes unlit (D65)
 	var key := h.owner_key()
 	var carried := p.inventory.count("torch", key) > 0
 	if not carried and h.stores.count("torch", key) <= 0:

@@ -271,6 +271,26 @@ func test_people_light_a_torch_to_go_out_after_dark() -> void:
 	assert_eq(errand.size(), 1, "kept burning in the house for the next trip out")
 
 
+## D65: the evening's walk to the gathering place goes unlit (the torches for it burned the
+## winter's fuel); any other walk out in the dark still gets one.
+func test_no_torch_for_the_evenings_walk() -> void:
+	var s := _scene()
+	var w: WorldState = s["w"]
+	var hearth: Station = s["hearth"]
+	var home: Building = s["home"]
+	var h: Household = w.households[1]
+	h.home_tile = Vector2i(101, 101)
+	h.home_rect = home.rect
+	hearth.fuel_hours = 8.0
+	var p := _pawn(w, 4, Vector2i(101, 101))
+	w.create_items(h.stores, "torch", 2, h.owner_key(), "test")
+	var tick := w.clock.tick
+	var evening := [JobScripts.go(Vector2i(90, 90)), {"type": "gather", "until": tick + HOUR, "spot": Vector2i(90, 90)},
+		JobScripts.go(h.home_tile)]
+	assert_eq(AISystem.with_torch(w, p, evening, tick), evening, "no torch for the evening")
+	assert_eq(AISystem.with_torch(w, p, [JobScripts.go(Vector2i(90, 90))], tick).size(), 3, "a torch for an errand in the dark")
+
+
 func test_households_keep_a_few_torches() -> void:
 	var s := _scene()
 	var w: WorldState = s["w"]
