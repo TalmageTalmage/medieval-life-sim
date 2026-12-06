@@ -115,15 +115,19 @@ class BarnGrain extends JobGiver:
 		if barn == null:
 			return {}
 		# The seed corn is eaten only when someone is starving and there's nothing else (GDD §33).
-		var reserve := ctx.seed_reserve()
+		var seed := ctx.seed_reserve()
+		var reserve := seed
 		if ctx.pawn.hunger <= 20.0 and ctx.ready_food_at_home() == "" and ctx.home_count("grain") < 1000:
 			reserve = 0
-		var available := barn.pile.count("grain", ctx.household.owner_key()) - reserve
-		var qty := mini(available, mini(5000, floori(ctx.room_kg() * 1000.0)))
+		var in_barn := barn.pile.count("grain", ctx.household.owner_key())
+		var qty := mini(in_barn - reserve, mini(5000, floori(ctx.room_kg() * 1000.0)))
 		if qty < 1000:
 			return {}
-		return job(66.0, "barn:%d" % ctx.household.id, [JobScripts.go(barn.tile),
-			JobScripts.take("station:%d" % barn.id, "grain", qty), JobScripts.go(ctx.household.home_tile),
+		var take := JobScripts.take("station:%d" % barn.id, "grain", qty)
+		var into_seed := qty - maxi(in_barn - seed, 0)
+		if into_seed > 0:
+			take["seed_corn"] = into_seed  # a dev count of seed corn eaten (JobSystem._take)
+		return job(66.0, "barn:%d" % ctx.household.id, [JobScripts.go(barn.tile), take, JobScripts.go(ctx.household.home_tile),
 			JobScripts.drop("home:%d" % ctx.household.id, "grain")])
 
 

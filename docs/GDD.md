@@ -1173,6 +1173,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - Households that can't pay ration, eat their seed and steal.
   - The town's price rises too.
   - There is no scripting involved.
+  - **How it's run** (step 15a, `tools\barn.cmd`): each seed runs twice in step, alike but that at noon on the 2nd day of the first autumn (the harvest in) the hamlet's barn burns down in one of them, everything in it with it; the days after (to the next harvest) are compared with the world without the fire: the highest hamlet and town grain and bread prices, the hamlet's food bought in town and the coin of the households that bought it, household-days rationing food, seed corn eaten, thefts and alms, and the hamlet farm's field sown the next spring.
 - **Seasons**: wheat sown in spring is harvested by early autumn, and unharvested fields die in winter.
 - **Light**: a theft in darkness beyond any light goes unwitnessed. The same theft beside a hearth is reported. A torch doubles the distance you can be seen from.
 - **Rights**: felling a tree without a licence counts as theft if witnessed. Gathering deadwood as a resident is allowed.

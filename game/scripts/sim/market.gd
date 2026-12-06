@@ -399,6 +399,11 @@ static func note_between(world: WorldState, from_settlement: String, buyer: Stri
 	items[item_id] = int(items.get(item_id, 0)) + qty
 	between[key] = items
 	world.stats["between"] = between
+	var by_household: Dictionary = world.stats.get("bought_away", {})  # and by household (the burned-barn test)
+	var mine: Dictionary = by_household.get(str(h.id), {})
+	mine[item_id] = int(mine.get(item_id, 0)) + qty
+	by_household[str(h.id)] = mine
+	world.stats["bought_away"] = by_household
 
 
 ## Where a seller is paid: their household's home (or, for goods sold on another settlement's

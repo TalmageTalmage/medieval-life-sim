@@ -725,6 +725,8 @@ func _take(world: WorldState, p: Pawn, a: Dictionary) -> int:
 	_tidy_ground(world, place)
 	if moved == 0:
 		return _fail(p, "nothing to take" if limit > 0 else "too heavy to carry")
+	if a.has("seed_corn"):  # a starving household's seed corn, fetched to eat (a dev count, not state)
+		world.stats["seed_eaten_g"] = int(world.stats.get("seed_eaten_g", 0)) + mini(moved, int(a["seed_corn"]))
 	return DONE
 
 
