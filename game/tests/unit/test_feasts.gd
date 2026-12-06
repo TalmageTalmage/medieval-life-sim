@@ -33,10 +33,10 @@ func test_the_feast_days() -> void:
 	_village()
 	_at(6, 9.0)
 	assert_true(Feasts.is_feast_day(w))
-	for kind in ["farmer", "woodward", "baker", "smith", "hunter", "hired", "stall"]:
+	for kind in ["farmer", "baker", "smith", "hunter", "hired", "stall"]:
 		assert_true(Feasts.rests(w, kind), "no %s work on a feast day" % kind)
-	for kind in ["cook", "water", "eat", "carter", "shop", "collect"]:
-		assert_false(Feasts.rests(w, kind), "%s goes on" % kind)
+	for kind in ["cook", "water", "eat", "carter", "shop", "collect", "woodward"]:
+		assert_false(Feasts.rests(w, kind), "%s goes on (the woodward's fuel is a need, D66)" % kind)
 	_at(7, 9.0)
 	assert_false(Feasts.rests(w, "farmer"), "back to work the day after")
 

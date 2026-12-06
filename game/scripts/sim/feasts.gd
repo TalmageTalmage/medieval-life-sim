@@ -3,7 +3,8 @@ extends RefCounted
 ## Feast days (D64, step 13b; GDD §33): twice a year, at Midsummer (the 3rd day of summer) and
 ## Harvest home (the 3rd day of autumn, when the harvest is in), nobody works at their trade
 ## (chores, meals, the boards, shopping and the cart go on; the labour board doesn't open and no
-## stall is kept), and the lord feeds the village at the manor:
+## stall is kept) but the woodward (D66: fuel is a need, like the cart; both feasts fall while the
+## winter's firewood is laid in), and the lord feeds the village at the manor:
 ##   - on the eve, the steward bids on Hale Market's board for grain for a meal for everyone in
 ##     the barony (as pottage, 2 meals a kilo), with the lord's coin beyond his coffer target
 ##     (before that day's comforts take any of it), as much as that buys;
@@ -17,8 +18,9 @@ const SERVE_UNTIL := 15.0
 const LAST_FAR_START := 13.0
 const MEALS_PER_KG := 2.0  # a kilo of grain and a bucket of water make 2 pottage
 const BID_MULT := 1.2
-## Trade work that waits on a feast day (besides AISystem.TRADE_KINDS).
+## Trade work that waits on a feast day (besides AISystem.TRADE_KINDS), and the trade that doesn't (D66).
 const NO_WORK_KINDS := ["hired", "stall"]
+const STILL_WORKS := ["woodward"]
 
 
 ## The feast on a day (its name), or "".
@@ -36,7 +38,7 @@ static func is_eve(world: WorldState) -> bool:
 
 ## Whether a kind of job waits today (a feast day: no trade work).
 static func rests(world: WorldState, kind: String) -> bool:
-	return is_feast_day(world) and (AISystem.TRADE_KINDS.has(kind) or NO_WORK_KINDS.has(kind))
+	return is_feast_day(world) and not STILL_WORKS.has(kind) and (AISystem.TRADE_KINDS.has(kind) or NO_WORK_KINDS.has(kind))
 
 
 ## The lord's household, which keeps the feast (null if none).
