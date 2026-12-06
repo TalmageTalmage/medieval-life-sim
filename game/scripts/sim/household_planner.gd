@@ -118,6 +118,7 @@ static func plan_all(world: WorldState) -> void:
 		h.plan = plan_household(world, h)
 	Credit.arrange(world)  # those short of coin borrow, then plan their bids again
 	for household_id in household_ids:
+		Feasts.plan_eve(world, world.households[household_id])  # the feast's grain, on its eve (D64)
 		post_orders(world, world.households[household_id])
 	_lord_orders(world)
 	for settlement in world.market.settlements():

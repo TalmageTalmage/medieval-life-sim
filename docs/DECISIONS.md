@@ -13,6 +13,10 @@ Each open question lists its options with the recommended one first. Values mark
   - **c**: a, and a report reaches the whole settlement (a stand-in for Phase 2's rumours): everyone in the thief's settlement thinks 15 worse of them.
   - **d**: the robbed learn only what they saw; who did it reaches them with Phase 2's rumours. Milder.
   - **Since 14e3** (2026-11-30, theft on by default): over 60 days on 16 seeds, 21 thefts with the labour board and 28 without, by the households whose trades pay least in a shortage; 31 of the 35 seen were reported. The reports change nothing for survival yet (576 and 574 alive, against 576 and 571 with theft off).
+- **D66. Work on feast days** (asked 2026-12-06, after 13b). The feasts happen (about 30 bowls each), but a day off costs the region its winter fuel: two days in a 16-day year are an eighth of the work, and Midsummer and Harvest home both fall in summer and autumn, when the winter's firewood is laid in. Over 60 days on 16 seeds, against 13a: winter fuel in for 63% of household-winters (75%), 500 winter days rationing fuel (253), thefts 33 (16), alms 341 (269), town firewood at its cap on 13 seeds, 269 days (9, 129); 576 alive. Also: the lord's coin sits only a few farthings above his coffer target, so the eve buys 0–20 kg a feast and most bowls come from the manor's own grain. Tried:
+  - **a (recommended)**: the woodward works on feast days (fuel is a need, like the cart): 576 alive; winter fuel 79%; 180 rationing days; alms 268; thefts 35 (on a few seeds' food shortages); coin within 30% on 10 seeds; town firewood at its cap on 8 seeds, 102 days.
+  - **b**: Harvest home only, both trades and all resting: 574 alive; 72%; 307 rationing days; alms 284; thefts 17; coin on 7 seeds; firewood at its cap 161 days.
+  - **c**: keep both feasts as built.
 
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).

@@ -277,7 +277,20 @@ func _step(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 			return DONE if tick >= int(a["end_tick"]) else CONTINUE
 		"gather":
 			return _gather(world, p, a, tick)
+		"feast":
+			return _feast(world, p, a, tick)
 	return _fail(p, "unknown action " + str(a["type"]))
+
+
+## A bowl at the lord's feast (D64, Feasts.serve), eaten on the spot.
+func _feast(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
+	if not a.has("end_tick"):
+		var problem := Feasts.serve(world, p, world.households.get(int(a["manor"])))
+		if problem != "":
+			return _fail(p, problem)
+		_hold(p, a, tick, EAT_TICKS)
+		return CONTINUE
+	return DONE if tick >= int(a["end_tick"]) else CONTINUE
 
 
 ## An evening together (D64, HouseholdJobs.Evening): held at the gathering place until the

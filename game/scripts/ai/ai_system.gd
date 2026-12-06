@@ -129,6 +129,8 @@ func offers(world: WorldState, p: Pawn, tick: int) -> Array[Dictionary]:
 		var cooldown := int(p.ai_cooldowns.get(kind, 0))
 		if hired and TRADE_KINDS.has(kind):
 			entry["why"] = "hired out today"
+		elif Feasts.rests(world, kind):
+			entry["why"] = "a feast day"
 		elif cooldown > tick:
 			entry["why"] = "cooling down for %d min" % ceili((cooldown - tick) * SimClock.GAME_SECONDS_PER_TICK / 60.0)
 		else:
@@ -160,8 +162,8 @@ func choose(world: WorldState, p: Pawn, tick: int, claims: Dictionary, sites: Di
 	var hired := Labour.at_work(world, p)
 	for giver in givers:
 		var kind := giver.kind()
-		if int(p.ai_cooldowns.get(kind, 0)) > tick or (hired and TRADE_KINDS.has(kind)):
-			continue
+		if int(p.ai_cooldowns.get(kind, 0)) > tick or (hired and TRADE_KINDS.has(kind)) or Feasts.rests(world, kind):
+			continue  # a feast day: no trade work (D64)
 		var offer := giver.offer(ctx)
 		if offer.is_empty():
 			continue

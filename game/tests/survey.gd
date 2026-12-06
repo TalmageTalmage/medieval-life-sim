@@ -233,6 +233,7 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 		"hire_rows": hires, "fuel_short": fuel_short, "cold": cold,
 		"check": _checks(world, check, coin_start, trees_start, days),
 		"evenings": int(world.stats.get("evenings", 0)), "friends": _friends(world),
+		"feast_meals": int(world.stats.get("feast_meals", 0)), "feast_grain_g": int(world.stats.get("feast_grain_g", 0)),
 		"sales": world.stats.get("counter_sales", {}),
 		"seconds": (Time.get_ticks_usec() - t0) / 1000000.0}
 
@@ -270,6 +271,7 @@ func _print_seed(r: Dictionary, all_deaths: bool) -> void:
 	print("  credit: %d loans, %df lent, %df repaid, %df overdue at the end" % [r["loans"], r["lent_f"], r["repaid_f"], r["overdue_f"]])
 	print("  evenings: %d spent together; household heads at +%d or more of a neighbouring head at the end: %d of %d" % [
 		r["evenings"], Credit.min_opinion, int(r["friends"][0]), int(r["friends"][1])])
+	print("  feasts: %d bowls served at the manor, %.0f kg of grain bought for them on the eves" % [r["feast_meals"], r["feast_grain_g"] / 1000.0])
 	print("  labour: %d hires %s, %df paid in wages, %df owed unpaid" % [r["hires"], str(r["hires_by_task"]), r["wages_f"], r["wages_owed_f"]])
 	for line in _hires_text(r["hire_rows"] as Array):
 		print("    " + line)

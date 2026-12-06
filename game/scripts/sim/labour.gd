@@ -244,8 +244,8 @@ static func _adults(world: WorldState, h: Household) -> int:
 ## then clears each settlement's labour board and makes today's hires.
 static func clear(world: WorldState) -> void:
 	_settle_old(world)
-	if not enabled:
-		return
+	if not enabled or Feasts.is_feast_day(world):
+		return  # nobody works for hire on a feast day (D64)
 	var day := world.clock.day_index()
 	var ids := world.households.keys()
 	ids.sort()

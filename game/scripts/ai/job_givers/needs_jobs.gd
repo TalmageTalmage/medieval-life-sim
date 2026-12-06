@@ -37,6 +37,11 @@ class Eat extends JobGiver:
 			score = 80.0
 		elif ration == "normal" and ctx.is_mealtime() and hunger < AIContext.TOP_UP_BELOW:
 			score = 75.0
+		# A feast day (D64): a bowl at the manor, while the feast lasts.
+		if Feasts.serving(ctx.world, ctx.hour) and hunger < AIContext.TOP_UP_BELOW:
+			var bowl := _feast(ctx, maxf(score, 76.0))
+			if not bowl.is_empty():
+				return bowl
 		# A comfort on market day (GDD §33): a meal at the inn, while the plan's budget allows; at
 		# the other settlement's inn when its own has none (D60's wants trip).
 		if int(ctx.plan().get("comforts", {}).get("inn_meals", 0)) > 0 and hunger < AIContext.TOP_UP_BELOW:
@@ -58,6 +63,20 @@ class Eat extends JobGiver:
 	## Nothing ready to eat at home or in hand: a meal at an open inn nearby, with coin
 	## carried or fetched from home in the same settlement.
 	const EAT_OUT_RANGE := 60
+	## A feast day (D64, Feasts): a bowl of the lord's pottage at the manor, and home again; from
+	## the other settlement, setting out by Feasts.LAST_FAR_START.
+	func _feast(ctx: AIContext, score: float) -> Dictionary:
+		var manor := Feasts.manor(ctx.world)
+		if manor == null or Feasts.pottage_left(ctx.world, manor) < 1:
+			return {}
+		var far := ctx.household == null or ctx.household.settlement != manor.settlement
+		if far and ctx.hour >= Feasts.LAST_FAR_START:
+			return {}
+		var actions: Array = [JobScripts.go(manor.home_tile), {"type": "feast", "manor": manor.id}]
+		if ctx.has_home():
+			actions.append(JobScripts.go(ctx.household.home_tile))
+		return job(score, "eat:%d" % ctx.pawn.id, actions)
+
 	## The wants trip (D60, D63): set out after the work day and by this hour, so as to reach the
 	## inn before it closes (21:00) and be home by about 21:00.
 	const LAST_EVENING_START := 18.5
