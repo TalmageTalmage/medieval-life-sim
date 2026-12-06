@@ -13,14 +13,25 @@ extends SceneTree
 ##   4. the town's price rises too (Hale Market's highest grain or bread price above the other's).
 ## Also shown: the hamlet farm's field sown the next spring (its seed was in the barn).
 ##
+## The verdict (D67 a): the test passes when each of the CORE checks holds on PASS_SHARE of the
+## seeds run or more (12 of 16): the hamlet buys food in town, rationing rises, the hamlet's and
+## the town's prices rise above the world without the fire (grain or bread), and the buyers'
+## coin drains. A 1.5x spike, thefts and seed corn eaten are shown but not judged: they count
+## where hunger bites (a winter burn), and the seed burning with the barn is the longer
+## consequence (a smaller sowing the next spring). D67 judged the autumn burn on seeds 1-16.
+##
 ## Usage: godot --headless --path game -s res://tests/barn_test.gd -- [options]
 ##   --seeds=1-4      seeds to run (a range "1-4", a list "1,3,7" or one seed; default 1-4)
 ##   --burn-day=N     the day the barn burns, at noon (default 9: the 2nd day of the first autumn,
 ##                    the harvest in)
 ##   --days=N         days to run in all (default 24: through to the next harvest)
-## Exit code 1 if any seed's ledger finds unexplained changes.
+## Exit code 1 if any seed's ledger finds unexplained changes or the verdict fails.
 
 const SPIKE := 1.5
+## The checks the verdict judges (D67 a), and the share of seeds each must hold on.
+const CORE := ["the hamlet buys in town", "rationing", "the hamlet's price rises", "the town's price rises", "its coin drains"]
+const SHOWN := ["local prices spike", "thefts", "seed eaten"]
+const PASS_SHARE := 0.75
 const FOOD := ["grain", "bread", "venison_smoked", "flour"]
 const HAMLET := "hamlet"
 const TOWN := "hale_market"
@@ -42,22 +53,36 @@ func _initialize() -> void:
 		failed = failed or not (r["ledger"] as Array).is_empty()
 	print("")
 	print("Summary: seeds passing each check, of %d" % results.size())
-	var names := ["local prices spike", "the hamlet buys in town", "its coin drains", "rationing", "seed eaten", "thefts",
-		"the town's price rises"]
-	for name: String in names:
-		var bad := PackedStringArray()
-		for r in results:
-			if not bool(r["pass"][name]):
-				bad.append(str(r["seed"]))
-		print("  %-24s %d%s" % [name, results.size() - bad.size(), "" if bad.is_empty() else " (not seeds %s)" % ", ".join(bad)])
+	var needed := ceili(PASS_SHARE * results.size())
+	var short := PackedStringArray()
+	print("  judged (D67 a: each on %d seeds or more)" % needed)
+	for name: String in CORE:
+		var passed := _print_check(results, name)
+		if passed < needed:
+			short.append(name)
+	print("  shown, not judged")
+	for name: String in SHOWN:
+		_print_check(results, name)
 	var all_pass := 0
 	for r in results:
 		var ok := true
-		for name: String in names:
+		for name: String in CORE:
 			ok = ok and bool(r["pass"][name])
 		all_pass += 1 if ok else 0
-	print("  every check on %d seeds of %d" % [all_pass, results.size()])
+	print("  every judged check on %d seeds of %d" % [all_pass, results.size()])
+	print("Verdict: %s" % ("PASS" if short.is_empty() else "FAIL (short: %s)" % ", ".join(short)))
+	failed = failed or not short.is_empty()
 	quit(1 if failed else 0)
+
+
+## Prints how many seeds pass one check, and which don't; returns how many pass.
+static func _print_check(results: Array[Dictionary], name: String) -> int:
+	var bad := PackedStringArray()
+	for r in results:
+		if not bool(r["pass"][name]):
+			bad.append(str(r["seed"]))
+	print("    %-26s %d%s" % [name, results.size() - bad.size(), "" if bad.is_empty() else " (not seeds %s)" % ", ".join(bad)])
+	return results.size() - bad.size()
 
 
 static func _world(seed_value: int) -> WorldState:
@@ -139,6 +164,7 @@ func _run_seed(seed_value: int, burn_day: int, days: int) -> Dictionary:
 		"rationing": int(f["rationing"]) > int(c["rationing"]),
 		"seed eaten": int(df["seed_eaten_g"]) > int(dc["seed_eaten_g"]),
 		"thefts": int(df["thefts"]) > int(dc["thefts"]),
+		"the hamlet's price rises": float(f["hamlet_grain"]) > float(c["hamlet_grain"]) or float(f["hamlet_bread"]) > float(c["hamlet_bread"]),
 		"the town's price rises": float(f["town_grain"]) > float(c["town_grain"]) or float(f["town_bread"]) > float(c["town_bread"]),
 	}
 	var problems := fire.ledger_problems.duplicate()
