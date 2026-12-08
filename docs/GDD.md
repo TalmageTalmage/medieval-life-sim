@@ -524,6 +524,7 @@ Utility AI decides what to do *right now*. The planner gives each household fore
   - Loading and unloading at the stops take no time (a simplification).
 - **The driver**:
   - **Required**: the cart leaves only with its driver aboard, so it's late if the driver is.
+  - **Who drives**: the household's adult nearest the cart (awake), so one waiting by it isn't held up by one at home in the other settlement; half an hour after the run's hour, whichever of them comes first (step 15b).
   - **Away from home**: the carter stays with the cart, trading or waiting.
   - **A meal**: he takes one along.
   - **If the cart was left behind**: a carter walks to it.
@@ -1178,6 +1179,12 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Seasons**: wheat sown in spring is harvested by early autumn, and unharvested fields die in winter.
 - **Light**: a theft in darkness beyond any light goes unwitnessed. The same theft beside a hearth is reported. A torch doubles the distance you can be seen from.
 - **Rights**: felling a tree without a licence counts as theft if witnessed. Gathering deadwood as a resident is allowed.
+- **How the checks without the player are run** (step 15b, `tools\accept.cmd`): each seed runs a year in the starting village, saved and loaded back every day at noon beside a twin that's never saved. Determinism, saving (each round trip hashes the same), the ledger, the harvest, retail vs bulk and the cart are read off the run; the rest are scenes set up in copies of the run, the cause scripted and the consequences left to the sim:
+  - **Light**: on spring's last night, the hunter, starving, steals food from a hamlet home while its head lies awake across the room: with the hearth out nobody sees it; with it lit the head sees it, and the report reaches the lord's officers in the days after (the thief's name with the Barony and the household's opinion of him fall). A torch is judged by how far off an observer sees its bearer in the open: twice as far by day; at night far more, since it lights its bearer too.
+  - **Rights**: the hunter fells one of the lord's trees with a neighbour watching (timber theft, reported; the logs stay the lord's); the woodward felling it, licensed, is no crime; the hunter gathering deadwood is no crime.
+  - **Seasons**: every wheat tile sown in spring is reaped by the end of autumn's 2nd day; a strip the hamlet farm leaves standing from autumn's first day dies in the first winter night's frost.
+  - **Retail vs. bulk**: each lot bought on a board against the cheapest counter in that settlement with that much to sell, in whole farthings as both are paid (a lot no dearer passes; goods no counter there sells, or none has enough of, aren't compared).
+  - **Cart**: every run leaves within half an hour of its hour (a winter day without straw for the mule excepted); a hamlet farmer pays the fare, rides and gets down in town; the woodward's firewood goes as freight. Fast-forwarding while riding waits for the player (1b), as do saving and death's no-load and takeover.
 - **Saving and death**: there is no load option. A save round trip gives an identical hash. Dying offers a takeover of another resident or a new world.
 
 ---

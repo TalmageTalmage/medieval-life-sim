@@ -3,6 +3,7 @@ extends TestCase
 
 const KG := 1000
 const NeedsJobs := preload("res://scripts/ai/job_givers/needs_jobs.gd")
+const MarketJobs := preload("res://scripts/ai/job_givers/market_jobs.gd")
 
 var w: WorldState
 var h: Dictionary
@@ -37,6 +38,29 @@ func test_the_cart_keeps_its_schedule() -> void:
 	assert_eq(cart.at, "hale_market", "and came back")
 	assert_eq(cart.next_departure(), ["hamlet", 14.0])
 	assert_eq(w.ledger_problems.size(), 0)
+
+
+## Step 15b: the run is driven by whoever of the carter's household is nearest the cart, not by
+## the one at the other stop (who'd walk an hour and a half to it while the other waits by it),
+## unless the run is half an hour late.
+func test_the_one_by_the_cart_drives_it() -> void:
+	_village()
+	var carters: Array = people["carter"]
+	var far: Pawn = carters[0]
+	var near: Pawn = carters[1]
+	for p: Pawn in [far, near]:
+		_hold(p)
+	far.tile = cart.stops["hamlet"] + Vector2i(1, 1)
+	near.tile = cart.tile + Vector2i(1, 0)
+	w.clock.tick = SimClock.hours_to_ticks(6.8)  # 12 minutes before the 07:00 run
+	var giver := MarketJobs.Carter.new()
+	var near_offer := giver.offer(AIContext.new(w, near, w.clock.tick, {}, {}))
+	var far_offer := giver.offer(AIContext.new(w, far, w.clock.tick, {}, {}))
+	assert_eq(str(near_offer.get("tag", "")), "drive:%d" % cart.id, "the one by the cart drives")
+	assert_ne(str(far_offer.get("tag", "")), "drive:%d" % cart.id, "the one in the hamlet doesn't set out to")
+	w.clock.tick = SimClock.hours_to_ticks(7.55)
+	far_offer = giver.offer(AIContext.new(w, far, w.clock.tick, {}, {}))
+	assert_eq(str(far_offer.get("tag", "")), "drive:%d" % cart.id, "half an hour late, either will do")
 
 
 func test_a_passenger_pays_and_rides() -> void:

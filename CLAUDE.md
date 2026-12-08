@@ -15,6 +15,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
 - `tools\sim.cmd --seed=1 --days=16 --twin`: the headless sim. `--twin` checks determinism; `--reload` saves and loads the world back every day (with `--twin`, a check that saving loses nothing). It prints a daily village and market line, so run it before reporting.
 - `tools\run.cmd`: the game. Useful options: `--focus=x,y --hover=x,y --zoom=0.5 --advance-hours=N --paused --screenshot=path.png --continue --no-save`. The screenshots let you check the HUD.
 - `tools\barn.cmd [--seeds=1-4] [--burn-day=9]`: the burned-barn test (GDD §42's success test): each seed twice, the hamlet's barn burned in one, the days after compared; prints a verdict (D67: each judged check on three quarters of the seeds).
+- `tools\accept.cmd [--seeds=1-4] [--days=16]`: GDD §42's checks that don't need the player (step 15b): determinism, saving, the ledger, light, rights, seasons, retail vs bulk and the cart, a year a seed with scripted scenes in copies of the run (`tests/acceptance.gd`); prints a verdict. About 2 minutes a seed.
 - `tools\survey.cmd [--seeds=1-4] [--days=60] [--no-dry-loss]`: the balance survey. It runs each seed and prints the alive counts every 10 days, who died when and why, price ranges, spoilage and who holds the coin, then a summary table. Run it before and after any change that touches food, prices or work, and quote it in reports. 60 days x 4 seeds takes about 5 minutes.
 - `tools\budget.cmd`: writes `docs/economy-budget.md`: each household's year on paper at base prices and at today's prices (sampled from short runs, about 5 minutes), and which trades can't pay (step 14a). `--base-only` is quick.
 - **Running one script**: `C:\Godot\Godot_v4.7.2-stable_win64_console.exe --headless --path game -s <script.gd>`.
@@ -53,7 +54,7 @@ Godot 4.7.2, GDScript. The user is the designer; Claude builds.
   - `data/`: Resource classes; the content itself is in `game/data/**/*.tres`.
   - `dev/`: HUD, the firelight layer (`light_layer.gd`), ledger, hash; the map overlays (`map_overlay.gd`: each tile's colour per mode, testable headless; `overlays.gd` paints them); the inspector (`inspector.gd` builds the text with links, `inspector_panel.gd` shows it; `describe.gd` holds the hover text both use); the console (`console.gd`: the commands, testable headless; `console_panel.gd`: the panel); the economy dashboard (`economy_stats.gd`: the numbers, from the nightly samples in `WorldState.economy_history` and the ledger's flows by settlement; `dashboard_panel.gd` and `dashboard_chart.gd`).
   - `main.gd`: the game scene.
-- **Tests**: `game/tests/unit/*.gd` and `game/tests/headless_sim.gd`.
+- **Tests**: `game/tests/unit/*.gd` and `game/tests/headless_sim.gd`; GDD §42's checks in `tests/survey.gd` (stability, planner, trade), `tests/barn_test.gd` (the success test) and `tests/acceptance.gd` (the rest without the player).
 
 ## Rules
 - **Determinism**: fixed ticks, named RNG streams, sorted iteration wherever order matters. Twin runs must hash identically.

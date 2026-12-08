@@ -328,11 +328,28 @@ class Remit extends JobGiver:
 ## and while the cart waits at the other stop, buys there for resale (CarterTrade).
 class Carter extends JobGiver:
 	const DRIVE_LEAD_HOURS := 0.3
+	## Past its hour by this much, a run's driver may be any adult of the household, not only the
+	## nearest (who may be held up).
+	const ANYONE_AFTER_HOURS := 0.5
 	const BUY_BEFORE_HOURS := 0.6
 	const NEAR_CART_TILES := 80.0
 
 	func kind() -> String:
 		return "carter"
+
+	## The household's adult (alive and awake) nearest the cart, ties to the first listed; null if none.
+	static func nearest_driver(ctx: AIContext, cart: Cart) -> Pawn:
+		var best: Pawn = null
+		var best_d := INF
+		for pawn_id in ctx.household.member_ids:
+			var p: Pawn = ctx.world.people[pawn_id]
+			if not p.alive or p.asleep or p.age_years(ctx.day) < AIContext.ADULT_AGE:
+				continue
+			var d := Vector2(p.tile).distance_squared_to(Vector2(cart.tile))
+			if d < best_d:
+				best_d = d
+				best = p
+		return best
 
 	func offer(ctx: AIContext) -> Dictionary:
 		if not ctx.is_adult() or not ctx.has_home() or ctx.household.role != "carter":
@@ -345,9 +362,12 @@ class Carter extends JobGiver:
 		var key := ctx.household.owner_key()
 		var home := home_ref(ctx)
 		var departure := cart.next_departure()
-		# Time to drive: from wherever the carter is (a cart left at the other stop is fetched).
+		# Time to drive: from wherever the carter is (a cart left at the other stop is fetched), by
+		# whoever of the household is nearest the cart (step 15b: not the one at home in the other
+		# settlement while the other waits by it), or by anyone once the run is half an hour late.
 		if not departure.is_empty() and cart.driver_id == 0 and cart.mule_fed \
-				and ctx.hour >= float(departure[1]) - DRIVE_LEAD_HOURS and ctx.is_free("drive:%d" % cart.id):
+				and ctx.hour >= float(departure[1]) - DRIVE_LEAD_HOURS and ctx.is_free("drive:%d" % cart.id) \
+				and (ctx.hour >= float(departure[1]) + ANYONE_AFTER_HOURS or nearest_driver(ctx, cart) == ctx.pawn):
 			var actions: Array = []
 			if cart.at == ctx.household.settlement:
 				var purse := mini(ctx.home_count("coin"), world.market.free_coin(world, key) - CarterTrade.KEEP_COIN_F)
