@@ -370,6 +370,7 @@ func _make_deal(world: WorldState, settlement: String, item_id: String, qty: int
 	deals[deal_id] = {"id": deal_id, "settlement": settlement, "day": world.clock.day_index(), "item": item_id,
 		"qty": qty, "total_f": maxi(roundi(qty * price), 1), "seller": seller, "buyer": buyer,
 		"place": ask["place"], "pay_place": pay_place(world, seller, settlement, str(ask["place"])), "paid": false, "collected": 0}
+	note_between(world, world.settlement_of_inventory(inv), buyer, item_id, qty)
 	var seller_household: Household = world.households.get(Ownership.id_of(seller).to_int()) \
 		if Ownership.kind_of(seller) == "household" else null
 	if seller_household != null:
@@ -380,6 +381,29 @@ func _make_deal(world: WorldState, settlement: String, item_id: String, qty: int
 	today["value"][item_id] = float(today["value"].get(item_id, 0.0)) + qty * price
 	if seller_head != null and buyer_head != null:
 		OpinionSystem.record_fair_trade(world, seller_head, buyer_head)
+
+
+## A dev count for the survey (GDD §42's trade check; not part of the state): goods bought by a
+## household of one settlement where they lay in the other, on a board or at a counter, in
+## world.stats["between"]["from>to"][item] (the carter's grain bought at the hamlet counts as
+## the hamlet's sold to the town).
+static func note_between(world: WorldState, from_settlement: String, buyer: String, item_id: String, qty: int) -> void:
+	if Ownership.kind_of(buyer) != "household" or from_settlement == "":
+		return
+	var h: Household = world.households.get(Ownership.id_of(buyer).to_int())
+	if h == null or h.settlement == from_settlement:
+		return
+	var between: Dictionary = world.stats.get("between", {})
+	var key := "%s>%s" % [from_settlement, h.settlement]
+	var items: Dictionary = between.get(key, {})
+	items[item_id] = int(items.get(item_id, 0)) + qty
+	between[key] = items
+	world.stats["between"] = between
+	var by_household: Dictionary = world.stats.get("bought_away", {})  # and by household (the burned-barn test)
+	var mine: Dictionary = by_household.get(str(h.id), {})
+	mine[item_id] = int(mine.get(item_id, 0)) + qty
+	by_household[str(h.id)] = mine
+	world.stats["bought_away"] = by_household
 
 
 ## Where a seller is paid: their household's home (or, for goods sold on another settlement's

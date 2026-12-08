@@ -275,7 +275,34 @@ func _step(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 				_hold(p, a, tick, int(a["ticks"]))
 				return CONTINUE
 			return DONE if tick >= int(a["end_tick"]) else CONTINUE
+		"gather":
+			return _gather(world, p, a, tick)
+		"feast":
+			return _feast(world, p, a, tick)
 	return _fail(p, "unknown action " + str(a["type"]))
+
+
+## A bowl at the lord's feast (D64, Feasts.serve), eaten on the spot.
+func _feast(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
+	if not a.has("end_tick"):
+		var problem := Feasts.serve(world, p, world.households.get(int(a["manor"])))
+		if problem != "":
+			return _fail(p, problem)
+		_hold(p, a, tick, EAT_TICKS)
+		return CONTINUE
+	return DONE if tick >= int(a["end_tick"]) else CONTINUE
+
+
+## An evening together (D64, HouseholdJobs.Evening): held at the gathering place until the
+## evening ends ("until"); then this person's opinion of each other one there rises.
+func _gather(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
+	if not a.has("end_tick"):
+		_hold(p, a, tick, maxi(int(a["until"]) - tick, 0))
+		return CONTINUE
+	if tick < int(a["end_tick"]):
+		return CONTINUE
+	OpinionSystem.evening_together(world, p, int(a["until"]), a["spot"])
+	return DONE
 
 
 ## Starts a timed action: it ends `ticks` from now, and the pawn isn't visited before then.
@@ -698,6 +725,8 @@ func _take(world: WorldState, p: Pawn, a: Dictionary) -> int:
 	_tidy_ground(world, place)
 	if moved == 0:
 		return _fail(p, "nothing to take" if limit > 0 else "too heavy to carry")
+	if a.has("seed_corn"):  # a starving household's seed corn, fetched to eat (a dev count, not state)
+		world.stats["seed_eaten_g"] = int(world.stats.get("seed_eaten_g", 0)) + mini(moved, int(a["seed_corn"]))
 	return DONE
 
 
@@ -720,6 +749,8 @@ func _drop(world: WorldState, p: Pawn, a: Dictionary) -> int:
 		qty = p.inventory.count(item_id, str(a.get("owner", "")))
 	var moved := world.move_items(p.inventory, to, item_id, qty, str(a.get("owner", "")))
 	p.forget_missing_equipment()
+	if moved > 0 and a.has("hire"):  # a carrier's load set down is the day's work (D62)
+		Labour.note_work(world, int(a["hire"]))
 	if moved > 0 and a.get("share", false):
 		Obligations.lords_share(world, p, place, moved, str(a.get("for", "")))
 	return DONE if moved > 0 else _fail(p, "carrying no " + item_id)
@@ -899,6 +930,8 @@ func _trade(world: WorldState, p: Pawn, a: Dictionary) -> int:
 	h.known_boards[settlement] = {"day": world.clock.day_index(), "offered": market.offered_items(settlement)}
 	if h.plan.has("trip"):
 		h.plan["trip"]["done"] = true
+	if a.has("hire"):  # a hauler's trip is the day's work, paid like any other (Labour.pay)
+		Labour.note_work(world, int(a["hire"]))
 	var purse := p.inventory.count("coin", key)
 	var follow_up := []
 	for order in a.get("buy", []):

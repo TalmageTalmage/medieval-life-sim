@@ -32,7 +32,8 @@ var givers: Array[JobGiver] = [
 	HouseholdJobs.Dress.new(),
 	TradeJobs.Farmer.new(), TradeJobs.Woodward.new(), TradeJobs.Baker.new(), TradeJobs.Smith.new(),
 	TradeJobs.Innkeeper.new(), TradeJobs.Hunter.new(), TradeJobs.Leatherworker.new(), TradeJobs.Weaver.new(), TradeJobs.Potter.new(),
-	HouseholdJobs.Deadwood.new(), HouseholdJobs.Torches.new(), HouseholdJobs.PutAway.new(), HouseholdJobs.Rest.new(),
+	HouseholdJobs.Deadwood.new(), HouseholdJobs.Torches.new(), HouseholdJobs.PutAway.new(), HouseholdJobs.Evening.new(),
+	HouseholdJobs.Rest.new(),
 ]
 
 ## Someone hired for the day (Labour) doesn't work their own trade until it's over.
@@ -128,6 +129,8 @@ func offers(world: WorldState, p: Pawn, tick: int) -> Array[Dictionary]:
 		var cooldown := int(p.ai_cooldowns.get(kind, 0))
 		if hired and TRADE_KINDS.has(kind):
 			entry["why"] = "hired out today"
+		elif Feasts.rests(world, kind):
+			entry["why"] = "a feast day"
 		elif cooldown > tick:
 			entry["why"] = "cooling down for %d min" % ceili((cooldown - tick) * SimClock.GAME_SECONDS_PER_TICK / 60.0)
 		else:
@@ -159,8 +162,8 @@ func choose(world: WorldState, p: Pawn, tick: int, claims: Dictionary, sites: Di
 	var hired := Labour.at_work(world, p)
 	for giver in givers:
 		var kind := giver.kind()
-		if int(p.ai_cooldowns.get(kind, 0)) > tick or (hired and TRADE_KINDS.has(kind)):
-			continue
+		if int(p.ai_cooldowns.get(kind, 0)) > tick or (hired and TRADE_KINDS.has(kind)) or Feasts.rests(world, kind):
+			continue  # a feast day: no trade work (D64)
 		var offer := giver.offer(ctx)
 		if offer.is_empty():
 			continue
@@ -173,7 +176,8 @@ func choose(world: WorldState, p: Pawn, tick: int, claims: Dictionary, sites: Di
 ## Torches after dark (GDD §4): someone setting out from home when the sky is dark (light
 ## below 0.3) lights a torch first, at the household's lit hearth, if the household has
 ## one. It's kept burning for the next trip out (a torch burns 2 hours once lit) and put out
-## at home before bed, or once it's light.
+## at home before bed, or once it's light. Not for the evening's walk to the gathering place
+## (D65): a short walk within the settlement, and the torches for it burned the winter's fuel.
 static func with_torch(world: WorldState, p: Pawn, actions: Array, tick: int) -> Array:
 	var h: Household = world.households.get(p.household_id)
 	if h == null or h.home_tile.x < 0 or not h.is_at_home(p.tile):
@@ -193,6 +197,9 @@ static func with_torch(world: WorldState, p: Pawn, actions: Array, tick: int) ->
 		return [{"type": "douse_torch"}] + actions
 	if not leaves or not dark:
 		return actions
+	for a in actions:
+		if a["type"] == "gather":
+			return actions  # the evening's walk to the gathering place goes unlit (D65)
 	var key := h.owner_key()
 	var carried := p.inventory.count("torch", key) > 0
 	if not carried and h.stores.count("torch", key) <= 0:

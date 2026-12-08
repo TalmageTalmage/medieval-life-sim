@@ -305,4 +305,17 @@ func test_a_hand_makes_the_trip_for_the_household() -> void:
 	assert_eq(brought + int(w.market.incoming(key).get("firewood", 0)), 10, "what didn't fit waits for the smith to fetch")
 	assert_eq(worker.inventory.count("firewood"), 0)
 	assert_true(bool(smith.plan["trip"]["done"]))
+	assert_true(bool(hire["worked"]), "the trip counts as the day's work")
+	var shop: Household = h["shop"]
+	var shop_coin := Market.coin_held(w, shop.owner_key())
+	var smith_coin := Market.coin_held(w, key)
+	var wage := int(hire["wage_f"])
+	w.clock.tick = 17 * SimClock.TICKS_PER_HOUR + 10
+	var pay := MarketJobs.Wages.new().offer(AIContext.new(w, worker, w.clock.tick, {}, {}))
+	assert_false(pay.is_empty(), "after 17:00: paid for the trip")
+	assert_eq(_run(worker, pay["actions"], 12000), "")
+	assert_true(bool(hire["paid"]))
+	check(wage >= 1, "a wage: %df" % wage)
+	assert_eq(Market.coin_held(w, shop.owner_key()), shop_coin + wage, "the wage, the hand's household's")
+	assert_eq(Market.coin_held(w, key), smith_coin - wage)
 	assert_eq(w.ledger_problems.size(), 0)

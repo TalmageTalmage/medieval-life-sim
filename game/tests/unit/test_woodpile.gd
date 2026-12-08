@@ -4,6 +4,7 @@ extends TestCase
 ## board from there; the takings ride back, less the freight.
 
 const TradeJobs := preload("res://scripts/ai/job_givers/trade_jobs.gd")
+const MarketJobs := preload("res://scripts/ai/job_givers/market_jobs.gd")
 const TOWN := "hale_market"
 
 var w: WorldState
@@ -103,6 +104,76 @@ func test_firewood_is_sent_when_the_town_pays() -> void:
 		if o["item"] == "firewood":
 			offered += int(o["qty"])
 	check(offered + int(ww.plan["ship"]) <= HouseholdPlanner.trade_stock(w, ww, "firewood"), "what's sent isn't offered at home")
+
+
+## D62: when the town pays more than twice the hamlet's price, the woodward hires a carrier on the
+## labour board, who takes firewood from his stock at home to his town woodpile, load by load, for
+## 2 days of the town's bids beyond what the cart takes (it keeps its freight), and is paid at 17:00.
+func test_a_carrier_takes_firewood_to_town() -> void:
+	_village()
+	_demand(TOWN, 60)
+	var key := ww.owner_key()
+	w.create_items(ww.stores, "firewood", 200, key, "test")
+	w.create_items(ww.stores, "coin", 200, key, "test")
+	var here := w.price_of("firewood", "hamlet")
+	_town_price(here * 2.0)
+	ww.plan = HouseholdPlanner.plan_household(w, ww)
+	assert_eq(Woodpiles.to_carry(w, ww, ww.plan), 0, "twice the hamlet's price isn't enough")
+	_town_price(here * 3.0)
+	ww.plan = HouseholdPlanner.plan_household(w, ww)
+	assert_eq(int(ww.plan["ship"]), Woodpiles.CARTLOAD, "a cartload for the cart")
+	assert_eq(Woodpiles.to_carry(w, ww, ww.plan), 60, "2 days of the town's bids, less the cartload")
+	var carry := {}
+	for req: Dictionary in Labour.requests(w, ww):
+		if req["task"] == "carry":
+			carry = req
+	assert_false(carry.is_empty(), "the woodward asks for a carrier")
+	check(int(carry["max_wage_f"]) >= 1, "bidding a wage: %df" % int(carry.get("max_wage_f", 0)))
+	# The woodward stacks the cart's load by the stop first (a carrier walks to town and back).
+	assert_eq(w.move_items(ww.stores, _pile("hamlet"), "firewood", Woodpiles.CARTLOAD, key), Woodpiles.CARTLOAD)
+	var worker: Pawn = people["shop"][1]
+	Labour._hire(w, ww, worker, "carry", 3)
+	var hire := Labour.hire_of(w, worker)
+	var offer := MarketJobs.HiredWork.new().offer(AIContext.new(w, worker, w.clock.tick, {}, {}))
+	assert_false(offer.is_empty(), "a load to carry")
+	assert_eq(_run(worker, offer["actions"], 30000), "")
+	assert_eq(_pile("hamlet").count("firewood", key), Woodpiles.CARTLOAD, "nothing taken from the cart's woodpile")
+	var load := _pile(TOWN).count("firewood", key)
+	check(load > 0 and load <= floori(worker.carry_capacity_kg(w.content) / 5.0), "a load on the town's woodpile: %d" % load)
+	assert_eq(worker.inventory.count("firewood"), 0)
+	assert_true(bool(hire["worked"]), "a load set down is the day's work")
+	assert_eq(Woodpiles.to_carry(w, ww, ww.plan), 60 - load, "the rest still to carry")
+	var shop_coin := Market.coin_held(w, (h["shop"] as Household).owner_key())
+	w.clock.tick = 17 * SimClock.TICKS_PER_HOUR + 10
+	var pay := MarketJobs.Wages.new().offer(AIContext.new(w, worker, w.clock.tick, {}, {}))
+	assert_false(pay.is_empty(), "paid after 17:00")
+	assert_eq(_run(worker, pay["actions"], 30000), "")
+	assert_eq(Market.coin_held(w, (h["shop"] as Household).owner_key()), shop_coin + 3)
+	(w.market.boards["hamlet"]["reference"] as Dictionary)["firewood"] = 0.3
+	_town_price(0.9)
+	ww.plan = HouseholdPlanner.plan_household(w, ww)
+	assert_eq(Woodpiles.to_carry(w, ww, ww.plan), 0, "firewood dear in the hamlet: its buyers first")
+	assert_eq(w.ledger_problems.size(), 0)
+
+
+## The review of PR 10 (#1): once the cart's load is stacked on the hamlet's woodpile it counts as
+## under way, not again as a load still to stack, so the carriers keep their work.
+func test_the_carriers_load_once_the_cart_load_is_stacked() -> void:
+	_village()
+	_demand(TOWN, 60)
+	var key := ww.owner_key()
+	w.create_items(ww.stores, "firewood", 200, key, "test")
+	w.create_items(ww.stores, "coin", 200, key, "test")
+	_town_price(w.price_of("firewood", "hamlet") * 3.0)
+	ww.plan = HouseholdPlanner.plan_household(w, ww)
+	assert_eq(int(ww.plan["ship"]), Woodpiles.CARTLOAD, "a cartload for the cart")
+	assert_eq(Woodpiles.to_carry(w, ww, ww.plan), 60, "2 days of the town's bids, less the cartload")
+	assert_eq(w.move_items(ww.stores, _pile("hamlet"), "firewood", Woodpiles.CARTLOAD, key), Woodpiles.CARTLOAD)
+	assert_eq(Woodpiles.to_ship(w, ww, ww.plan), 0, "the cart's load is stacked")
+	assert_eq(Woodpiles.to_carry(w, ww, ww.plan), 60, "still 2 days of bids less the cartload to carry")
+	assert_eq(w.move_items(ww.stores, _pile("hamlet"), "firewood", 20, key), 20)
+	assert_eq(Woodpiles.to_carry(w, ww, ww.plan), 40, "less what's stacked beyond the cartload")
+	assert_eq(w.ledger_problems.size(), 0)
 
 
 func test_the_woodward_stacks_it_by_the_stop() -> void:

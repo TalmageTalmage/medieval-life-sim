@@ -247,6 +247,9 @@ static func buy(world: WorldState, p: Pawn, h: Household, item_id: String, qty: 
 	var day := world.clock.day_index()
 	h.note_sold(item_id, n, day, day - HouseholdPlanner.SALES_DAYS)
 	count_sale(world, item_id, n)
+	var buyer_home: Household = world.households.get(p.household_id)
+	if buyer_home != null:
+		Market.note_between(world, settlement, buyer_home.owner_key(), item_id, n)
 	var head := Market.head(world, h.owner_key())
 	if head != null:
 		OpinionSystem.record_fair_trade(world, head, p)
@@ -295,6 +298,18 @@ static func open_inn_near(world: WorldState, from: Vector2i, max_tiles: int) -> 
 		if h.role != "inn" or maxi(absi(from.x - h.home_tile.x), absi(from.y - h.home_tile.y)) > max_tiles:
 			continue
 		if is_open(world, h) and meals_for_sale(world, h) >= 1.0 + _diners_on_the_way(world, h):
+			return h
+	return null
+
+
+## An open inn with a meal to spare in a settlement other than this one (D60's wants trip), or null.
+static func open_inn_elsewhere(world: WorldState, settlement: String) -> Household:
+	var ids := world.households.keys()
+	ids.sort()
+	for household_id in ids:
+		var h: Household = world.households[household_id]
+		if h.role == "inn" and h.settlement != settlement and is_open(world, h) \
+				and meals_for_sale(world, h) >= 1.0 + _diners_on_the_way(world, h):
 			return h
 	return null
 

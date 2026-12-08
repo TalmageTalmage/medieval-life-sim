@@ -13,16 +13,26 @@ class Cook extends JobGiver:
 	func kind() -> String:
 		return "cook"
 
+	## On a feast morning the manor cooks a meal for everyone at each of its hearths (D64), a few
+	## batches at a time.
+	const FEAST_BATCHES := 4
+
 	func offer(ctx: AIContext) -> Dictionary:
-		if not ctx.is_adult() or not ctx.has_home() or not ctx.is_free("cook:%d" % ctx.household.id):
+		if not ctx.is_adult() or not ctx.has_home():
+			return {}
+		var feast := Feasts.cooking(ctx.world, ctx.household, ctx.hour)
+		var tag := "cook:%d" % ctx.household.id
+		if not feast and not ctx.is_free(tag):
 			return {}
 		var hearth: Station = null
 		for s in ctx.home_stations("hearth"):
-			if s.fuel_hours > 0.5:
+			if s.fuel_hours > 0.5 and (not feast or ctx.is_free("cook:%d:%d" % [ctx.household.id, s.id])):
 				hearth = s
 				break
 		if hearth == null:
 			return {}
+		if feast:
+			tag = "cook:%d:%d" % [ctx.household.id, hearth.id]
 		# Raw venison keeps a day and roast venison two: it's roasted as soon as it's home.
 		var raw_kg := ctx.home_count("venison_raw") / 1000
 		if raw_kg > 0:
@@ -31,13 +41,18 @@ class Cook extends JobGiver:
 		# For the members who would eat now, not a pot kept ready; leftovers keep a day.
 		var wanted := float(ctx.eaters_now())
 		var meals := ctx.ready_meals()
+		if feast:  # the feast's pottage, beside the household's own food
+			wanted = float(Feasts.meals_wanted(ctx.world))
+			meals = float(Feasts.pottage_left(ctx.world, ctx.household))
 		if meals >= wanted:
 			return {}
 		var r := ctx.grain_recipe()  # pottage in a pot (D39), gruel without one (D51)
 		var batches := mini(ceili((wanted - meals) / 2.0), mini(ctx.home_count("grain") / int(r.inputs["grain"]), ctx.home_count("water")))
+		if feast:
+			batches = mini(batches, FEAST_BATCHES)
 		if batches <= 0:
 			return {}
-		return job(72.0, "cook:%d" % ctx.household.id, [JobScripts.go(hearth.tile),
+		return job(72.0, tag, [JobScripts.go(hearth.tile),
 			{"type": "work", "recipe": r.id, "station": hearth.id, "count": batches}])
 
 
@@ -49,6 +64,9 @@ class Water extends JobGiver:
 		if not ctx.is_adult() or not ctx.has_home() or not ctx.is_daytime():
 			return {}
 		var target := WATER_TARGET + (BAKER_EXTRA_WATER if ctx.household.role in ["baker", "inn"] else 0)
+		if Feasts.cooking(ctx.world, ctx.household, ctx.hour):  # water for the feast's pottage (D64)
+			var to_cook := ceili((Feasts.meals_wanted(ctx.world) - Feasts.pottage_left(ctx.world, ctx.household)) / Feasts.MEALS_PER_KG)
+			target = maxi(target, mini(to_cook, ctx.home_count("grain") / 1000))
 		var have := ctx.home_count("water")
 		if have >= target or not ctx.is_free("water:%d" % ctx.household.id):
 			return {}
@@ -97,15 +115,19 @@ class BarnGrain extends JobGiver:
 		if barn == null:
 			return {}
 		# The seed corn is eaten only when someone is starving and there's nothing else (GDD §33).
-		var reserve := ctx.seed_reserve()
+		var seed := ctx.seed_reserve()
+		var reserve := seed
 		if ctx.pawn.hunger <= 20.0 and ctx.ready_food_at_home() == "" and ctx.home_count("grain") < 1000:
 			reserve = 0
-		var available := barn.pile.count("grain", ctx.household.owner_key()) - reserve
-		var qty := mini(available, mini(5000, floori(ctx.room_kg() * 1000.0)))
+		var in_barn := barn.pile.count("grain", ctx.household.owner_key())
+		var qty := mini(in_barn - reserve, mini(5000, floori(ctx.room_kg() * 1000.0)))
 		if qty < 1000:
 			return {}
-		return job(66.0, "barn:%d" % ctx.household.id, [JobScripts.go(barn.tile),
-			JobScripts.take("station:%d" % barn.id, "grain", qty), JobScripts.go(ctx.household.home_tile),
+		var take := JobScripts.take("station:%d" % barn.id, "grain", qty)
+		var into_seed := qty - maxi(in_barn - seed, 0)
+		if into_seed > 0:
+			take["seed_corn"] = into_seed  # a dev count of seed corn eaten (JobSystem._take)
+		return job(66.0, "barn:%d" % ctx.household.id, [JobScripts.go(barn.tile), take, JobScripts.go(ctx.household.home_tile),
 			JobScripts.drop("home:%d" % ctx.household.id, "grain")])
 
 
@@ -200,6 +222,34 @@ class Torches extends JobGiver:
 				return job(48.0, tag, [JobScripts.go(hearth.tile),
 					{"type": "work", "recipe": "make_torches", "station": hearth.id, "count": 1}])
 		return {}
+
+
+## Evenings (D64, step 13a): after supper and the day's work, an adult with nothing else to do
+## goes to the settlement's gathering place (the hamlet's cross, Hale Market's square) and spends
+## the rest of the evening there with whoever comes, until ENDS, then walks home to bed. An
+## evening together raises each one's opinion of the others (OpinionSystem.evening_together).
+## Not while the household rations its food to one meal a day.
+class Evening extends JobGiver:
+	const FROM := 18.5  # after supper (eaten from 17:30)
+	const LAST_START := 19.5
+	const ENDS := 20.25
+
+	func kind() -> String:
+		return "evening"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		if not ctx.is_adult() or not ctx.has_home() or ctx.ration() == "minimal":
+			return {}
+		if ctx.hour < maxf(FROM, ctx.work_end()) or ctx.hour >= LAST_START:
+			return {}
+		var settlement := ctx.household.settlement
+		if not ctx.world.market.has_board(settlement):
+			return {}
+		var spot := ctx.world.market.board_tile(ctx.world, settlement)
+		var until := ctx.world.clock.day_index() * SimClock.TICKS_PER_DAY + SimClock.hours_to_ticks(ENDS)
+		var home := JobScripts.go(ctx.household.home_tile)
+		home["after_gather"] = until  # still counted there as the others' evening ends (evening_together)
+		return job(3.0, "evening:%d" % ctx.pawn.id, [JobScripts.go(spot), {"type": "gather", "until": until, "spot": spot}, home])
 
 
 class Rest extends JobGiver:

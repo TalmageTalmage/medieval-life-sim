@@ -526,7 +526,7 @@ class Repay extends JobGiver:
 ## marked for the employer (what's made is the employer's) and with the hire (the day counts as
 ## worked). Nothing to do for the employer just now: nothing here (the worker's own trade waits).
 class HiredWork extends JobGiver:
-	var _tasks := {"farm": TradeJobs.Farmer.new(), "fell": TradeJobs.Woodward.new(), "haul": Trip.new()}
+	var _tasks := {"farm": TradeJobs.Farmer.new(), "fell": TradeJobs.Woodward.new(), "haul": Trip.new(), "carry": Carry.new()}
 
 	func kind() -> String:
 		return "hired"
@@ -549,6 +549,30 @@ class HiredWork extends JobGiver:
 			if a["type"] == "take" and not a.has("owner"):
 				a["owner"] = employer.owner_key()  # the employer's seed and grain, not anyone else's
 		return job(float(work["score"]), str(work["tag"]), work["actions"])
+
+
+## A carrier's day for the woodward (D62, Woodpiles.to_carry), offered through HiredWork with the
+## woodward's household as the context's: a load of firewood, as much as one can carry, from his
+## stock at home to his town woodpile, again and again until 17:00 or there's no more to carry.
+class Carry extends JobGiver:
+	func kind() -> String:
+		return "carry"
+
+	func offer(ctx: AIContext) -> Dictionary:
+		var h := ctx.household
+		var town := Woodpiles.away(ctx.world, h)
+		if town == "" or not ctx.is_daytime() or not ctx.is_free("carry:%d" % h.id):
+			return {}
+		var key := h.owner_key()
+		var n := mini(Woodpiles.to_carry(ctx.world, h, h.plan), floori(ctx.room_kg() / ctx.db.item(Woodpiles.ITEM).weight_kg(1)))
+		if n <= 0:
+			return {}
+		var dest := Woodpiles.pile_in(ctx.world, h, town)
+		var down := JobScripts.drop("station:%d" % dest.id, Woodpiles.ITEM, n)
+		down["owner"] = key
+		var actions: Array = [JobScripts.go(h.home_tile), JobScripts.take("home:%d" % h.id, Woodpiles.ITEM, n, key),
+			JobScripts.go(dest.tile), down]
+		return job(58.0, "carry:%d" % h.id, actions)
 
 
 ## Paid for a hired day (Labour.pay): after 17:00 the worker brings the employer's things back to
