@@ -112,7 +112,8 @@ static func to_carry(world: WorldState, h: Household, plan: Dictionary) -> int:
 		return 0
 	var seen: Dictionary = h.known_boards.get(town, {})
 	var demand := maxf(world.market.demand_per_day(town, ITEM, 2, int(seen.get("day", 0))), 0.0)
-	var for_cart := int(plan.get("ship", 0))
+	# The cart's load still to be stacked, as it stands now: what's stacked already is under way.
+	var for_cart := to_ship(world, h, plan)
 	var wanted := ceili(demand * CARRY_DAYS) - under_way(world, h) - for_cart
 	var lot := maxi(world.content.item(ITEM).bulk_lot, 1)
 	var hamlet_day := ceili(maxf(world.market.demand_per_day(h.settlement, ITEM, 2), 0.0))

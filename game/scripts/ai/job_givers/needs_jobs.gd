@@ -44,7 +44,7 @@ class Eat extends JobGiver:
 				return bowl
 		# A comfort on market day (GDD §33): a meal at the inn, while the plan's budget allows; at
 		# the other settlement's inn when its own has none (D60's wants trip).
-		if int(ctx.plan().get("comforts", {}).get("inn_meals", 0)) > 0 and hunger < AIContext.TOP_UP_BELOW:
+		if inn_meals_left(ctx) > 0 and hunger < AIContext.TOP_UP_BELOW:
 			var treat := _eat_out(ctx, maxf(score, 76.0))
 			if treat.is_empty():
 				treat = _wants_trip(ctx, maxf(score, 76.0))
@@ -76,6 +76,23 @@ class Eat extends JobGiver:
 		if ctx.has_home():
 			actions.append(JobScripts.go(ctx.household.home_tile))
 		return job(score, "eat:%d" % ctx.pawn.id, actions)
+
+	## The inn meals the household's comfort budget still allows (GDD §33): the plan's, less those
+	## its other members are on their way to (a meal in their queue, not yet served: serving one
+	## counts it off the plan, JobSystem._meal).
+	static func inn_meals_left(ctx: AIContext) -> int:
+		var left := int(ctx.plan().get("comforts", {}).get("inn_meals", 0))
+		if left <= 0:
+			return 0
+		for pawn_id in ctx.household.member_ids:
+			var p: Pawn = ctx.world.people.get(pawn_id)
+			if p == null or p.id == ctx.pawn.id or not p.alive:
+				continue
+			for a: Dictionary in p.actions:
+				if str(a.get("type", "")) == "meal" and not a.has("end_tick"):
+					left -= 1
+					break
+		return left
 
 	## The wants trip (D60, D63): set out after the work day and by this hour, so as to reach the
 	## inn before it closes (21:00) and be home by about 21:00.

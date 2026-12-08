@@ -224,6 +224,40 @@ func test_a_wants_trip_to_the_inn_in_town() -> void:
 	assert_eq(w.ledger_problems.size(), 0)
 
 
+## The review of PR 10 (#2): the inn meals a household's budget allows are shared out: once one
+## member sets out for the one meal allowed, the others don't follow.
+func test_one_inn_meal_allowed_one_goes() -> void:
+	_village()
+	var croft: Household = h["h_farmer"]
+	var first: Pawn = people["h_farmer"][0]
+	var second: Pawn = people["h_farmer"][1]
+	for pawn_id in w.people_ids():
+		_hold(w.people[pawn_id])
+	w.create_items(croft.stores, "coin", 10, croft.owner_key(), "test")
+	croft.plan["comforts"] = {"inn_meals": 1}
+	var after_work := AIContext.new(w, first, w.clock.tick, {}, {}).work_end()
+	w.clock.tick = SimClock.hours_to_ticks(after_work + 0.1)
+	for p: Pawn in [first, second]:
+		p.hunger = 60.0
+		p.tile = croft.home_tile
+		p.actions = []
+	var eat := NeedsJobs.Eat.new()
+	var offer := eat.offer(AIContext.new(w, first, w.clock.tick, {}, {}))
+	assert_true(_has_meal(offer), "the first sets out for the town's inn")
+	first.actions = offer["actions"]
+	assert_false(_has_meal(eat.offer(AIContext.new(w, second, w.clock.tick, {}, {}))), "one meal allowed: the second stays")
+	croft.plan["comforts"] = {"inn_meals": 2}
+	assert_true(_has_meal(eat.offer(AIContext.new(w, second, w.clock.tick, {}, {}))), "two allowed: the second goes too")
+	assert_eq(w.ledger_problems.size(), 0)
+
+
+static func _has_meal(offer: Dictionary) -> bool:
+	for a: Dictionary in offer.get("actions", []):
+		if a["type"] == "meal":
+			return true
+	return false
+
+
 func test_winter_fuel_is_bought_up_in_autumn() -> void:
 	_village()
 	var smith: Household = h["smith"]

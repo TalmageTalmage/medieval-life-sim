@@ -22,8 +22,8 @@ extends SceneTree
 ##
 ## Usage: godot --headless --path game -s res://tests/barn_test.gd -- [options]
 ##   --seeds=1-4      seeds to run (a range "1-4", a list "1,3,7" or one seed; default 1-4)
-##   --burn-day=N     the day the barn burns, at noon (default 9: the 2nd day of the first autumn,
-##                    the harvest in)
+##   --burn-day=N     the day the barn burns, at noon, as a day index from 0 (default 9: the 10th day,
+##                    the 2nd of the first autumn, the harvest in; 10 is Harvest home, a feast day)
 ##   --days=N         days to run in all (default 24: through to the next harvest)
 ## Exit code 1 if any seed's ledger finds unexplained changes or the verdict fails.
 
