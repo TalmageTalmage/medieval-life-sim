@@ -68,6 +68,9 @@ extends SimSystem
 ## the ground if they can't carry them. A tool loses 1 durability per use.
 
 const WALK_TILES_PER_SECOND := 3.0  # GDD §41
+## What the woodward's log drag takes in one load (D72 a): a felled tree's three logs and its bark,
+## with the axe. A take marked "drag" may load the one taking it up to this.
+const DRAG_KG := 130.0
 const DIAGONAL := 1.41421356
 const EAT_TICKS := 250  # 15 in-game minutes
 const FUEL_TICKS := 33  # 2 in-game minutes
@@ -676,7 +679,8 @@ static func _put_output(world: WorldState, p: Pawn, station: Station, item_id: S
 static func _apply_effect(world: WorldState, p: Pawn, a: Dictionary, r: RecipeDef, site: Vector2i, day: int) -> void:
 	match r.effect:
 		"fell_tree":
-			world.trees.erase(site)
+			# Coppice (D72 a): the stump sprouts again, a sapling where the tree stood.
+			world.trees[site] = {"stage": "sapling", "since": day}
 		"remove_deadwood":
 			var left := int(world.deadwood.get(site, 0)) - 1
 			if left <= 0:
@@ -706,6 +710,8 @@ func _take(world: WorldState, p: Pawn, a: Dictionary) -> int:
 	var d := world.content.item(item_id)
 	var unit := d.weight_kg(1)
 	var room := p.carry_capacity_kg(world.content) - p.carried_kg(world.content)
+	if a.get("drag", false):  # the woodward's log drag (D72 a): a tree's logs home in one load
+		room = maxf(room, DRAG_KG - p.carried_kg(world.content))
 	var limit := mini(int(a["qty"]), floori(room / unit + 0.000001) if unit > 0.0 else int(a["qty"]))
 	var day := world.clock.day_index()
 	var moved := 0

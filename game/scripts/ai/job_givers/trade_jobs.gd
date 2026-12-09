@@ -85,17 +85,16 @@ class Woodward extends JobGiver:
 				var actions: Array = []
 				actions.append_array(axe)
 				actions.append_array(JobScripts.work_site("fell_tree", tree))
+				# The yard's log drag (D72 a): what didn't fit in the arms, the tree's other logs and its
+				# bark, goes on the drag, and all of it home to the block in one trip.
+				for item_id: String in ["log", "bark"]:
+					var drag := JobScripts.take(WorldState.ground_ref(tree), item_id, 3 if item_id == "log" else 2000)
+					drag["drag"] = true
+					actions.append(_optional(drag))
 				var pile := "station:%d" % block.id
 				actions.append(JobScripts.go(block.tile))
 				actions.append(JobScripts.drop(pile, "log"))
 				actions.append(_optional(JobScripts.drop(pile, "bark")))  # the bark stripped from it (D35)
-				for i in 2:
-					actions.append(JobScripts.go(tree))
-					actions.append(JobScripts.take(WorldState.ground_ref(tree), "log", 1))
-					actions.append(_optional(JobScripts.take(WorldState.ground_ref(tree), "bark", 2000)))
-					actions.append(JobScripts.go(block.tile))
-					actions.append(JobScripts.drop(pile, "log"))
-					actions.append(_optional(JobScripts.drop(pile, "bark")))
 				return job(55.0, "ww:%d:fell" % hid, actions)
 		var firewood := HouseholdPlanner.trade_stock(ctx.world, ctx.household, "firewood")
 		if logs >= 1 and axe != null and firewood < ctx.target("firewood", FIREWOOD_TARGET) and ctx.is_free("ww:%d:split" % hid):

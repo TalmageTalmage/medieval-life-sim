@@ -708,7 +708,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 
 | Recipe | Where | Inputs | Tool | Skill | Time | Output |
 |---|---|---|---|---|---|---|
-| Fell & buck tree | lord's forest (licence) | — | axe | Woodcutting | 45 min | 3 logs + 2 kg bark |
+| Fell & buck tree | lord's forest (licence) | — | axe | Woodcutting | 45 min | 3 logs + 2 kg bark; a sapling where it stood (coppice) |
 | Gather deadwood | forest floor | — | — | Foraging | 15 min | 1 firewood |
 | Split firewood | chopping block | 1 log | axe | Woodcutting | 20 min | 5 firewood |
 | Saw planks | sawpit | 1 log | — | Carpentry | 40 min | 4 planks |
@@ -796,6 +796,8 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Growth**: saplings mature in 32 days, and mature trees spread saplings: each has a 3% chance a day to seed one on open forest floor within 4 tiles, unless 3 trees already stand within 2 tiles of it (about 120 a year across a forest of 250).
 - **The forest**: about 350 mature trees (250 about the woodward's yard, a stand of 100 north of Hale Market). A sustainable cut is about 170 a year; both settlements together need about 80 (fuel, charcoal and planks, after deadwood). The town's stand drops about 4 bundles of deadwood a day.
 - **Deadwood**: 1 bundle appears per 25 mature trees per day (about 10 a day), on random forest-floor tiles.
+- **Coppice** (D72 a, step 15c): a felled tree's stump sprouts again, a sapling where it stood, which matures in 32 days like any other. So the woodward's cut grows back where he cuts it, and his walk to the trees stops lengthening (without it, the nearest mature tree to his block was 11 tiles away on day 0 and 90 by day 55). A tree that burns is gone.
+- **The log drag** (D72 a): the woodward, or a hand hired to fell, brings a felled tree's three logs and its bark home to the chopping block in one trip, on the yard's drag (up to 130 kg a load, the axe with them), instead of three trips. A felling trip was about 2¾ hours, three quarters of it walking.
 
 **Deer**
 - **Population**: 16, with a capacity of 24 and +25% net growth a year. Below 4, there are no births.

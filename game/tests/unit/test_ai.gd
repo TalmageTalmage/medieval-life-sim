@@ -129,10 +129,18 @@ func test_the_woodward_fells_when_logs_run_low() -> void:
 	var logs: Array[ItemStack] = block.pile.take("log", 6, w.ids)
 	for s in logs:
 		w.ledger.consumed("log", s.quantity, "test")
-	var trees_before := w.trees.size()
+	var trees_before := _mature_trees(w)
 	w.run_ticks(w.ticks_until_next_day() + 18 * SimClock.TICKS_PER_HOUR)
-	check(w.trees.size() < trees_before, "felled %d trees" % (trees_before - w.trees.size()))
+	check(_mature_trees(w) < trees_before, "felled %d trees" % (trees_before - _mature_trees(w)))
 	assert_eq(w.ledger_problems.size(), 0, str(w.ledger_problems))
+
+
+func _mature_trees(w: WorldState) -> int:
+	var n := 0
+	for tile: Vector2i in w.trees:
+		if str(w.trees[tile]["stage"]) == "mature":
+			n += 1
+	return n
 
 
 func test_the_village_is_deterministic() -> void:

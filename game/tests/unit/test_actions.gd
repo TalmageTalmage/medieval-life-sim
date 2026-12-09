@@ -2,6 +2,7 @@ extends TestCase
 ## Timed actions: walking, work at stations and sites, eating, sleeping, fuelling (GDD §30, §32).
 
 const KG := 1000
+const TradeJobs := preload("res://scripts/ai/job_givers/trade_jobs.gd")
 
 
 ## A built village plus one person in a household, standing at its home.
@@ -98,7 +99,8 @@ func test_felling_with_and_without_the_licence() -> void:
 	p.actions = JobScripts.work_site("fell_tree", tree)
 	_run_until_idle(w, p)
 	assert_eq(p.last_failure, "")
-	assert_false(w.trees.has(tree))
+	assert_eq(str(w.trees[tree]["stage"]), "sapling", "coppice (D72): the stump sprouts again")
+	assert_eq(int(w.trees[tree]["since"]), w.clock.day_index())
 	assert_eq(p.inventory.count("log") + w.ground_at(tree).count("log"), 3)
 	assert_eq(p.inventory.count("log"), 1, "carries one log with his axe; two left on the ground")
 	assert_eq(w.ground_at(tree).count("log", p.owner_key()), 2)
@@ -113,6 +115,45 @@ func test_felling_with_and_without_the_licence() -> void:
 	assert_eq(thief.inventory.count("log", "faction:barony_of_hale"), 1)
 	assert_eq(w2.events.size(), 1)
 	assert_eq(w2.events[0]["crime"], "timber_theft")
+
+
+## D72: the woodward fells and drags the tree's three logs and its bark to his chopping block
+## in one trip, and the tree's stump is left to sprout again.
+func test_the_woodward_drags_a_trees_logs_home_in_one_trip() -> void:
+	var s := _setup("woodward")
+	var w: WorldState = s["w"]
+	var p: Pawn = s["p"]
+	var home: Household = s["home"]
+	_give(w, p, "axe", 1)
+	var block := JobScripts.household_station(w, home.id, "chopping_block")
+	for stack: ItemStack in block.pile.stacks.duplicate():
+		w.destroy_items(block.pile, stack, stack.quantity, "test")
+	w.clock.tick = 7 * SimClock.TICKS_PER_HOUR
+	var offer: Dictionary = TradeJobs.Woodward.new().offer(AIContext.new(w, p, w.clock.tick, {}, {}))
+	assert_eq(str(offer.get("tag", "")), "ww:%d:fell" % home.id, "logs run low: he fells")
+	var walks := 0
+	for a: Dictionary in offer["actions"]:
+		if str(a["type"]) == "move":
+			walks += 1
+	assert_eq(walks, 2, "out to the tree and back, once")
+	var mature := _mature_trees(w)
+	p.actions = offer["actions"]
+	_run_until_idle(w, p)
+	assert_eq(block.pile.count("log", home.owner_key()), 3, "all three logs at the block")
+	assert_eq(block.pile.count("bark", home.owner_key()), 2000, "and the bark")
+	assert_eq(p.inventory.count("log"), 0)
+	assert_eq(_mature_trees(w), mature - 1)
+	assert_eq(w.trees.size(), 350, "a sapling where it stood")
+	check(p.carried_kg(w.content) <= p.carry_capacity_kg(w.content), "nothing left on him beyond his own load")
+	assert_eq(w.ledger_problems.size(), 0, str(w.ledger_problems))
+
+
+func _mature_trees(w: WorldState) -> int:
+	var n := 0
+	for tile: Vector2i in w.trees:
+		if str(w.trees[tile]["stage"]) == "mature":
+			n += 1
+	return n
 
 
 func test_gathering_deadwood() -> void:
@@ -257,7 +298,8 @@ func test_the_demo_woodcutting_round() -> void:
 	p.actions = JobScripts.woodcutting_round(w, p)
 	var ticks := _run_until_idle(w, p)
 	assert_eq(p.last_failure, "")
-	assert_eq(w.trees.size(), 349)
+	assert_eq(_mature_trees(w), 349)
+	assert_eq(w.trees.size(), 350, "a sapling where it stood")
 	assert_eq(home.stores.count("firewood"), firewood_before + 8 - 1, "brought 8 home, burned 1")
 	var block := JobScripts.household_station(w, home.id, "chopping_block")
 	assert_eq(block.pile.count("firewood"), 7, "15 split, 8 taken home")
