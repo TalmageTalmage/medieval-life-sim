@@ -453,6 +453,33 @@ func test_too_little_coin_for_a_lot_buys_food_at_a_counter() -> void:
 	assert_eq(int(take.get("qty", 0)), 2, "with the 2f it has")
 
 
+## The lord's feast grain (Feasts.plan_eve) isn't the manor's own food: no ready food is bought
+## in its place, and the manor short of food still buys its own (the survey's seed 5-8 lane
+## broke on the feast's bid, which has no bid multiple).
+func test_the_feast_grain_isnt_made_up_with_ready_food() -> void:
+	var built := _village()
+	var w: WorldState = built[0]
+	var h: Dictionary = built[1]
+	var manor: Household = h["manor"]
+	_no_food_but_the_hunters(w, h)
+	HouseholdPlanner.plan_all(w)
+	manor.plan["orders"]["buy"] = [{"item": "grain", "qty": 50 * KG, "price": 0.002, "feast": true}]
+	w.market.cancel(manor.settlement, manor.owner_key())
+	w.market.post(w, manor.settlement, "bid", manor.owner_key(), "grain", 50 * KG, 0.002)
+	manor.plan["orders"]["left_f"] = 0.0
+	HouseholdPlanner.plan_shopping(w, manor)
+	for entry: Dictionary in manor.plan["shopping"]:
+		assert_false(HouseholdPlanner.READY_FOOD.has(str(entry["item"])) and not entry.get("comfort", false),
+			"no %s for the feast's grain" % entry["item"])
+	check(float(manor.plan["food"]["urgency"]) >= HouseholdPlanner.TRIP_URGENCY, "the manor short of food: %.2f" % manor.plan["food"]["urgency"])
+	manor.plan["orders"]["left_f"] = 20.0
+	HouseholdPlanner.plan_shopping(w, manor)
+	var venison := false
+	for entry: Dictionary in manor.plan["shopping"]:
+		venison = venison or entry["item"] == "venison_smoked"
+	assert_true(venison, "its own meals, with its own coin")
+
+
 ## The woodward counts its fuel like everyone else (D36), its chopping block's firewood and
 ## logs too; with none anywhere it rations, bids for firewood and gathers deadwood.
 func test_the_woodward_plans_its_own_fuel() -> void:

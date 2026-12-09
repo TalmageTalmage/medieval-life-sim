@@ -391,7 +391,7 @@ static func plan_shopping(world: WorldState, h: Household) -> void:
 			shopping.append({"item": item_id, "qty": open, "max": float(o["price"]) * Shops.RETAIL_MARKUP, "urgency": u})
 			continue
 		var elsewhere := _shop_elsewhere(world, h, item_id, open, float(o["price"]))
-		if elsewhere.is_empty() and item_id != "firewood" and not food_instead:
+		if elsewhere.is_empty() and item_id != "firewood" and not food_instead and not o.get("feast", false):
 			var instead := _food_instead(world, h, float(o["bid_mult"]), shopping)
 			food_instead = not instead.is_empty()
 			if food_instead:
@@ -451,10 +451,10 @@ static func _shop_elsewhere(world: WorldState, h: Household, item_id: String, qt
 	return {}
 
 
-## Whether today's orders bid for food: grain or a ready food.
+## Whether today's orders bid for its own food: grain or a ready food (not the lord's feast grain).
 static func _bids_for_food(plan: Dictionary) -> bool:
 	for o in plan["orders"]["buy"]:
-		if str(o["item"]) == "grain" or READY_FOOD.has(str(o["item"])):
+		if (str(o["item"]) == "grain" or READY_FOOD.has(str(o["item"]))) and not o.get("feast", false):
 			return true
 	return false
 
