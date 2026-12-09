@@ -435,6 +435,43 @@ func test_a_lost_flail_is_bought_again() -> void:
 
 
 
+## A tool it can't do without worn to nothing is as good as none (step 15c): bought first, though
+## no smith can mend the old one (seeds 3 and 12: the woodward's axe wore out at home while the
+## smith had no charcoal, and his firewood stopped for good).
+func test_an_axe_worn_to_nothing_is_bought_again() -> void:
+	_village()
+	var ww: Household = h["woodward"]
+	var key := ww.owner_key()
+	var axe: ItemStack = null
+	for inv in HouseholdPlanner._household_inventories(w, ww):
+		for stack: ItemStack in inv.stacks:
+			if stack.item_id == "axe" and stack.owner == key:
+				axe = stack
+	assert_true(axe != null, "the woodward's axe")
+	axe.durability = 0
+	var smith: Household = h["smith"]
+	for inv in HouseholdPlanner._household_inventories(w, smith):
+		for stack: ItemStack in inv.stacks.duplicate():
+			if stack.item_id == "charcoal":
+				w.destroy_items(inv, stack, stack.quantity, "test")
+	var forge := JobScripts.household_station(w, smith.id, "forge")
+	for stack: ItemStack in forge.pile.stacks.duplicate():
+		if stack.item_id == "charcoal":
+			w.destroy_items(forge.pile, stack, stack.quantity, "test")
+	assert_eq(Services.repair_room(w, smith), 0, "the smith can't mend it")
+	ww.plan = HouseholdPlanner.plan_household(w, ww)
+	assert_eq(ww.plan["missing"], ["axe"], "worn to nothing: as good as none")
+	HouseholdPlanner.plan_shopping(w, ww)
+	var axes := 0
+	for entry: Dictionary in ww.plan["shopping"]:
+		if entry["item"] == "axe" and bool(entry.get("kit", false)):
+			axes += 1
+	assert_eq(axes, 1, "a new axe bought first")
+	axe.durability = 1
+	ww.plan = HouseholdPlanner.plan_household(w, ww)
+	assert_eq(ww.plan["missing"], [], "worn, but it still cuts")
+
+
 ## The woodward keeps a flail on its shelf, so a farm that loses its only one can buy another
 ## (seed 3 in 14c: a fire burned a town farm's flail and no one made flails; it starved).
 func test_the_woodward_keeps_a_flail_for_sale() -> void:

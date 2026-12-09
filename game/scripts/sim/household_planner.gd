@@ -630,7 +630,12 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 		tool["spare"] = float(best[tool["item"]]) >= TOOL_REPLACE_BELOW
 	plan["tools"] = tools
 	plan["pot"] = best.has("pot") or not world.pots_needed  # it can cook pottage (D40)
-	var kit_had := best.duplicate()
+	# A tool worn to nothing is as good as none (step 15c): the woodward's axe worn out at home,
+	# with no smith able to mend it (no charcoal), was never replaced, and his firewood stopped.
+	var kit_had := {}
+	for item_id: String in best:
+		if float(best[item_id]) > 0.0:
+			kit_had[item_id] = best[item_id]
 	for order: Dictionary in world.services.orders_of(key):
 		kit_had[str(order["item"])] = 1.0  # at the smith's for repair: still the household's
 	plan["missing"] = missing_kit(world, h, kit_had)
