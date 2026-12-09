@@ -1167,7 +1167,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 ## 42. Phase 1 acceptance tests
 - **Determinism**: two headless runs from the same seed give identical daily hashes.
 - **Ledger**: zero unexplained item or coin changes.
-- **Stability**: a 60-day run with no player. Both settlements survive, prices stay in bounds, the deer stay above 4, and the forest isn't cut bare. The survey checks these and the trade checks below on each seed (14g): "in bounds" as never at the 4x price cap, the forest as at least half its trees standing all along, the grain prices with up to 3 days of 60 beyond 1.3x.
+- **Stability**: a 60-day run with no player. Both settlements survive, prices stay in bounds, the deer stay above 4, and the forest isn't cut bare. The survey checks these and the trade checks below on each seed (14g): "in bounds" as never at the 4x price cap, the forest as at least half its mature trees standing all along (saplings, a felled tree's coppice among them, aren't counted), the grain prices with up to 3 days of 60 beyond 1.3x.
 - **Planner**: in a normal year every household keeps its seed and has its winter fuel in stock by the start of winter (fuel bought and waiting to be fetched counts; the 10% margin doesn't). The headless sim and the survey check this at the start of each winter.
 - **How the survey's checks are judged** (D70): each of the stability, planner and trade checks on 12 seeds of 16 or more (three quarters of the seeds run, as D67 judges the success test), and winter fuel in for three quarters of household-winters or more; judged after a part for fuel and coin (15c).
 - **Trade**:

@@ -24,7 +24,7 @@ const GRAIN_RATIO := 1.3
 const GRAIN_RATIO_DAYS_OUT := 3  # "about": up to 3 days of 60 outside
 const COIN_DRIFT := 0.3
 const DEER_ABOVE := 4
-const FOREST_KEPT := 0.5  # "not cut bare": at least half the trees standing all along
+const FOREST_KEPT := 0.5  # "not cut bare": at least half the mature trees standing all along (a stump's sapling isn't one, D72)
 const TOOLS := ["axe", "sickle", "knife", "flail", "pot"]
 const DEATHS_SHOWN := 6
 
@@ -137,7 +137,7 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 	var cold := [0, 0]  # household-days in winter rationing fuel (the hearth let go out between meals), of all
 	# GDD §42's stability and trade checks.
 	var coin_start := _coin_by_settlement(world)
-	var trees_start := world.trees.size()
+	var trees_start := _mature_trees(world)
 	var check := {"trees_low": trees_start, "deer_low": world.herd("deer").size(), "ratio_out": 0, "ratio_max": 1.0,
 		"at_cap": {}}
 	for d in days:
@@ -159,7 +159,7 @@ func _run_seed(seed_value: int, days: int, every: int) -> Dictionary:
 				hires.append({"task": str(hire["task"]), "employer": _label(world.households.get(int(hire["employer"]))),
 					"worker": _label(world.households.get(worker.household_id) if worker != null else null),
 					"wage_f": int(hire["wage_f"]), "worked": bool(hire["worked"]), "paid": bool(hire["paid"])})
-		check["trees_low"] = mini(int(check["trees_low"]), world.trees.size())
+		check["trees_low"] = mini(int(check["trees_low"]), _mature_trees(world))
 		check["deer_low"] = mini(int(check["deer_low"]), world.herd("deer").size())
 		var grain_prices: Array[float] = []
 		for settlement in world.market.settlements():
@@ -312,6 +312,15 @@ static func _sales_text(sales: Dictionary) -> String:
 		int(sales.get("repair_taken_back", 0)), int(sales.get("inn_meal", 0))]
 
 
+## The forest's mature trees (saplings, a felled tree's coppice among them, aren't counted).
+static func _mature_trees(world: WorldState) -> int:
+	var n := 0
+	for tile: Vector2i in world.trees:
+		if str(world.trees[tile]["stage"]) == "mature":
+			n += 1
+	return n
+
+
 ## Each settlement's households' coin.
 static func _coin_by_settlement(world: WorldState) -> Dictionary:
 	var out := {}
@@ -360,7 +369,7 @@ static func _checks(world: WorldState, check: Dictionary, coin_start: Dictionary
 	marks["never at the cap"] = at_cap.is_empty()
 	lines.append("§42 prices: grain on the two boards beyond 1.3x of each other on %d of %d days (widest %.2fx); days at the 4x cap: %s" % [
 		int(check["ratio_out"]), days, float(check["ratio_max"]), ", ".join(cap_parts) if not cap_parts.is_empty() else "none"])
-	lines.append("§42 nature: deer at least %d; trees at least %d of %d (%.0f%%)" % [int(check["deer_low"]), int(check["trees_low"]),
+	lines.append("§42 nature: deer at least %d; mature trees at least %d of %d (%.0f%%)" % [int(check["deer_low"]), int(check["trees_low"]),
 		trees_start, 100.0 * int(check["trees_low"]) / maxf(trees_start, 1.0)])
 	var between: Dictionary = world.stats.get("between", {})
 	var to_town: Dictionary = between.get("hamlet>hale_market", {})
