@@ -380,6 +380,7 @@ static func plan_shopping(world: WorldState, h: Household) -> void:
 	if not world.pots_needed and not _has_item(world, h, "pot"):
 		# Pots not needed (D40): one is still bought when there's coin, like a worn tool.
 		shopping.append({"item": "pot", "qty": 1, "max": kit_budget(world, h, "pot") / 1.25, "urgency": 0.0})
+	var food_instead := false
 	for o in plan["orders"]["buy"]:
 		var item_id := str(o["item"])
 		var u := float(plan["fuel"]["urgency"]) if item_id == "firewood" else float(plan["food"]["urgency"])
@@ -390,9 +391,25 @@ static func plan_shopping(world: WorldState, h: Household) -> void:
 			shopping.append({"item": item_id, "qty": open, "max": float(o["price"]) * Shops.RETAIL_MARKUP, "urgency": u})
 			continue
 		var elsewhere := _shop_elsewhere(world, h, item_id, open, float(o["price"]))
+		if elsewhere.is_empty() and item_id != "firewood" and not food_instead:
+			var instead := _food_instead(world, h, float(o["bid_mult"]), shopping)
+			food_instead = not instead.is_empty()
+			if food_instead:
+				instead["urgency"] = u
+				_add_food(shopping, instead)
+			continue
 		if not elsewhere.is_empty():
 			elsewhere["urgency"] = u
 			shopping.append(elsewhere)
+	# Food wanted urgently with no bid for it at all (its coin short of a whole lot on the board):
+	# a ready food at a counter, as far as its coin goes (a counter sells any quantity), as above.
+	var food: Dictionary = plan["food"]
+	if float(food.get("urgency", 0.0)) >= TRIP_URGENCY and not _bids_for_food(plan) \
+			and float(plan["orders"].get("left_f", 0.0)) >= 1.0:
+		var instead := _food_instead(world, h, minf(1.0 + 1.5 * float(food["urgency"]), MAX_BID), shopping)
+		if not instead.is_empty():
+			instead["urgency"] = float(food["urgency"])
+			_add_food(shopping, instead)
 	if h.role == "hunter":
 		var arrows := 0
 		for inv in _household_inventories(world, h):
@@ -432,6 +449,58 @@ static func _shop_elsewhere(world: WorldState, h: Household, item_id: String, qt
 						and Shops.unit_price(world, shop, head, option) <= max_unit:
 					return {"item": option, "qty": n, "max": max_unit}
 	return {}
+
+
+## Whether today's orders bid for food: grain or a ready food.
+static func _bids_for_food(plan: Dictionary) -> bool:
+	for o in plan["orders"]["buy"]:
+		if str(o["item"]) == "grain" or READY_FOOD.has(str(o["item"])):
+			return true
+	return false
+
+
+## When no shop sells the food it bids for, nor one in the other settlement a ready food for
+## it (_shop_elsewhere): a ready food for the meals it's short of (less ready food already on its
+## shopping list), at up to what a meal of bread would cost at a counter at its bid (the bid's
+## multiple of the bread's reference price, x1.25), at a shop in its own settlement first, then
+## the other's; or {}. So a household that buys grain to cook or bake, in a year when nobody
+## sells grain, buys the hunter's venison rather than starve with coin (the hamlet's bakers on
+## seed 15, step 15b).
+static func _food_instead(world: WorldState, h: Household, bid_mult: float, shopping: Array) -> Dictionary:
+	var food: Dictionary = h.plan.get("food", {})
+	var meals := float(food.get("need_meals", 0.0)) - float(food.get("have_meals", 0.0))
+	for entry: Dictionary in shopping:  # less the ready food already to be bought
+		if READY_FOOD.has(str(entry["item"])) and not entry.get("comfort", false):
+			meals -= int(entry["qty"]) * _meals_per_unit(world, str(entry["item"]))
+	if meals <= 0.0:
+		return {}
+	var per_meal := world.price_of("bread", h.settlement) * bid_mult * Shops.RETAIL_MARKUP / _meals_per_unit(world, "bread")
+	var head := Market.head(world, h.owner_key())
+	var places: Array = [h.settlement]
+	for settlement in world.market.settlements():
+		if settlement != h.settlement:
+			places.append(settlement)
+	for settlement: String in places:
+		for option: String in AIContext.FOOD_PREFERENCE:
+			var each := _meals_per_unit(world, option)
+			var max_unit := per_meal * each
+			for shop in Shops.sellers(world, settlement, option):
+				if shop != h and Shops.for_sale(world, shop, option, settlement) > 0 \
+						and Shops.unit_price(world, shop, head, option) <= max_unit:
+					return {"item": option, "qty": ceili(meals / each), "max": max_unit}
+	return {}
+
+
+## Adds food to the shopping list, to an entry for the same food if there is one (one purchase
+## marks every entry for its item done).
+static func _add_food(shopping: Array, entry: Dictionary) -> void:
+	for other: Dictionary in shopping:
+		if other["item"] == entry["item"] and not other.get("comfort", false):
+			other["qty"] = int(other["qty"]) + int(entry["qty"])
+			other["max"] = maxf(float(other["max"]), float(entry["max"]))
+			other["urgency"] = maxf(float(other.get("urgency", 0.0)), float(entry["urgency"]))
+			return
+	shopping.append(entry)
 
 
 ## Meals in one base unit of a food (a loaf: 1; a gram of smoked venison: 0.002).

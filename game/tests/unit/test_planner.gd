@@ -359,8 +359,98 @@ func test_venison_from_the_hunter_when_no_bread_anywhere() -> void:
 			venison = entry
 	assert_false(venison.is_empty(), "venison to buy at the hunter's")
 	var open := w.market.open_qty(inn.settlement, inn.owner_key(), "bread", "bid")
-	assert_eq(int(venison["qty"]), open * 500, "a meal is 500 g")
+	var food: Dictionary = inn.plan["food"]
+	var meals := float(food["need_meals"]) - float(food["have_meals"])
+	assert_true(int(venison["qty"]) >= open * 500, "a meal is 500 g")
+	assert_eq(int(venison["qty"]), open * 500 + ceili((meals - open) / 0.002),
+		"its grain's meals too, none of that for sale either (step 15b)")
 	assert_near(float(venison["max"]), float(bread_bid["price"]) * Shops.RETAIL_MARKUP / 500.0, 0.000001, "the bread's price a meal")
+
+
+## A dearth: no food anywhere, at home, in the barns or for sale, but the hunter's 20 kg of
+## smoked venison.
+func _no_food_but_the_hunters(w: WorldState, h: Dictionary) -> void:
+	var hunter: Household = h["hunter"]
+	for key in h:
+		var other: Household = h[key]
+		_clear(w, other.stores, other.owner_key(), ["grain", "bread", "pottage", "venison_smoked", "venison_roast", "flour", "dough"])
+	for s in w.stations_of("barn"):
+		for stack: ItemStack in s.pile.stacks.duplicate():
+			if stack.item_id == "grain":
+				w.destroy_items(s.pile, stack, stack.quantity, "test")
+	w.create_items(hunter.stores, "venison_smoked", 20 * KG, hunter.owner_key(), "test")
+
+
+## A household that buys grain (a baker's) in a year when nobody sells any buys the hunter's
+## venison in its own settlement rather than starve with coin, for the meals it's short of, at
+## up to a loaf's counter price a meal at its bid (the hamlet's bakers on seed 15, step 15b).
+func test_a_baker_with_no_grain_to_buy_buys_venison_at_home() -> void:
+	var built := _village()
+	var w: WorldState = built[0]
+	var h: Dictionary = built[1]
+	var people: Dictionary = built[2]
+	var baker: Household = h["h_baker"]
+	var hunter: Household = h["hunter"]
+	assert_eq(baker.settlement, hunter.settlement, "the hunter lives in the hamlet")
+	_no_food_but_the_hunters(w, h)
+	for s in w.market.settlements():
+		baker.known_boards[str(s)] = {"day": 0, "offered": {}}  # no board known to sell grain
+	HouseholdPlanner.plan_all(w)
+	var grain_bid: Dictionary = {}
+	for o: Dictionary in baker.plan["orders"]["buy"]:
+		if o["item"] == "grain" and grain_bid.is_empty():
+			grain_bid = o  # its first, at the urgent bid
+	assert_false(grain_bid.is_empty(), "it bids for grain")
+	var venison: Dictionary = {}
+	for entry: Dictionary in baker.plan["shopping"]:
+		if entry["item"] == "venison_smoked":
+			venison = entry
+	assert_false(venison.is_empty(), "venison to buy at the hunter's")
+	var food: Dictionary = baker.plan["food"]
+	var meals := float(food["need_meals"]) - float(food["have_meals"])
+	assert_eq(int(venison["qty"]), ceili(meals / 0.002), "the meals it's short of, 500 g a meal")
+	var per_meal := w.price_of("bread", baker.settlement) * float(grain_bid["bid_mult"]) * Shops.RETAIL_MARKUP
+	assert_near(float(venison["max"]), per_meal * 0.002, 0.000001, "a loaf's price a meal at the bid")
+	w.clock.tick = w.clock.day_index() * SimClock.TICKS_PER_DAY + 8 * SimClock.TICKS_PER_HOUR
+	var offer := MarketJobs.Shopping.new().offer(AIContext.new(w, people["h_baker"][0], w.clock.tick, {}, {}))
+	var buy: Dictionary = {}
+	for a: Dictionary in offer.get("actions", []):
+		if a["type"] == "buy":
+			buy = a
+	assert_eq(int(buy.get("shop", 0)), hunter.id, "to the hunter's, in its own settlement")
+
+
+## A household too short of coin to bid for a whole lot of food on the board buys ready food at
+## a counter, as far as its coin goes (step 15b: the inn on seed 15, 12f against a lot of grain
+## in the dearth).
+func test_too_little_coin_for_a_lot_buys_food_at_a_counter() -> void:
+	var built := _village()
+	var w: WorldState = built[0]
+	var h: Dictionary = built[1]
+	var people: Dictionary = built[2]
+	var inn: Household = h["inn"]
+	_no_food_but_the_hunters(w, h)
+	_clear(w, inn.stores, inn.owner_key(), ["coin"])
+	for pawn: Pawn in people["inn"]:
+		_clear(w, pawn.inventory, inn.owner_key(), ["coin"])
+	w.create_items(inn.stores, "coin", 2, inn.owner_key(), "test")
+	for s in w.market.settlements():
+		inn.known_boards[str(s)] = {"day": 0, "offered": {}}
+	HouseholdPlanner.plan_all(w)
+	check(float(inn.plan["food"]["urgency"]) >= HouseholdPlanner.TRIP_URGENCY, "starving: %.2f" % inn.plan["food"]["urgency"])
+	assert_false(HouseholdPlanner._bids_for_food(inn.plan), "2f is short of any lot of food")
+	var venison: Dictionary = {}
+	for entry: Dictionary in inn.plan["shopping"]:
+		if entry["item"] == "venison_smoked":
+			venison = entry
+	assert_false(venison.is_empty(), "venison to buy at the hunter's counter")
+	w.clock.tick = w.clock.day_index() * SimClock.TICKS_PER_DAY + 8 * SimClock.TICKS_PER_HOUR
+	var offer := MarketJobs.Shopping.new().offer(AIContext.new(w, people["inn"][0], w.clock.tick, {}, {}))
+	var take: Dictionary = {}
+	for a: Dictionary in offer.get("actions", []):
+		if a["type"] == "take" and a.get("item", "") == "coin":
+			take = a
+	assert_eq(int(take.get("qty", 0)), 2, "with the 2f it has")
 
 
 ## The woodward counts its fuel like everyone else (D36), its chopping block's firewood and
