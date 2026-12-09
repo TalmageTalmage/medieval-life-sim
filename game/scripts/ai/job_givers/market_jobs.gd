@@ -425,19 +425,50 @@ class Carter extends JobGiver:
 					{"type": "eat", "item": item_id}])
 		return {}
 
-	## The household's adult (alive and awake) nearest the cart, ties to the first listed; null if none.
-	static func nearest_driver(ctx: AIContext, cart: Cart) -> Pawn:
+	## Who may drive the cart's next run: an adult of the household in reach of it, or, when none
+	## is, the one nearest it (alive and awake; ties to the first listed). So one waiting by the cart
+	## in the other settlement isn't held up by one setting out from home (step 15b), and two by it
+	## at home don't each leave it to the other.
+	static func may_drive(world: WorldState, household: Household, cart: Cart, p: Pawn) -> bool:
+		var at := Vector2(cart.tile)
+		if Vector2(p.tile).distance_to(at) <= REACH_TILES:
+			return true
+		var day := world.clock.day_index()
 		var best: Pawn = null
 		var best_d := INF
-		for pawn_id in ctx.household.member_ids:
-			var p: Pawn = ctx.world.people[pawn_id]
-			if not p.alive or p.asleep or p.age_years(ctx.day) < AIContext.ADULT_AGE:
+		for pawn_id in household.member_ids:
+			var q: Pawn = world.people[pawn_id]
+			if not q.alive or q.asleep or q.age_years(day) < AIContext.ADULT_AGE:
 				continue
-			var d := Vector2(p.tile).distance_squared_to(Vector2(cart.tile))
+			var d := Vector2(q.tile).distance_to(at)
+			if d <= REACH_TILES:
+				return false  # someone's by the cart
 			if d < best_d:
 				best_d = d
-				best = p
-		return best
+				best = q
+		return best == p
+
+	## Whether an adult of the carter's household, busy at something else, should drop it for the
+	## cart's run now due (D68 a; AISystem's interrupts): the cart stands with nobody to drive it,
+	## the run is due, nobody else of the household is on the way to drive, and they may drive it.
+	static func drive_due(world: WorldState, p: Pawn) -> bool:
+		if p.household_id == 0 or p.asleep or UNTETHERED.has(p.job_kind):
+			return false
+		var household: Household = world.households.get(p.household_id)
+		if household == null or household.role != "carter" or p.age_years(world.clock.day_index()) < AIContext.ADULT_AGE:
+			return false
+		var cart := CartSystem.cart_of(world, household.id)
+		if cart == null or cart.at == "" or cart.driver_id != 0 or not cart.mule_fed:
+			return false
+		var departure := cart.next_departure()
+		var hour := world.clock.hour_of_day()
+		if departure.is_empty() or hour < float(departure[1]) - DRIVE_LEAD_HOURS:
+			return false
+		var tag := "drive:%d" % cart.id
+		for pawn_id in household.member_ids:
+			if (world.people[pawn_id] as Pawn).job == tag:
+				return false
+		return hour >= float(departure[1]) + ANYONE_AFTER_HOURS or may_drive(world, household, cart, p)
 
 	func offer(ctx: AIContext) -> Dictionary:
 		if not ctx.is_adult() or not ctx.has_home() or ctx.household.role != "carter":
@@ -451,11 +482,11 @@ class Carter extends JobGiver:
 		var home := home_ref(ctx)
 		var departure := cart.next_departure()
 		# Time to drive: from wherever the carter is (a cart left at the other stop is fetched), by
-		# whoever of the household is nearest the cart (step 15b: not the one at home in the other
-		# settlement while the other waits by it), or by anyone once the run is half an hour late.
+		# one of the household who may (may_drive: in reach of the cart, or the nearest when nobody
+		# is), or by anyone once the run is half an hour late.
 		if not departure.is_empty() and cart.driver_id == 0 and cart.mule_fed \
 				and ctx.hour >= float(departure[1]) - DRIVE_LEAD_HOURS and ctx.is_free("drive:%d" % cart.id) \
-				and (ctx.hour >= float(departure[1]) + ANYONE_AFTER_HOURS or nearest_driver(ctx, cart) == ctx.pawn):
+				and (ctx.hour >= float(departure[1]) + ANYONE_AFTER_HOURS or may_drive(world, ctx.household, cart, ctx.pawn)):
 			var actions: Array = []
 			if cart.at == ctx.household.settlement:
 				var purse := mini(ctx.home_count("coin"), world.market.free_coin(world, key) - CarterTrade.KEEP_COIN_F)

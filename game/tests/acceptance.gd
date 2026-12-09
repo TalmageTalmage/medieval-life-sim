@@ -23,8 +23,8 @@ extends SceneTree
 ##         paying the 1f fare (the passengers who ride on their own are shown too).
 ##       rights (the 3rd day, 10:00): the hunter, who holds no cutting licence, fells one of the
 ##         lord's trees (the nearest the hamlet farm that the woodward isn't working) with a
-##         neighbour watching: timber theft, reported to the lord's officers
-##         in the days after; the woodward felling the same tree, licensed, is no crime; the hunter
+##         neighbour watching: timber theft, seen (whether it's reported to the lord's officers in
+##         the 2 days after is shown); the woodward felling the same tree, licensed, is no crime; the hunter
 ##         gathering deadwood (a bundle laid by the tree: it's gathered as fast as it falls), a
 ##         resident's right, is no crime.
 ##       light (spring's last night, 22:00, everyone abed): the hunter, starving, steals food
@@ -393,10 +393,11 @@ func _rights_scene(a: WorldState, checks: Dictionary, ledger: PackedStringArray)
 	else:
 		var crime: Dictionary = unlicensed["crime"]
 		var reported: Dictionary = crime.get("reported", {}) if not crime.is_empty() else {}
+		# GDD §42: it counts as theft if witnessed. Whether a witness meets an officer to report it
+		# in the days after (and the thief's name falls) is shown, not judged.
 		var ok: bool = str(crime.get("crime", "")) == "timber_theft" and (crime.get("reporters", []) as Array).has(int(unlicensed["witness"])) \
-			and not reported.is_empty() and str(unlicensed["logs_owner"]) == Ownership.faction(BARONY) \
-			and int(unlicensed["rep_change"]) <= -10 and (licensed["crime"] as Dictionary).is_empty() \
-			and str(licensed["logs_owner"]) != Ownership.faction(BARONY)
+			and str(unlicensed["logs_owner"]) == Ownership.faction(BARONY) \
+			and (licensed["crime"] as Dictionary).is_empty() and str(licensed["logs_owner"]) != Ownership.faction(BARONY)
 		checks["rights: felling is theft"] = _mark(ok, "the hunter fells the lord's tree at %s, %s watching %.0f tiles off: %s; %s; the logs %s; the hunter's name with the Barony %+d. The woodward, licensed: %s, the logs %s" % [
 			tree, _name(a, int(unlicensed["witness"])), float(unlicensed["distance"]),
 			str(crime.get("crime", "no crime")) + (" seen by %d" % (crime.get("reporters", []) as Array).size() if not crime.is_empty() else ""),

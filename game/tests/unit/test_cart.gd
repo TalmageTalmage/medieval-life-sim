@@ -161,6 +161,39 @@ func test_a_rider_gets_the_fare_back_if_the_cart_doesnt_leave() -> void:
 	assert_false(cart.riders().has(rider.id))
 
 
+func test_the_run_due_calls_the_one_by_the_cart_from_a_chore() -> void:
+	_village()
+	var carters: Array = people["carter"]
+	var busy: Pawn = carters[0]
+	var away: Pawn = carters[1]
+	_hold(away)
+	away.tile = cart.stops["hamlet"]
+	busy.tile = cart.tile + Vector2i(2, 0)
+	busy.actions = [{"type": "wait", "ticks": 5000}]
+	busy.job = "water:%d" % busy.household_id
+	busy.job_kind = "water"
+	w.clock.tick = SimClock.hours_to_ticks(6.5)
+	assert_false(MarketJobs.Carter.drive_due(w, busy), "not yet")
+	_run_until_hour(6.75)
+	assert_eq(busy.job, "drive:%d" % cart.id, "dropped the chore to drive")
+	_run_until_hour(7.1)
+	assert_eq(cart.at, "", "the run left on time")
+
+
+func test_nobody_gets_off_a_moving_cart() -> void:
+	_village()
+	var driver: Pawn = people["carter"][0]
+	_run_until_hour(6.6)
+	_hold(driver)
+	driver.tile = cart.tile
+	driver.actions = [{"type": "ride", "cart": cart.id, "driver": true}]
+	_run_until_hour(7.2)
+	assert_eq(cart.at, "", "on the road")
+	assert_eq(cart.driver_id, driver.id)
+	driver.hunger = 5.0
+	assert_false(AISystem._should_interrupt(w, driver), "the driver stays aboard")
+
+
 func test_a_passenger_pays_and_rides() -> void:
 	_village()
 	_run_until_hour(9.4)

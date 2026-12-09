@@ -66,8 +66,8 @@ func run(world: WorldState, tick: int) -> void:
 			if int(p.ai_cooldowns.get("interrupt", 0)) > tick:
 				continue
 			best = choose(world, p, tick, claims, sites)
-			if best.is_empty() or not (best["kind"] in ["eat", "steal", "sleep", "escape", "keep_away", "fight"]) \
-					or best["kind"] == p.job_kind:
+			if best.is_empty() or not (best["kind"] in ["eat", "steal", "sleep", "escape", "keep_away", "fight"] \
+					or str(best["tag"]).begins_with("drive:")) or best["kind"] == p.job_kind:
 				p.ai_cooldowns["interrupt"] = tick + INTERRUPT_RECHECK_TICKS
 				continue  # nothing better to drop everything for (or the same again: carry on)
 			JobSystem.abort(world, p)
@@ -227,6 +227,10 @@ static func with_torch(world: WorldState, p: Pawn, actions: Array, tick: int) ->
 ## Starving or collapsing people stop whatever else they're doing; anyone in danger from
 ## fire drops everything, sleep included.
 static func _should_interrupt(world: WorldState, p: Pawn) -> bool:
+	# Nobody gets off a cart on the road: a driver leaving it would leave it to go on alone.
+	var cart := CartSystem.riding(world, p)
+	if cart != null and cart.at == "":
+		return false
 	if p.job_kind != "escape" and FireSystem.in_danger(world, p):
 		return true
 	# The fire alarm: adults within earshot drop what they're doing for the bucket line.
@@ -235,4 +239,7 @@ static func _should_interrupt(world: WorldState, p: Pawn) -> bool:
 		return true
 	if p.job_kind == "eat" or p.job_kind == "steal" or p.job_kind == "sleep" or p.asleep:
 		return false
+	# The cart's run is due: one who may drive it drops what they're doing (D68 a).
+	if MarketJobs.Carter.drive_due(world, p):
+		return true
 	return p.hunger < 15.0 or p.hunger <= p.theft_threshold or p.rest < 8.0
