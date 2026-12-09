@@ -13,6 +13,7 @@ Each open question lists its options with the recommended one first. Values mark
   - **c**: a, and a report reaches the whole settlement (a stand-in for Phase 2's rumours): everyone in the thief's settlement thinks 15 worse of them.
   - **d**: the robbed learn only what they saw; who did it reaches them with Phase 2's rumours. Milder.
   - **Since 14e3** (2026-11-30, theft on by default): over 60 days on 16 seeds, 21 thefts with the labour board and 28 without, by the households whose trades pay least in a shortage; 31 of the 35 seen were reported. The reports change nothing for survival yet (576 and 574 alive, against 576 and 571 with theft off).
+
 ## Decided
 - **D1. Room for bad years** (2026-11-18): a food-margin pass now, so a normal year leaves a surplus that covers spoilage and a 30% dry spell; dry spells stay as designed. Done as follow-up parts 1–2f (see STATUS.md).
 - **D2. Rain chances** (2026-11-18): a, keep 35 / 20 / 40 / 30%.
