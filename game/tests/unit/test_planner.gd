@@ -453,6 +453,31 @@ func test_too_little_coin_for_a_lot_buys_food_at_a_counter() -> void:
 	assert_eq(int(take.get("qty", 0)), 2, "with the 2f it has")
 
 
+## A household that buys half its food as bread, in a dearth with no ready food anywhere, bids
+## for grain with all of it the next day: its bread bid, never filled, took its whole purse, and
+## the grain the lord's barn sold went to others (the town's smith on seed 15, step 15c).
+func test_no_bread_anywhere_means_grain_for_all_of_it_the_next_day() -> void:
+	var built := _village()
+	var w: WorldState = built[0]
+	var h: Dictionary = built[1]
+	var smith: Household = h["smith"]
+	var hunter: Household = h["hunter"]
+	_no_food_but_the_hunters(w, h)
+	_clear(w, hunter.stores, hunter.owner_key(), ["venison_smoked"])
+	for s in w.market.settlements():
+		smith.known_boards[str(s)] = {"day": 0, "offered": {}}  # no board known to sell food
+	HouseholdPlanner.plan_all(w)
+	check(float(smith.plan["food"]["urgency"]) >= HouseholdPlanner.TRIP_URGENCY, "starving: %.2f" % smith.plan["food"]["urgency"])
+	var items: Array = (smith.plan["orders"]["buy"] as Array).map(func(o: Dictionary) -> String: return str(o["item"]))
+	assert_true(items.has("bread"), "half its food as bread at first: %s" % [items])
+	assert_true(bool(smith.plan.get("no_ready_food", false)), "no ready food to be had anywhere")
+	w.clock.tick += SimClock.TICKS_PER_DAY
+	HouseholdPlanner.plan_all(w)
+	items = (smith.plan["orders"]["buy"] as Array).map(func(o: Dictionary) -> String: return str(o["item"]))
+	assert_false(items.has("bread"), "no bread bid the next day: %s" % [items])
+	assert_true(items.has("grain"), "grain for all of it: %s" % [items])
+
+
 ## The lord's feast grain (Feasts.plan_eve) isn't the manor's own food: no ready food is bought
 ## in its place, and the manor short of food still buys its own (the survey's seed 5-8 lane
 ## broke on the feast's bid, which has no bid multiple).

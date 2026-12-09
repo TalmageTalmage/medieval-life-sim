@@ -397,6 +397,8 @@ static func plan_shopping(world: WorldState, h: Household) -> void:
 			if food_instead:
 				instead["urgency"] = u
 				_add_food(shopping, instead)
+			elif READY_FOOD.has(item_id):
+				plan["no_ready_food"] = true  # none to be had anywhere: tomorrow, grain for all of it
 			continue
 		if not elsewhere.is_empty():
 			elsewhere["urgency"] = u
@@ -577,6 +579,10 @@ static func plan_household(world: WorldState, h: Household) -> Dictionary:
 	var plan := {"day": day, "members": members}
 	if members == 0:
 		return plan
+	# Yesterday's shopping found no ready food anywhere (planned again today for a loan: today's note).
+	var before: Dictionary = h.plan
+	plan["no_ready_food_seen"] = bool(before.get("no_ready_food_seen", false)) if int(before.get("day", -1)) == day \
+		else bool(before.get("no_ready_food", false))
 	var farm := not h.field_tiles.is_empty()
 	var incoming := world.market.incoming(key)
 
@@ -1421,6 +1427,8 @@ static func _orders(world: WorldState, h: Household, plan: Dictionary, seed_g: i
 			bread_share = 1.0
 		elif ready_meal_price(world, h, ready) - taste_extra(world, h, ready_id) > READY_FOOD_DEAR * pottage_meal_cost(world, h.settlement):
 			bread_share = 0.0  # ready food too dear: cook grain instead
+		elif bool(plan.get("no_ready_food_seen", false)) and float(food["urgency"]) >= TRIP_URGENCY:
+			bread_share = 0.0  # no ready food to be had yesterday, in either settlement: grain for all of it
 		var bread_meals := ceili(short_meals * bread_share)
 		var grain_meals := short_meals - bread_meals
 		var urgent := float(food["urgency"]) >= Credit.URGENT
