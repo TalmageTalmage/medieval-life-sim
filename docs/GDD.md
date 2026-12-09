@@ -524,13 +524,15 @@ Utility AI decides what to do *right now*. The planner gives each household fore
   - Loading and unloading at the stops take no time (a simplification).
 - **The driver**:
   - **Required**: the cart leaves only with its driver aboard, so it's late if the driver is.
-  - **Who drives**: the household's adult nearest the cart (awake), so one waiting by it isn't held up by one at home in the other settlement; half an hour after the run's hour, whichever of them comes first (step 15b).
+  - **Who drives** (step 15b, D68): an adult of the household in reach of the cart (40 tiles); with none in reach, the awake adult nearest it; half an hour after the run's hour, whichever of them comes first. So one waiting by it isn't held up by one at home in the other settlement.
+  - **Called to the run**: from 18 minutes (0.3 hours) before the run's hour, the one who'd drive leaves whatever they're doing for it (a chore, a trade's work, a hire), but not sleep, a meal, a fire (fighting it or keeping clear) or the carter's own work.
   - **Away from home**: the carter stays with the cart, trading or waiting.
-  - **A meal**: he takes one along, and eats by the cart: what he carries, then food bought at an open counter there with the coin he has along, never a walk home (D68).
+  - **A meal**: he takes one along, and eats by the cart: what he carries, then food bought with the coin he has along at an open counter near the cart (80 tiles; not one out along the road, like the hamlet hunter's home halfway to town), never a walk home (D68).
   - **Keeping to the cart** (D68): while the cart stands, an adult of the household takes no job that would keep them out of reach of it (40 tiles, a few minutes' walk; the walk there and back reckoned) in the 2 hours before its next run, unless another adult of the household stays in reach. Their needs, a fire and the carter's own work aren't held back.
   - **If the cart was left behind**: a carter walks to it.
 - **Riding**: you sit in the cart while it travels the real road, and can fast-forward like waiting. Danger, being addressed, or a fire alarm interrupts it.
   - **Passengers**: pay the 1f fare when boarding. A passenger whose cart hasn't left an hour after its time gets off, with the fare back (D68).
+  - **Aboard a moving cart**: the people of the village stay aboard until it stops; a fire alarm on the way doesn't take them (or the driver) off it (step 15b).
   - **The trip**: each way takes about 1.8 in-game hours.
 
 ## 25. Obligations, fees and licences
@@ -938,6 +940,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Opening hours**: 06:00–17:00, while an adult of the household is awake and at home or in its yard (within 10 tiles). The inn serves until 21:00.
   - **Shop before trip**: food or fuel still urgently wanted after the morning's matching is bought at a shop in the settlement first, at up to the bid × 1.25. Only if no shop there has it does someone go to the other board.
   - **The other settlement's shops** (D36): if the other board isn't known to sell it within the bid either, someone walks to a shop in the other settlement that has it at up to the bid × 1.25 (setting off by 13:00). Ready food none of those shops have is made up with another ready food there, for as many meals at the same price a meal (bread with the hunter's smoked venison, 500 g a meal). So a household with coin doesn't starve at home while the other settlement's baker or hunter has food.
+  - **Ready food instead** (step 15b): food it bids for that no shop in either settlement has (grain, in a dearth), nor another ready food in the other settlement at the same price a meal, is made up with a ready food for the meals it's short of (less ready food already on its list), at a shop in its own settlement first, then the other's, at up to what a loaf would cost a meal at the counter at its bid (its bid's multiple × the bread's reference price × 1.25). A household too short of coin to bid for any lot of food on the board buys ready food at a counter the same way, with the coin it has. So a household that bakes or cooks its own grain doesn't starve with coin in a dearth while the hunter sells venison (the hamlet's bakers, with 177f, and then the inn on seed 15).
   - **Trips that fall short**: on a trip, what the other board can't supply is tried at a shop there.
 - **Services**: milling and oven fees (§25), inn meals 2f and beds 2f, repairs 4f, rides 1f, freight 1f per 20 kg.
   - **Inn meals**:
