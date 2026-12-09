@@ -402,7 +402,7 @@ class Carter extends JobGiver:
 		return false
 
 	## A meal for one kept to the cart in the other settlement (D68 a): food bought at an open
-	## counter there with the coin they carry, and eaten (what's left of it is carried along for
+	## counter there (within NEAR_CART_TILES of the cart) with the coin they carry, and eaten (what's left of it is carried along for
 	## the next meal). {} if there's none to be had.
 	static func meal_by_cart(ctx: AIContext, score: float) -> Dictionary:
 		var cart := CartSystem.cart_of(ctx.world, ctx.household.id)
@@ -418,9 +418,10 @@ class Carter extends JobGiver:
 						or Shops.for_sale(ctx.world, shop, item_id, settlement) < qty:
 					continue
 				var unit := Shops.unit_price(ctx.world, shop, ctx.pawn, item_id)
-				if coin < maxi(roundi(qty * unit), 1):
-					continue
-				return job(score, "eat:%d" % ctx.pawn.id, [JobScripts.go(Shops.counter_tile(ctx.world, shop, settlement)),
+				var counter := Shops.counter_tile(ctx.world, shop, settlement)
+				if coin < maxi(roundi(qty * unit), 1) or Vector2(counter).distance_to(Vector2(cart.tile)) > NEAR_CART_TILES:
+					continue  # not a counter far out (the hunter's home is halfway to town)
+				return job(score, "eat:%d" % ctx.pawn.id, [JobScripts.go(counter),
 					{"type": "buy", "shop": shop.id, "item": item_id, "qty": qty, "max": unit, "meal": true},
 					{"type": "eat", "item": item_id}])
 		return {}
