@@ -155,6 +155,22 @@ static func alight(world: WorldState, p: Pawn) -> void:
 	p.move_progress = 0.0
 
 
+## A passenger whose cart didn't leave gets their fare back (D68 a): from the coin on the cart,
+## or else from its driver's purse, as far as either has it.
+static func refund(world: WorldState, p: Pawn, cart: Cart, fare: int) -> void:
+	if fare <= 0:
+		return
+	var key := cart.owner_key()
+	var back := mini(fare, cart.inventory.count("coin", key))
+	if back > 0:
+		Shops._hand_over(world, cart.inventory, p.inventory, "coin", back, key, p.owner_key())
+	var driver: Pawn = world.people.get(cart.driver_id)
+	if back < fare and driver != null:
+		var more := mini(fare - back, driver.inventory.count("coin", key))
+		if more > 0:
+			Shops._hand_over(world, driver.inventory, p.inventory, "coin", more, key, p.owner_key())
+
+
 ## The cart a pawn rides, or null.
 static func riding(world: WorldState, p: Pawn) -> Cart:
 	for cart_id in world.carts:

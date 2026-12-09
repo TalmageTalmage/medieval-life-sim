@@ -333,9 +333,97 @@ class Carter extends JobGiver:
 	const ANYONE_AFTER_HOURS := 0.5
 	const BUY_BEFORE_HOURS := 0.6
 	const NEAR_CART_TILES := 80.0
+	## Keeping to the cart (D68 a): within this many tiles of it, an adult of the household is in
+	## reach of it (a few minutes' walk; the carter's home is about 15 tiles from the town's stop).
+	const REACH_TILES := 40.0
+	## One adult stays in reach of the standing cart in the hours before its next run (D68 a).
+	const KEEP_NEAR_HOURS := 2.0
+	## A job that leaves reach is reckoned at the walk there and back, plus this long.
+	const AWAY_SLACK_HOURS := 0.5
+	## Jobs not held back for the cart: the needs (eating keeps to the cart on its own, in
+	## NeedsJobs.Eat), fire, theft and the carter's own work.
+	const UNTETHERED := ["sleep", "eat", "steal", "escape", "keep_away", "fight", "return_bucket", "carter"]
 
 	func kind() -> String:
 		return "carter"
+
+	## Whether these actions would keep an adult of the carter's household out of reach of the
+	## standing cart in the 2 hours before its next run while nobody else of the household stays in
+	## reach of it (D68 a). Never for anyone else, or while the cart is on the road (its driver is
+	## aboard) or can't leave (the mule unfed).
+	static func keeps_away(ctx: AIContext, actions: Array) -> bool:
+		if ctx.household == null or ctx.household.role != "carter" or not ctx.is_adult():
+			return false
+		var cart := CartSystem.cart_of(ctx.world, ctx.household.id)
+		if cart == null or cart.at == "" or not cart.mule_fed:
+			return false
+		var departure := cart.next_departure()
+		if departure.is_empty():
+			return false
+		# How far the job goes from the cart, and how long it keeps them away: the walk from
+		# where they stand through its places and back to the cart.
+		var at := Vector2(cart.tile)
+		var from := Vector2(ctx.pawn.tile)
+		var walk := 0.0
+		var farthest := from.distance_to(at)
+		for a: Dictionary in actions:
+			if str(a.get("type", "")) != "move":
+				continue
+			var to := Vector2(a["to"] as Vector2i)
+			walk += from.distance_to(to)
+			farthest = maxf(farthest, to.distance_to(at))
+			from = to
+		if farthest <= REACH_TILES:
+			return false
+		walk += from.distance_to(at)
+		var tiles_per_hour := JobSystem.WALK_TILES_PER_SECOND * SimClock.TICK_REAL_SECONDS * SimClock.TICKS_PER_HOUR \
+			* ctx.pawn.speed_factor()
+		var back_at := ctx.hour + walk / maxf(tiles_per_hour, 1.0) + AWAY_SLACK_HOURS
+		if back_at <= float(departure[1]) - KEEP_NEAR_HOURS:
+			return false  # back in reach before the run's last 2 hours
+		return not _another_stays(ctx, cart)
+
+	## Whether an adult of the household other than this one is in reach of the cart and not
+	## about to leave it (nothing in their queue goes out of reach).
+	static func _another_stays(ctx: AIContext, cart: Cart) -> bool:
+		var at := Vector2(cart.tile)
+		for pawn_id in ctx.household.member_ids:
+			var p: Pawn = ctx.world.people[pawn_id]
+			if p == ctx.pawn or not p.alive or p.age_years(ctx.day) < AIContext.ADULT_AGE \
+					or Vector2(p.tile).distance_to(at) > REACH_TILES:
+				continue
+			var leaving := false
+			for a: Dictionary in p.actions:
+				if str(a.get("type", "")) == "move" and Vector2(a["to"] as Vector2i).distance_to(at) > REACH_TILES:
+					leaving = true
+					break
+			if not leaving:
+				return true
+		return false
+
+	## A meal for one kept to the cart in the other settlement (D68 a): food bought at an open
+	## counter there with the coin they carry, and eaten (what's left of it is carried along for
+	## the next meal). {} if there's none to be had.
+	static func meal_by_cart(ctx: AIContext, score: float) -> Dictionary:
+		var cart := CartSystem.cart_of(ctx.world, ctx.household.id)
+		if cart == null or cart.at == "":
+			return {}
+		var settlement := cart.at
+		var coin := ctx.pawn.inventory.count("coin", ctx.pawn.owner_key())
+		for item_id: String in AIContext.FOOD_PREFERENCE:
+			var d := ctx.db.item(item_id)
+			var qty := ceili(d.units_per_display_unit() / d.meals)
+			for shop in Shops.sellers(ctx.world, settlement, item_id):
+				if shop == ctx.household or not Shops.is_open(ctx.world, shop, settlement) \
+						or Shops.for_sale(ctx.world, shop, item_id, settlement) < qty:
+					continue
+				var unit := Shops.unit_price(ctx.world, shop, ctx.pawn, item_id)
+				if coin < maxi(roundi(qty * unit), 1):
+					continue
+				return job(score, "eat:%d" % ctx.pawn.id, [JobScripts.go(Shops.counter_tile(ctx.world, shop, settlement)),
+					{"type": "buy", "shop": shop.id, "item": item_id, "qty": qty, "max": unit, "meal": true},
+					{"type": "eat", "item": item_id}])
+		return {}
 
 	## The household's adult (alive and awake) nearest the cart, ties to the first listed; null if none.
 	static func nearest_driver(ctx: AIContext, cart: Cart) -> Pawn:

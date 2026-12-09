@@ -526,10 +526,11 @@ Utility AI decides what to do *right now*. The planner gives each household fore
   - **Required**: the cart leaves only with its driver aboard, so it's late if the driver is.
   - **Who drives**: the household's adult nearest the cart (awake), so one waiting by it isn't held up by one at home in the other settlement; half an hour after the run's hour, whichever of them comes first (step 15b).
   - **Away from home**: the carter stays with the cart, trading or waiting.
-  - **A meal**: he takes one along.
+  - **A meal**: he takes one along, and eats by the cart: what he carries, then food bought at an open counter there with the coin he has along, never a walk home (D68).
+  - **Keeping to the cart** (D68): while the cart stands, an adult of the household takes no job that would keep them out of reach of it (40 tiles, a few minutes' walk; the walk there and back reckoned) in the 2 hours before its next run, unless another adult of the household stays in reach. Their needs, a fire and the carter's own work aren't held back.
   - **If the cart was left behind**: a carter walks to it.
 - **Riding**: you sit in the cart while it travels the real road, and can fast-forward like waiting. Danger, being addressed, or a fire alarm interrupts it.
-  - **Passengers**: pay the 1f fare when boarding. A passenger whose cart hasn't left an hour after its time gets off.
+  - **Passengers**: pay the 1f fare when boarding. A passenger whose cart hasn't left an hour after its time gets off, with the fare back (D68).
   - **The trip**: each way takes about 1.8 in-game hours.
 
 ## 25. Obligations, fees and licences
@@ -1162,6 +1163,7 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
 - **Ledger**: zero unexplained item or coin changes.
 - **Stability**: a 60-day run with no player. Both settlements survive, prices stay in bounds, the deer stay above 4, and the forest isn't cut bare. The survey checks these and the trade checks below on each seed (14g): "in bounds" as never at the 4x price cap, the forest as at least half its trees standing all along, the grain prices with up to 3 days of 60 beyond 1.3x.
 - **Planner**: in a normal year every household keeps its seed and has its winter fuel in stock by the start of winter (fuel bought and waiting to be fetched counts; the 10% margin doesn't). The headless sim and the survey check this at the start of each winter.
+- **How the survey's checks are judged** (D70): each of the stability, planner and trade checks on 12 seeds of 16 or more (three quarters of the seeds run, as D67 judges the success test), and winter fuel in for three quarters of household-winters or more; judged after a part for fuel and coin (15c).
 - **Trade**:
   - The hamlet sells grain to the town and buys tools and salt (salt left out of the check until Phase 4 brings resupply, D61: nothing in the hamlet takes it yet).
   - The two boards' grain prices stay within about 1.3× of each other, except in a bad year (D59: a harvest about 12% short empties both settlements before the next, and that dearth is let bite; the success test is about it).
@@ -1183,8 +1185,8 @@ Times are in-game. Everyone uses timed actions with skill rolls in Phase 1.
   - **Light**: on spring's last night, the hunter, starving, steals food from a hamlet home while its head lies awake across the room: with the hearth out nobody sees it; with it lit the head sees it, and the report reaches the lord's officers in the days after (the thief's name with the Barony and the household's opinion of him fall). A torch is judged by how far off an observer sees its bearer in the open: twice as far by day; at night far more, since it lights its bearer too.
   - **Rights**: the hunter fells one of the lord's trees with a neighbour watching (timber theft, reported; the logs stay the lord's); the woodward felling it, licensed, is no crime; the hunter gathering deadwood is no crime.
   - **Seasons**: every wheat tile sown in spring is reaped by the end of autumn's 2nd day; a strip the hamlet farm leaves standing from autumn's first day dies in the first winter night's frost.
-  - **Retail vs. bulk**: each lot bought on a board against the cheapest counter in that settlement with that much to sell, in whole farthings as both are paid (a lot no dearer passes; goods no counter there sells, or none has enough of, aren't compared).
-  - **Cart**: every run leaves within half an hour of its hour (a winter day without straw for the mule excepted); a hamlet farmer pays the fare, rides and gets down in town; the woodward's firewood goes as freight. Fast-forwarding while riding waits for the player (1b), as do saving and death's no-load and takeover.
+  - **Retail vs. bulk** (D69): each lot bought on a board against the cheapest counter in that settlement with that much to sell, in whole farthings as both are paid (a lot no dearer passes; goods no counter there sells, or none has enough of, aren't compared).
+  - **Cart** (D68): every run leaves within half an hour of its hour (a winter day without straw for the mule excepted); a hamlet farmer pays the fare, rides and gets down in town; the woodward's firewood goes as freight. Fast-forwarding while riding waits for the player (1b), as do saving and death's no-load and takeover.
 - **Saving and death**: there is no load option. A save round trip gives an identical hash. Dying offers a takeover of another resident or a new world.
 
 ---

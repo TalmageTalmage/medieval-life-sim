@@ -63,6 +63,104 @@ func test_the_one_by_the_cart_drives_it() -> void:
 	assert_eq(str(far_offer.get("tag", "")), "drive:%d" % cart.id, "half an hour late, either will do")
 
 
+func test_one_of_the_carters_stays_by_the_cart() -> void:
+	_village()
+	var carters: Array = people["carter"]
+	var a: Pawn = carters[0]
+	var b: Pawn = carters[1]
+	var home := (h["carter"] as Household).home_tile
+	for p: Pawn in [a, b]:
+		_hold(p)
+		p.tile = home
+	w.clock.tick = SimClock.hours_to_ticks(5.5)  # an hour and a half before the 07:00 run
+	var far := [JobScripts.go(cart.stops["hamlet"])]
+	var near := [JobScripts.go(cart.tile + Vector2i(5, 0))]
+	var ctx_a := AIContext.new(w, a, w.clock.tick, {}, {})
+	var ctx_b := AIContext.new(w, b, w.clock.tick, {}, {})
+	assert_false(MarketJobs.Carter.keeps_away(ctx_a, far), "one may go while the other is by the cart")
+	a.actions = far.duplicate(true)
+	check(MarketJobs.Carter.keeps_away(ctx_b, far), "not both")
+	assert_false(MarketJobs.Carter.keeps_away(ctx_b, near), "a job within reach is fine")
+	assert_true(AISystem.keeps_from_cart(ctx_b, "deadwood", {"actions": far}), "the AI won't take it")
+	assert_false(AISystem.keeps_from_cart(ctx_b, "sleep", {"actions": far}), "needs aren't held back")
+	# Early enough to be back in reach before the run's last 2 hours: a walk of 100 tiles each way
+	# at 01:00, but not the walk to the hamlet and back from 02:00.
+	w.clock.tick = SimClock.hours_to_ticks(1.0)
+	ctx_b = AIContext.new(w, b, w.clock.tick, {}, {})
+	assert_false(MarketJobs.Carter.keeps_away(ctx_b, [JobScripts.go(cart.tile + Vector2i(100, 0))]), "back in time")
+	w.clock.tick = SimClock.hours_to_ticks(2.0)
+	ctx_b = AIContext.new(w, b, w.clock.tick, {}, {})
+	check(MarketJobs.Carter.keeps_away(ctx_b, far), "a walk to the hamlet and back isn't")
+
+
+func test_the_carter_eats_by_the_cart_away_from_home() -> void:
+	_village()
+	_run_until_hour(9.0)
+	assert_eq(cart.at, "hamlet")
+	var carters: Array = people["carter"]
+	var driver: Pawn = carters[0]
+	var other: Pawn = carters[1]
+	var household: Household = h["carter"]
+	for p: Pawn in [driver, other]:
+		_hold(p)
+		for food_id: String in AIContext.FOOD_PREFERENCE:
+			p.inventory.take(food_id, p.inventory.count(food_id), w.ids)
+	driver.tile = cart.tile + Vector2i(1, 0)
+	other.tile = household.home_tile
+	w.create_items(household.stores, "bread", 4, household.owner_key(), "test")
+	w.create_items(driver.inventory, "coin", 10, household.owner_key(), "test")
+	var baker: Household = h["h_baker"]
+	w.create_items(baker.stores, "bread", 10, baker.owner_key(), "test")
+	for pawn_id in baker.member_ids:
+		var bp: Pawn = w.people[pawn_id]
+		_hold(bp)
+		bp.tile = baker.home_tile
+		bp.asleep = false
+	driver.hunger = 40.0
+	other.hunger = 40.0
+	var giver := NeedsJobs.Eat.new()
+	var offer := giver.offer(AIContext.new(w, driver, w.clock.tick, {}, {}))
+	var actions: Array = offer.get("actions", [])
+	assert_false(actions.is_empty(), "the driver eats")
+	check(actions.any(func(x: Dictionary) -> bool: return str(x["type"]) == "buy"), "buying food in the hamlet: %s" % [actions])
+	assert_false(actions.any(func(x: Dictionary) -> bool: return x.get("to", Vector2i(-1, -1)) == household.home_tile),
+		"not walking home")
+	var at_home := giver.offer(AIContext.new(w, other, w.clock.tick, {}, {}))
+	assert_eq(((at_home["actions"] as Array)[0] as Dictionary).get("to"), household.home_tile, "the other eats at home")
+	driver.actions = actions
+	var before := driver.hunger
+	var purse := driver.inventory.count("coin", household.owner_key())
+	for i in 600:
+		w.step()
+		if driver.actions.is_empty():
+			break
+	assert_eq(driver.last_failure, "")
+	check(driver.hunger > before + 30.0, "fed")
+	check(driver.inventory.count("coin", household.owner_key()) < purse, "paid for it")
+
+
+func test_a_rider_gets_the_fare_back_if_the_cart_doesnt_leave() -> void:
+	_village()
+	for p: Pawn in people["carter"]:
+		_hold(p)  # nobody comes to drive
+	var rider: Pawn = people["hunter"][0]
+	_hold(rider)
+	rider.tile = cart.tile + Vector2i(1, 0)
+	w.create_items(rider.inventory, "coin", 1, rider.owner_key(), "test")
+	var cart_coin := cart.inventory.count("coin", cart.owner_key())
+	rider.actions = [{"type": "ride", "cart": cart.id, "to": "hamlet"}]
+	w.step()
+	assert_eq(rider.inventory.count("coin", rider.owner_key()), 0, "paid on boarding")
+	for i in 3000:
+		w.step()
+		if rider.actions.is_empty():
+			break
+	assert_eq(rider.last_failure, "the cart didn't leave")
+	assert_eq(rider.inventory.count("coin", rider.owner_key()), 1, "the fare back")
+	assert_eq(cart.inventory.count("coin", cart.owner_key()), cart_coin)
+	assert_false(cart.riders().has(rider.id))
+
+
 func test_a_passenger_pays_and_rides() -> void:
 	_village()
 	_run_until_hour(9.4)

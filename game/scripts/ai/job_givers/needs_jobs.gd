@@ -1,6 +1,8 @@
 extends RefCounted
 ## Jobs for a person's own needs: sleeping in their bed and eating.
 
+const MarketJobs := preload("res://scripts/ai/job_givers/market_jobs.gd")
+
 
 class Sleep extends JobGiver:
 	func kind() -> String:
@@ -40,15 +42,15 @@ class Eat extends JobGiver:
 		# A feast day (D64): a bowl at the manor, while the feast lasts.
 		if Feasts.serving(ctx.world, ctx.hour) and hunger < AIContext.TOP_UP_BELOW:
 			var bowl := _feast(ctx, maxf(score, 76.0))
-			if not bowl.is_empty():
+			if not bowl.is_empty() and not _kept(ctx, bowl):
 				return bowl
 		# A comfort on market day (GDD §33): a meal at the inn, while the plan's budget allows; at
 		# the other settlement's inn when its own has none (D60's wants trip).
 		if inn_meals_left(ctx) > 0 and hunger < AIContext.TOP_UP_BELOW:
 			var treat := _eat_out(ctx, maxf(score, 76.0))
-			if treat.is_empty():
+			if treat.is_empty() or _kept(ctx, treat):
 				treat = _wants_trip(ctx, maxf(score, 76.0))
-			if not treat.is_empty():
+			if not treat.is_empty() and not _kept(ctx, treat):
 				return treat
 		if score <= 0.0:
 			return {}
@@ -56,9 +58,21 @@ class Eat extends JobGiver:
 		if carried != "":
 			return job(score, "eat:%d" % ctx.pawn.id, [{"type": "eat", "item": carried}])
 		var food := ctx.ready_food_at_home() if ctx.has_home() else ""
+		var meal := {}
 		if food != "":
-			return job(score, "eat:%d" % ctx.pawn.id, [JobScripts.go(ctx.household.home_tile), {"type": "eat", "item": food}])
-		return _eat_out(ctx, score)
+			meal = job(score, "eat:%d" % ctx.pawn.id, [JobScripts.go(ctx.household.home_tile), {"type": "eat", "item": food}])
+		else:
+			meal = _eat_out(ctx, score)
+		# The carter's household keeps to its cart (D68 a): the one by it in the other settlement
+		# buys food there (the meal taken along is eaten first, above) rather than walk home.
+		if not meal.is_empty() and _kept(ctx, meal):
+			return MarketJobs.Carter.meal_by_cart(ctx, score)
+		return meal
+
+	## Whether a meal would take one of the carter's household away from the cart before its run
+	## (D68 a, MarketJobs.Carter.keeps_away).
+	static func _kept(ctx: AIContext, meal: Dictionary) -> bool:
+		return MarketJobs.Carter.keeps_away(ctx, meal["actions"])
 
 	## Nothing ready to eat at home or in hand: a meal at an open inn nearby, with coin
 	## carried or fetched from home in the same settlement.

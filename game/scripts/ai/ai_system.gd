@@ -137,6 +137,8 @@ func offers(world: WorldState, p: Pawn, tick: int) -> Array[Dictionary]:
 			var offer := giver.offer(ctx)
 			if offer.is_empty():
 				entry["why"] = "nothing to offer"
+			elif keeps_from_cart(ctx, kind, offer):
+				entry["why"] = "keeps to the cart"
 			else:
 				entry["score"] = float(offer["score"])
 				entry["tag"] = str(offer["tag"])
@@ -165,12 +167,19 @@ func choose(world: WorldState, p: Pawn, tick: int, claims: Dictionary, sites: Di
 		if int(p.ai_cooldowns.get(kind, 0)) > tick or (hired and TRADE_KINDS.has(kind)) or Feasts.rests(world, kind):
 			continue  # a feast day: no trade work (D64)
 		var offer := giver.offer(ctx)
-		if offer.is_empty():
+		if offer.is_empty() or keeps_from_cart(ctx, kind, offer):
 			continue
 		if best.is_empty() or float(offer["score"]) > float(best["score"]):
 			best = offer
 			best["kind"] = kind
 	return best
+
+
+## Whether an offer would take one of the carter's household out of reach of the cart before its
+## run with nobody else of the household by it (D68 a): it isn't taken. The needs, fire and the
+## carter's own work aren't held back (eating keeps to the cart on its own).
+static func keeps_from_cart(ctx: AIContext, kind: String, offer: Dictionary) -> bool:
+	return not MarketJobs.Carter.UNTETHERED.has(kind) and MarketJobs.Carter.keeps_away(ctx, offer["actions"])
 
 
 ## Torches after dark (GDD §4): someone setting out from home when the sky is dark (light

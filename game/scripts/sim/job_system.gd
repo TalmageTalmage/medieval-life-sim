@@ -18,13 +18,15 @@ extends SimSystem
 ##   {"type": "buy", "shop": household id, "item": id, "qty": n, "max": farthings per unit}
 ##                                       buy at a shop's counter (see Shops.buy); "grain": true pays
 ##                                       for a tool it can't do without in grain if coin falls short (D51)
+##                                       "meal": true, food to eat now, not the plan's shopping (D68)
 ##   {"type": "meal", "inn": household id}   pay for and eat a meal at the inn (timed like eating)
 ##   {"type": "give", "place": ref, "item": id, "qty": n, "to": owner key}   hand over the
 ##        household's goods or coin, which become the new owner's (a fee)
 ##   {"type": "drop_off", "stack": id, "provider": household id}   leave a tool for repair
 ##   {"type": "collect_repair", "order": id}   take a repaired tool back
 ##   {"type": "pay_due", "index": n}     pay a due at the collector's (see Obligations)
-##   {"type": "ride", "cart": id, "to": settlement, "driver": bool}   ride a cart (see CartSystem)
+##   {"type": "ride", "cart": id, "to": settlement, "driver": bool}   ride a cart (see CartSystem); a
+##                                       passenger whose cart doesn't leave gets the fare back (D68)
 ##   {"type": "drive", "cart": id, "to": tile}   drive a standing cart to a door in its settlement
 ##   {"type": "load", "cart": id, "deal": id}    load a paid deal into a cart at the door (timed)
 ##   {"type": "carter_buy", "cart": id}  the carter buys at the board where his cart stands
@@ -153,7 +155,7 @@ func _step(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 			if problem != "":
 				return _fail(p, problem)
 			var h: Household = world.households.get(p.household_id)
-			if h != null:
+			if h != null and not a.get("meal", false):  # a meal bought to eat isn't the plan's shopping
 				for entry in h.plan.get("shopping", []):
 					if entry["item"] == a["item"]:
 						entry["done"] = true
@@ -789,9 +791,13 @@ func _ride(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 			a["to"] = departure[0]
 		if str(departure[0]) != str(a["to"]):
 			return _fail(p, "the cart isn't going there")
+		var paying := not bool(a.get("driver", false)) and p.household_id != cart.household_id \
+			and not cart.riders().has(p.id)
 		var problem := CartSystem.board(world, p, cart, bool(a.get("driver", false)))
 		if problem != "":
 			return _fail(p, problem)
+		if paying:
+			a["fare"] = Cart.FARE_F
 		a["from"] = cart.at
 		a["give_up"] = world.clock.day_index() * SimClock.TICKS_PER_DAY \
 			+ SimClock.hours_to_ticks(float(departure[1]) + RIDE_GIVE_UP_HOURS)
@@ -802,6 +808,7 @@ func _ride(world: WorldState, p: Pawn, a: Dictionary, tick: int) -> int:
 		return DONE
 	if cart.at == str(a["from"]) and not a.get("driver", false) and tick >= int(a["give_up"]):
 		CartSystem.alight(world, p)
+		CartSystem.refund(world, p, cart, int(a.get("fare", 0)))  # the fare back (D68 a)
 		return _fail(p, "the cart didn't leave")
 	p.busy_until = tick + RIDE_CHECK_TICKS
 	return CONTINUE
